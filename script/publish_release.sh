@@ -27,12 +27,19 @@ else
 fi
 cat >>"$notes" <<'BODY'
 
-已安装支持更新的版本时，点击菜单栏的「语记 → 检查更新…」，可直接安装并重新启动。两个磁盘镜像文件供首次离线安装。
+已安装支持更新的版本时，点击菜单栏的「语记 → 检查更新…」，可直接安装并重新启动。磁盘镜像供首次离线安装。
 
 首次打开时，按系统提示授予麦克风和辅助功能权限。在输入框按 Fn 开始听写，再按 Fn 写入。
 
-此构建使用临时签名，未经 Apple 公证。若 macOS 拦截，确认下载来自本仓库并核对 SHA256SUMS.txt 后，可在「系统设置 → 隐私与安全性」中为此 App 选择「仍要打开」。
 BODY
+if [[ -n "${YUJI_DEVELOPER_ID_TEAM_ID:-}" ]]; then
+  printf '此版本使用 Developer ID 签名。从临时签名的旧版本迁移时，macOS 可能会要求重新确认一次权限。\n' >>"$notes"
+  if [[ "${YUJI_RELEASE_NOTARIZED:-}" == 1 ]]; then
+    printf '\n完整安装版和应用内更新版均已通过 Apple 公证。\n' >>"$notes"
+  fi
+else
+  printf '此版本使用临时签名，未经 Apple 公证。macOS 可能需要重新确认辅助功能。若系统拦截启动，请核对 SHA256SUMS.txt，再为此 App 选择「仍要打开」。\n' >>"$notes"
+fi
 if gh release view "$tag" --json isDraft >/dev/null 2>&1; then
   [[ "$(gh release view "$tag" --json isDraft --jq .isDraft)" == true ]] || {
     echo "Release $tag is already public; use a new tag to publish a different build." >&2; exit 1; }

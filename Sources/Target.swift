@@ -85,7 +85,16 @@ enum DraftDelivery {
   case copyFailed
 
   @MainActor static func deliver(
-    _ text: String, to target: EditTarget?, clipboard: NSPasteboard = .general
+    _ text: String, clipboard: NSPasteboard = .general
+  ) async throws -> Self {
+    try Task.checkCancellation()
+    let target = try await EditTarget.captureForDelivery()
+    return try await deliver(text, to: target, clipboard: clipboard)
+  }
+
+  @MainActor static func deliver(
+    _ text: String, to target: EditTarget?,
+    clipboard: NSPasteboard = .general
   ) async throws -> Self {
     try Task.checkCancellation()
     if let target, await target.insert(text) { return .inserted(target) }
@@ -106,6 +115,30 @@ struct EditTarget {
   private let frame: CGRect?
   private let chromiumNode: NSNumber?
   private let usesPaste: Bool
+  private let isCodexComposer: Bool
+
+  @MainActor static func captureForDelivery() async throws -> Self? {
+    guard AXIsProcessTrusted(), let app = NSWorkspace.shared.frontmostApplication,
+      app.processIdentifier != ProcessInfo.processInfo.processIdentifier
+    else { return nil }
+    let root = AXUIElementCreateApplication(app.processIdentifier)
+    AXUIElementSetMessagingTimeout(root, 0.15)
+    if let focus = elementAttr(root, kAXFocusedUIElementAttribute) {
+      return capture(focus, in: app, root: root)
+    }
+    // Chromium can expose web focus on demand after an app-role request.
+    guard attr(root, kAXRoleAttribute) != nil else { return nil }
+    let deadline = ContinuousClock.now + .milliseconds(350)
+    repeat {
+      try await Task.sleep(for: .milliseconds(20))
+      guard NSWorkspace.shared.frontmostApplication?.processIdentifier == app.processIdentifier
+      else { return nil }
+      if let focus = elementAttr(root, kAXFocusedUIElementAttribute) {
+        return capture(focus, in: app, root: root)
+      }
+    } while ContinuousClock.now < deadline
+    return nil
+  }
 
   static func capture(
     in application: NSRunningApplication? = NSWorkspace.shared.frontmostApplication
@@ -115,6 +148,12 @@ struct EditTarget {
     let root = AXUIElementCreateApplication(app.processIdentifier)
     AXUIElementSetMessagingTimeout(root, 0.15)
     guard let focus = elementAttr(root, kAXFocusedUIElementAttribute) else { return nil }
+    return capture(focus, in: app, root: root)
+  }
+
+  private static func capture(
+    _ focus: AXUIElement, in app: NSRunningApplication, root: AXUIElement
+  ) -> Self? {
     let appID = app.bundleIdentifier ?? ""
     var e = focus
     if appID == "com.openai.codex", let editor = elementAttr(focus, "AXEditableAncestor"),
@@ -122,12 +161,23 @@ struct EditTarget {
     {
       e = editor
     }
+    let composer =
+      appID == "com.openai.codex"
+      && (attr(e, "AXDOMClassList") as? [String])?.contains("ProseMirror") == true
     guard attr(e, kAXSubroleAttribute) as? String != kAXSecureTextFieldSubrole else { return nil }
+    let chromiumNode = attr(e, "ChromeAXNodeId")
+    if chromiumNode != nil, !composer {
+      // Chromium exposes selection ranges on buttons and read-only fields too.
+      var writable: DarwinBoolean = false
+      if AXUIElementIsAttributeSettable(e, kAXValueAttribute as CFString, &writable) == .success,
+        !writable.boolValue
+      { return nil }
+    }
     let caret = selection(e)
     var value = attr(e, kAXValueAttribute) as? String
     // Codex exposes the editor's CSS placeholder as 13 characters of AXValue
     // on this machine. Detect the placeholder element, independent of locale.
-    if appID == "com.openai.codex", caret == NSRange(location: 0, length: 0),
+    if composer, caret == NSRange(location: 0, length: 0),
       let children = attr(e, kAXChildrenAttribute) as? [AXUIElement], children.count == 1,
       (attr(children[0], "AXDOMClassList") as? [String])?.contains("placeholder") == true
     {
@@ -137,7 +187,8 @@ struct EditTarget {
       pid: app.processIdentifier, appID: appID, element: e, range: caret, initial: value,
       window: elementAttr(e, kAXWindowAttribute) ?? elementAttr(root, kAXFocusedWindowAttribute),
       frame: rect(e),
-      chromiumNode: attr(e, "ChromeAXNodeId") as? NSNumber, usesPaste: webEditor(e, appID))
+      chromiumNode: chromiumNode as? NSNumber, usesPaste: webEditor(e, appID),
+      isCodexComposer: composer)
   }
   var precedingText: String {
     guard let initial, let pos = range?.location, pos <= (initial as NSString).length else {
@@ -153,7 +204,7 @@ struct EditTarget {
   private func sameEditor(_ live: Self) -> Bool {
     guard pid == live.pid, let element, let other = live.element else { return false }
     if CFEqual(element, other) { return true }
-    guard appID == "com.openai.codex", sameWindow(live) else { return false }
+    guard isCodexComposer, live.isCodexComposer, sameWindow(live) else { return false }
     if let chromiumNode, chromiumNode == live.chromiumNode { return true }
     return frame != nil && frame == live.frame && range != nil && live.range != nil
   }
@@ -194,15 +245,63 @@ struct EditTarget {
       let live = Self.capture(), sameEditor(live), live.range == range, live.initial == initial,
       let field = live.element
     else { return false }
+    if live.isCodexComposer, text.utf16.count > 2000 {
+      return await live.insertCodexParagraphs(text)
+    }
+    return await live.insertOnce(text, in: field) != nil
+  }
+
+  @MainActor private func insertCodexParagraphs(_ text: String) async -> Bool {
+    // Codex converts a large individual paste into an attachment. Smaller
+    // pastes insert inline. Confirm each paste and its caret before continuing.
+    var target = self
+    var start = text.startIndex
+    while start < text.endIndex {
+      var end = start
+      var length = 0
+      while end < text.endIndex {
+        let nextLength = text[end].utf16.count
+        if end > start, length + nextLength > 2000 { break }
+        length += nextLength
+        text.formIndex(after: &end)
+      }
+      if end < text.endIndex {
+        // Codex can add a paragraph break when a paste ends with a newline.
+        // Carry boundary line breaks into the next paste with its text.
+        while text.index(before: end) > start, text[text.index(before: end)].isNewline {
+          text.formIndex(before: &end)
+          length -= text[end].utf16.count
+        }
+      }
+      let part = String(text[start..<end])
+      guard !Task.isCancelled, let range = target.range,
+        let focused = Self.capture(), target.sameEditor(focused),
+        focused.initial == target.initial, focused.range == range, let field = focused.element
+      else { return false }
+      let nextCaret =
+        end < text.endIndex
+        ? NSRange(location: range.location + length, length: 0) : nil
+      guard let written = await focused.insertOnce(part, in: field, nextCaret: nextCaret)
+      else { return false }
+      target = written
+      start = end
+    }
+    return true
+  }
+
+  @MainActor private func insertOnce(
+    _ text: String, in field: AXUIElement, nextCaret: NSRange? = nil
+  ) async -> Self? {
+    guard let range else { return nil }
     var expected: String?
     if let original = initial {
-      guard NSMaxRange(range) <= (original as NSString).length else { return false }
+      guard NSMaxRange(range) <= (original as NSString).length else { return nil }
       expected = (original as NSString).replacingCharacters(in: range, with: text)
-      if original == expected { return true }
+      if original == expected, nextCaret == nil { return self }
     }
     var wrote = false
     var settable: DarwinBoolean = false
-    if !live.usesPaste,
+    if !usesPaste,
       AXUIElementIsAttributeSettable(field, kAXSelectedTextAttribute as CFString, &settable)
         == .success, settable.boolValue
     {
@@ -213,17 +312,17 @@ struct EditTarget {
     var lease: PasteLease?
     if !wrote {
       lease = PasteLease(text)
-      if !live.menuPaste() { live.pasteShortcut() }
+      if !menuPaste() { pasteShortcut() }
     }
     defer { lease?.restore() }
     // Codex can replace its empty AXGroup with an AXTextArea on first input.
     // Read the live editor instead of verifying through the old proxy.
     let until = ProcessInfo.processInfo.systemUptime + 1.0
     repeat {
-      if let current = Self.capture(),
-        live.sameEditor(current) || (appID == "com.openai.codex" && live.sameWindow(current))
+      if let current = Self.capture(), nextCaret == nil || current.range == nextCaret,
+        sameEditor(current) || (isCodexComposer && current.isCodexComposer && sameWindow(current))
       {
-        if let expected, current.initial == expected { return true }
+        if let expected, current.initial == expected { return current }
         if expected == nil, let currentField = current.element {
           var inserted = CFRange(location: range.location, length: text.utf16.count)
           var value: CFTypeRef?
@@ -232,14 +331,14 @@ struct EditTarget {
               currentField, kAXStringForRangeParameterizedAttribute as CFString,
               parameter, &value) == .success, value as? String == text
           {
-            return true
+            return current
           }
         }
       }
-      if Task.isCancelled { return false }
+      if Task.isCancelled { return nil }
       try? await Task.sleep(for: .milliseconds(16))
     } while ProcessInfo.processInfo.systemUptime < until
-    return false
+    return nil
   }
   func editedFragment(original: String) -> String? {
     guard let live = Self.capture(), sameEditor(live), let initial, let range,

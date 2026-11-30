@@ -38,8 +38,7 @@ for d in "$WORK"/packages/checkouts/*; do
   done
 done
 if [[ -d "$ROOT/Support/Notices" ]]; then ditto "$ROOT/Support/Notices" "$RES/Licenses"; fi
-codesign --force --sign "${YUJI_SIGN_IDENTITY:--}" --identifier local.yuji.voice "$APP"
-codesign --verify --deep --strict "$APP"
+./script/sign_app.sh "$APP"
 if [[ "${1:-run}" != "--package" ]]; then
   pkill -x Yuji 2>/dev/null || true
   open -n "$APP"

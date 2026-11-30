@@ -14,6 +14,7 @@ import tempfile
 import xml.etree.ElementTree as ET
 
 app, assets = [Path(s).resolve() for s in sys.argv[1:3]]
+notarized_update = Path(sys.argv[3]).resolve() if len(sys.argv) == 4 else None
 info = plistlib.loads((app / "Contents/Info.plist").read_bytes())
 version, build = info["CFBundleShortVersionString"], info["CFBundleVersion"]
 if not re.fullmatch(r"(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)", version) or build != version:
@@ -62,10 +63,23 @@ with tempfile.TemporaryDirectory(prefix='yuji-update-') as tmp:
         return subprocess.run(args,input=(key.strip()+"\n").encode(),
                               stdout=subprocess.PIPE,check=True).stdout.decode().strip()
 
-    thin = temp / app.name
-    subprocess.run(["rsync", "-a", "--exclude", "/Contents/Resources/Models/", str(app)+"/",str(thin)+"/"], check=True)
-    subprocess.run(["codesign","--force","--sign",os.getenv("YUJI_SIGN_IDENTITY","-"),"--identifier",info["CFBundleIdentifier"],str(thin)],check=True)
-    subprocess.run(["codesign","--verify","--strict","--deep",str(thin)],check=True)
+    thin = notarized_update or temp / app.name
+    if notarized_update:
+        thin_info = plistlib.loads((thin / "Contents/Info.plist").read_bytes())
+        for name in ("CFBundleShortVersionString", "CFBundleVersion", "CFBundleIdentifier", "SUPublicEDKey"):
+            if thin_info[name] != info[name]:
+                raise SystemExit(f"Installer and notarized update have different {name}")
+        subprocess.run(["codesign", "--verify", "--deep", "--strict", str(thin)], check=True)
+        subprocess.run(["xcrun", "stapler", "validate", str(thin)], check=True)
+    else:
+        subprocess.run(["rsync", "-a", "--exclude", "/Contents/Resources/Models/", str(app)+"/",str(thin)+"/"], check=True)
+        subprocess.run([str(Path(__file__).with_name("sign_app.sh")), str(thin)],check=True)
+    if os.getenv("YUJI_DEVELOPER_ID_TEAM_ID"):
+        def requirement(bundle):
+            result = subprocess.run(["codesign","-dr","-",str(bundle)],stderr=subprocess.PIPE,check=True,text=True)
+            return next(line for line in result.stderr.splitlines() if line.startswith("designated => "))
+        if requirement(app) != requirement(thin):
+            raise SystemExit("Installer and in-app update have different macOS signing requirements")
     package = assets / "Yuji-update.zip"
     package.unlink(missing_ok=True)
     subprocess.run(["ditto","-c","-k","--keepParent","--norsrc",str(thin),str(package)],check=True)

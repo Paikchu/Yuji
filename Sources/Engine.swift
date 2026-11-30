@@ -78,6 +78,11 @@ actor Writer {
     return output
   }
   func write(_ raw: Transcript, mode: VoiceMode, hints: String) async throws -> String {
+    let draft = try await render(raw, mode: mode, hints: hints)
+    return BilingualText.withoutFinalPeriod(draft)
+  }
+
+  private func render(_ raw: Transcript, mode: VoiceMode, hints: String) async throws -> String {
     guard !raw.text.isEmpty else { throw VoiceError("没有听到清晰的人声。") }
     let rules = """
       You edit a speech transcript for immediate insertion at the cursor. Return only the finished text.

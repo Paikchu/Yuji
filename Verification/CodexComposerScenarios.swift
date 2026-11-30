@@ -29,6 +29,23 @@ import AppKit
       exit(2)
     }
     var passed = [String: Bool]()
+    let long =
+      (1...320).map {
+        "第\($0)段。请核对 API v1.0.5、段落换行与 👩🏽‍💻 的完整性。\n\n"
+      }.joined() + "【语记长稿末尾校验】"
+    passed["longDraft"] = await empty.insert(long) && fresh()?.initial == long
+    guard let longField = fresh(), longField.initial == long else {
+      print(passed)
+      exit(4)
+    }
+    tap(0, .maskCommand, longField)
+    guard
+      await waitFor({
+        fresh()?.initial == long && fresh()?.range == NSRange(location: 0, length: long.utf16.count)
+      })
+    else { exit(5) }
+    tap(51, [], longField)
+    guard await waitFor({ fresh()?.initial == "" }), let empty = fresh() else { exit(6) }
     passed["empty"] = await empty.insert("AC")
     guard let field = fresh(), field.initial == "AC" else {
       print(passed)
@@ -60,6 +77,6 @@ import AppKit
       }
     }
     print(passed)
-    if passed.count != 4 || passed.values.contains(false) { exit(1) }
+    if passed.count != 5 || passed.values.contains(false) { exit(1) }
   }
 }

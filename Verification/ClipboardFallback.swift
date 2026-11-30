@@ -84,24 +84,24 @@ let now = { ProcessInfo.processInfo.systemUptime }
           userInfo: [NSLocalizedDescriptionKey: "Focus the isolated AcceptanceHost editor first"])
       }
       let systemChangeCount = NSPasteboard.general.changeCount
-      let success = try await DraftDelivery.deliver("Original editor text", to: t, clipboard: board)
+      let success = try await DraftDelivery.deliver("Original editor text", clipboard: board)
       guard case .inserted = success else { throw CocoaError(.fileWriteUnknown) }
       overlay.finish(success)
       try require(
         board.string(forType: .string) == sample
           && NSPasteboard.general.changeCount == systemChangeCount,
         "Successful native insertion replaced a clipboard")
-      let stale = try await DraftDelivery.deliver("Recovered translation", to: t, clipboard: board)
-      guard case .copied = stale else { throw CocoaError(.fileWriteUnknown) }
-      overlay.finish(stale)
+      let next = try await DraftDelivery.deliver(" followed by a draft", clipboard: board)
+      guard case .inserted = next else { throw CocoaError(.fileWriteUnknown) }
+      overlay.finish(next)
       try require(
-        board.string(forType: .string) == "Recovered translation", "Missing stale-target fallback")
+        board.string(forType: .string) == sample
+          && NSPasteboard.general.changeCount == systemChangeCount,
+        "Delivery after a text change replaced a clipboard")
       try require(
-        EditTarget.capture()?.initial == "Original editor text",
-        "Stale insertion changed the editor")
-      print(
-        "Valid target: inserted without copying; changed field: preserved editor and copied the result"
-      )
+        EditTarget.capture()?.initial == "Original editor text followed by a draft",
+        "Delivery did not use the current caret")
+      print("Both drafts used the current caret without copying")
     }
   }
 }

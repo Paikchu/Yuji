@@ -1,6 +1,12 @@
 import Foundation
 
 enum BilingualText {
+  static func withoutFinalPeriod(_ text: String) -> String {
+    guard text.hasSuffix("。") || (text.hasSuffix(".") && !text.hasSuffix(".."))
+    else { return text }
+    return String(text.dropLast())
+  }
+
   static let days = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
   static let hanDays = ["一", "二", "三", "四", "五", "六", "日"]
   private static let dayPattern =

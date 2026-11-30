@@ -1,7 +1,7 @@
 # 开发与构建
 
 - AppKit 全局快捷键与不抢焦点的录音条；SwiftUI 词典与系统权限窗口。
-- Core Audio Audio Queue 采集 16 kHz 单声道。稳定片段在说话期间处理，完整成稿一次写回原输入位置。焦点变化或无法确认写入时将成稿复制到系统剪贴板，并在录音条展示两秒提示。
+- Core Audio Audio Queue 采集 16 kHz 单声道。稳定片段在说话期间处理。成稿后，语记获取当前输入框，把文字写入此时的光标或选区。无法写入或确认写入时，成稿复制到系统剪贴板，录音条提示两秒。
 - MLX 原生运行 Qwen3-ASR-0.6B 4-bit 与 Qwen3-4B-Instruct-2507 4-bit。对含显式改口的翻译先生成最终原意，对星期和无上午/下午信息的时间做保真处理。
 - 个人词典写入当前 macOS 用户的 Application Support/Yuji/Vocabulary.sqlite。拼写修正需要发生在刚写入的片段内。对近期修正的疑似同音词结合应用和文本上下文提示模型。百分比格式、礼貌程度、分段和精简偏好按应用积累证据。菜单可清除风格学习，词条支持删除。
 - 最后一次成稿可从菜单栏手动查看。自动回退交付的文本保留在系统剪贴板，正常写回时临时粘贴事务恢复之前的剪贴板。
@@ -22,7 +22,7 @@ python3 script/fetch_models.py
 
 本地构建默认调用 XcodeGen。使用已提交的 Xcode 工程时设 YUJI_USE_CHECKED_PROJECT=1。直接运行 ./script/build_and_run.sh 会在构建后打开应用，--package 只打包，--verify 会检查进程。源码依赖版本见 Package.resolved。
 
-向同一台 Mac 反复分发更新时，可把 YUJI_SIGN_IDENTITY 设为固定的 Apple Development 或 Developer ID Application 签名身份。默认的本机临时签名在程序内容变化后会改变，macOS 可能仍显示旧的辅助功能开关已开，却拒绝新版。遇到这种情况，在系统设置移除旧的「语记」，重新添加实际使用的 .app 并授权。
+临时签名在每次构建后都会变化。若系统设置显示了旧备份名称，移除那条旧记录，再添加实际启动的「语记.app」。公开版本要沿用 macOS 授权，应保持同一 Bundle ID 和同一团队的 Developer ID 签名。为发布流程设置仓库变量 YUJI_DEVELOPER_ID_TEAM_ID，以及加密 Secrets YUJI_DEVELOPER_ID_P12（Base64 编码）和 YUJI_DEVELOPER_ID_P12_PASSWORD。配置后，CI 会校验安装版与程序更新版的指定签名要求一致。
 
 ## 可复测入口
 
@@ -45,7 +45,9 @@ python3 script/fetch_models.py
 
 将修改合并到 main 后，给对应提交创建并推送 vX.Y.Z 标签。GitHub Actions 会在 Apple Silicon 运行器上构建、打包、实际挂载镜像，检查签名、架构和模型文件，然后上传附件并核对 GitHub 返回的 SHA-256。所有附件齐备后 Release 才会公开。工作流也可手动对已有标签重跑；已公开版本使用新版本号更新。
 
-镜像小于 2 GiB 时发布单文件。超过限制时用 hdiutil 生成原生分卷，让每份文件都能从 GitHub Releases 直接下载。所有卷放在一起即可由 Finder 打开。公开 CI 默认为本机临时签名；发布未经过 Apple 公证。
+镜像小于 2 GiB 时发布单文件。超过限制时用 hdiutil 生成原生分卷，让每份文件都能从 GitHub Releases 直接下载。所有卷放在一起即可由 Finder 打开。公开 CI 默认使用临时签名。
+
+语记 1.0.5 使用本机钥匙串中的 Developer ID Application 证书签名，团队 ID 为 `QNQR296DT7`。完整 App 和去掉内置模型的更新 App 各自签名并提交 Apple 公证。拿到附有公证票据的 App 后，用 `make_dmg.sh` 打包完整 App，并把公证后的更新 App 作为 `make_update.py` 的第三个参数传入。发布前检查解包后的 App 仍带有公证票据。
 
 ## 应用内更新发布
 

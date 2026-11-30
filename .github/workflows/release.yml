@@ -22,6 +22,7 @@ jobs:
     env:
       RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
       GH_REPO: ${{ github.repository }}
+      YUJI_DEVELOPER_ID_TEAM_ID: ${{ vars.YUJI_DEVELOPER_ID_TEAM_ID }}
     steps:
       - uses: actions/checkout@v6
         with:
@@ -41,6 +42,12 @@ jobs:
           xcrun -sdk macosx metal --version
       - name: Fetch and verify both pinned offline models
         run: python3 script/fetch_models.py
+      - name: Load Developer ID signing identity
+        if: env.YUJI_DEVELOPER_ID_TEAM_ID != ''
+        env:
+          YUJI_DEVELOPER_ID_P12: ${{ secrets.YUJI_DEVELOPER_ID_P12 }}
+          YUJI_DEVELOPER_ID_P12_PASSWORD: ${{ secrets.YUJI_DEVELOPER_ID_P12_PASSWORD }}
+        run: ./script/prepare_release_signing.sh
       - name: Build the native Release app
         env:
           YUJI_USE_CHECKED_PROJECT: '1'

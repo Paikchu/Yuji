@@ -101,7 +101,7 @@ final class Hotkeys {
 }
 private final class Capture {
   let id = UUID(), stream = AudioStream(), vocab: Vocabulary, app: String
-  var target: EditTarget?
+  var recognitionContext = ""
   var mode: VoiceMode
   var pipeline: Task<[Transcript], Error>?
   var recordingStarted = 0.0
@@ -286,7 +286,7 @@ private final class Capture {
         self.show(message: error.localizedDescription)
       }
     }
-    s.target = EditTarget.capture(in: origin)
+    s.recognitionContext = EditTarget.capture(in: origin)?.precedingText ?? ""
     Task { try? await speech.warm() }
     Task { _ = try? await writer.container() }
     var ticks = 0
@@ -309,7 +309,7 @@ private final class Capture {
     guard audio.count >= 1600 else { return }
     let previous = s.pipeline
     let engine = speech
-    let words = s.vocab.recognitionTerms(app: s.app, context: s.target?.precedingText ?? "")
+    let words = s.vocab.recognitionTerms(app: s.app, context: s.recognitionContext)
     s.pipeline = Task {
       var all = try await previous?.value ?? []
       try Task.checkCancellation()
@@ -344,7 +344,7 @@ private final class Capture {
         guard working == s.id else { return }
         lastResult = text
         notice = ""
-        let delivery = try await DraftDelivery.deliver(text, to: s.target)
+        let delivery = try await DraftDelivery.deliver(text)
         guard working == s.id else { return }
         working = nil
         overlay.finish(delivery)
