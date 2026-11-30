@@ -32,7 +32,7 @@ hdiutil attach -nobrowse -readonly -mountpoint "$mountpoint" "$work/assets/$name
 mounted=1
 [[ "$(readlink "$mountpoint/Applications")" == /Applications ]]
 codesign --verify --deep --strict "$mountpoint/语记.app"
-lipo -verify_arch arm64 "$mountpoint/语记.app/Contents/MacOS/Yuji"
+/usr/bin/lipo "$mountpoint/语记.app/Contents/MacOS/Yuji" -verify_arch arm64
 python3 "$root/script/fetch_models.py" --verify-only --directory "$mountpoint/语记.app/Contents/Resources/Models"
 hdiutil detach "$mountpoint"
 mounted=0
