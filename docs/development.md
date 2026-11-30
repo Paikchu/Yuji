@@ -47,7 +47,7 @@ python3 script/fetch_models.py
 
 镜像小于 2 GiB 时发布单文件。超过限制时用 hdiutil 生成原生分卷，让每份文件都能从 GitHub Releases 直接下载。所有卷放在一起即可由 Finder 打开。公开 CI 默认使用临时签名。
 
-语记 1.0.5 使用本机钥匙串中的 Developer ID Application 证书签名，团队 ID 为 `QNQR296DT7`。完整 App 和去掉内置模型的更新 App 各自签名并提交 Apple 公证。拿到附有公证票据的 App 后，用 `make_dmg.sh` 打包完整 App，并把公证后的更新 App 作为 `make_update.py` 的第三个参数传入。发布前检查解包后的 App 仍带有公证票据。
+语记 1.0.5 使用本机钥匙串中的 Developer ID Application 证书签名，团队 ID 为 `QNQR296DT7`。使用相同的 Xcode 分发方式分别为完整 App 和去掉内置模型的更新 App 提交 Apple 公证，以保持两者的指定签名要求一致。拿到附有公证票据的 App 后，用 `make_dmg.sh` 打包完整 App，并把公证后的更新 App 作为 `make_update.py` 的第三个参数传入。发布前检查解包后的 App 仍带有公证票据。
 
 ## 应用内更新发布
 

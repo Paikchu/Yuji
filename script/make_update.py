@@ -76,8 +76,8 @@ with tempfile.TemporaryDirectory(prefix='yuji-update-') as tmp:
         subprocess.run([str(Path(__file__).with_name("sign_app.sh")), str(thin)],check=True)
     if os.getenv("YUJI_DEVELOPER_ID_TEAM_ID"):
         def requirement(bundle):
-            result = subprocess.run(["codesign","-dr","-",str(bundle)],stderr=subprocess.PIPE,check=True,text=True)
-            return next(line for line in result.stderr.splitlines() if line.startswith("designated => "))
+            result = subprocess.run(["codesign","-dr","-",str(bundle)],capture_output=True,check=True,text=True)
+            return next(line for line in (result.stdout + result.stderr).splitlines() if line.startswith("designated => "))
         if requirement(app) != requirement(thin):
             raise SystemExit("Installer and in-app update have different macOS signing requirements")
     package = assets / "Yuji-update.zip"
