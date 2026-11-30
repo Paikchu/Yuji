@@ -4,6 +4,7 @@ import QuartzCore
 enum BarPhase {
   case listening(VoiceMode)
   case thinking
+  case notice(String)
 }
 final class VoiceBar: NSView {
   var cancel: () -> Void = {}
@@ -47,12 +48,26 @@ final class VoiceBar: NSView {
   required init?(coder: NSCoder) { nil }
   func configure(_ p: BarPhase, animate: Bool) {
     phase = p
-    let thinking: Bool
+    let listening: Bool
+    let label: String
+    let w: CGFloat
     switch p {
-    case .thinking: thinking = true
-    case .listening: thinking = false
+    case .listening:
+      listening = true
+      label = "正在录音，左侧取消，右侧完成"
+      w = 79
+    case .thinking:
+      listening = false
+      label = "整理中"
+      w = 70
+    case .notice(let message):
+      listening = false
+      label = message
+      let width = (message as NSString).size(withAttributes: [
+        .font: NSFont.systemFont(ofSize: 11, weight: .medium)
+      ]).width
+      w = min(bounds.width - 4, ceil(width) + 24)
     }
-    let w: CGFloat = thinking ? 70 : 79
     let h: CGFloat = 22.5
     let rect = CGRect(x: rx - w / 2, y: 2, width: w, height: h)
     let previous = pill.presentation()?.bounds.width ?? pill.bounds.width
@@ -89,21 +104,22 @@ final class VoiceBar: NSView {
         [CGPoint(x: w - 17.2, y: 11.6), CGPoint(x: w - 14.2, y: 8.6), CGPoint(x: w - 7.2, y: 15.4)]
       ],
       .black)
-    for l in [left, right, cross, check] { l.isHidden = thinking }
+    for l in [left, right, cross, check] { l.isHidden = !listening }
     for (i, l) in bars.enumerated() {
-      l.isHidden = thinking
+      l.isHidden = !listening
       l.frame = CGRect(x: w / 2 + CGFloat(i - 4) * 3, y: 11, width: 2, height: 2)
     }
     state.frame = CGRect(x: 0, y: 5, width: w, height: 14)
-    state.string = "整理中"
-    state.isHidden = !thinking
+    if case .notice = p { state.fontSize = 11 } else { state.fontSize = 10 }
+    state.string = label
+    state.isHidden = listening
     badge.isHidden = true
     if case .listening(.translate) = p {
       badge.string = "自动翻译"
       badge.frame = CGRect(x: rx - 30, y: 31, width: 60, height: 18)
       badge.isHidden = false
     }
-    setAccessibilityLabel(thinking ? "正在处理语音" : "正在录音，左侧取消，右侧完成")
+    setAccessibilityLabel(label)
     CATransaction.commit()
     if animate && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
       let a = CABasicAnimation(keyPath: "bounds.size.width")
@@ -113,7 +129,7 @@ final class VoiceBar: NSView {
       a.timingFunction = CAMediaTimingFunction(name: .easeOut)
       pill.add(a, forKey: "width")
     }
-    if thinking {
+    if case .thinking = p {
       let pulse = CABasicAnimation(keyPath: "opacity")
       pulse.fromValue = 0.55
       pulse.toValue = 1
@@ -173,6 +189,11 @@ final class VoiceOverlay {
   }
   func show(_ p: BarPhase, on screen: NSScreen? = nil) {
     generation += 1
+    if case .notice = p {
+      panel.ignoresMouseEvents = true
+    } else {
+      panel.ignoresMouseEvents = false
+    }
     if !panel.isVisible {
       let screen =
         screen ?? NSScreen.screens.first(where: {
@@ -185,6 +206,26 @@ final class VoiceOverlay {
     }
     panel.alphaValue = 1
     bar.configure(p, animate: true)
+  }
+  func finish(_ delivery: DraftDelivery) {
+    switch delivery {
+    case .inserted: hide()
+    case .copied: showNotice("成稿已复制到剪贴板")
+    case .copyFailed: showNotice("复制失败，可从菜单栏取回成稿")
+    }
+  }
+  func showNotice(_ message: String) {
+    show(.notice(message))
+    NSAccessibility.post(
+      element: panel, notification: .announcementRequested,
+      userInfo: [
+        .announcement: message, .priority: NSAccessibilityPriorityLevel.medium.rawValue,
+      ])
+    let token = generation
+    DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in
+      guard let self, self.generation == token else { return }
+      self.hide()
+    }
   }
   func hide() {
     generation += 1

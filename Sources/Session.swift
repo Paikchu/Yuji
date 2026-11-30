@@ -331,20 +331,14 @@ private final class Capture {
         guard working == s.id else { return }
         lastResult = text
         notice = ""
-        let inserted = await s.target?.insert(text) ?? false
+        let delivery = try await DraftDelivery.deliver(text, to: s.target)
         guard working == s.id else { return }
         working = nil
-        overlay.hide()
-        if let target = s.target, inserted {
-          track(target, text)
-        } else {
-          notice = "未能确认文字已写入原输入框，可在这里复制成稿。"
-          ui.result()
-        }
+        overlay.finish(delivery)
+        if case .inserted(let target) = delivery { track(target, text) }
       } catch {
         guard working == s.id else { return }
         working = nil
-        overlay.hide()
         show(message: error.localizedDescription)
       }
       scheduleIdle()
@@ -361,9 +355,8 @@ private final class Capture {
     scheduleIdle()
   }
   private func show(message: String) {
-    lastResult = ""
     notice = message
-    ui.result()
+    overlay.showNotice(message.count <= 16 ? message : "本次输入未完成，详情见菜单栏")
   }
   private func track(_ t: EditTarget, _ text: String) {
     editTimer?.invalidate()

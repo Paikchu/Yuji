@@ -79,6 +79,23 @@ private func webEditor(_ e: AXUIElement, _ appID: String) -> Bool {
     if !items.isEmpty { board.writeObjects(items) }
   }
 }
+enum DraftDelivery {
+  case inserted(EditTarget)
+  case copied
+  case copyFailed
+
+  @MainActor static func deliver(
+    _ text: String, to target: EditTarget?, clipboard: NSPasteboard = .general
+  ) async throws -> Self {
+    try Task.checkCancellation()
+    if let target, await target.insert(text) { return .inserted(target) }
+    // insert() has released its temporary clipboard transaction by this point.
+    try Task.checkCancellation()
+    clipboard.clearContents()
+    return clipboard.setString(text, forType: .string) ? .copied : .copyFailed
+  }
+}
+
 struct EditTarget {
   let pid: pid_t
   let appID: String
