@@ -1,6 +1,9 @@
 import AppKit
 
 let directory = URL(fileURLWithPath: CommandLine.arguments[1])
+let source = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+  .appendingPathComponent("AppIcon.svg")
+guard let image = NSImage(contentsOf: source) else { fatalError("Cannot load AppIcon.svg") }
 try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
 for pt in [16, 32, 128, 256, 512] {
   for scale in [1, 2] {
@@ -15,13 +18,9 @@ for pt in [16, 32, 128, 256, 512] {
     c.scaleBy(x: CGFloat(side) / 1024, y: CGFloat(side) / 1024)
     let tile = NSBezierPath(
       roundedRect: NSRect(x: 64, y: 64, width: 896, height: 896), xRadius: 208, yRadius: 208)
-    NSColor(srgbRed: 0.075, green: 0.097, blue: 0.103, alpha: 1).setFill()
-    tile.fill()
-    for (i, h) in [140, 268, 426, 314, 172].enumerated() {
-      let r = NSRect(x: 252 + i * 112, y: 512 - h / 2, width: 72, height: h)
-      NSColor(srgbRed: 0.77, green: 0.96, blue: 0.85, alpha: 1).setFill()
-      NSBezierPath(roundedRect: r, xRadius: 36, yRadius: 36).fill()
-    }
+    tile.addClip()
+    image.draw(in: NSRect(x: 64, y: 64, width: 896, height: 896),
+               from: .zero, operation: .sourceOver, fraction: 1)
     NSGraphicsContext.restoreGraphicsState()
     let name = "icon_\(pt)x\(pt)" + (scale == 2 ? "@2x" : "") + ".png"
     try rep.representation(using: .png, properties: [:])!.write(

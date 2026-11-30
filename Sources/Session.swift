@@ -47,7 +47,13 @@ private func traceControl(_ text: String) { if traceControls { fputs(text + "\n"
       transfer.releaseGlobally()
     }
     status = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
-    status.button?.image = NSImage(systemSymbolName: "waveform", accessibilityDescription: "语记")
+    let menuIcon = Bundle.main.url(forResource: "MenuBarIcon", withExtension: "svg")
+      .flatMap { NSImage(contentsOf: $0) }
+    menuIcon?.size = NSSize(width: 18, height: 18)
+    menuIcon?.isTemplate = true
+    menuIcon?.accessibilityDescription = "语记"
+    status.button?.image =
+      menuIcon ?? NSImage(systemSymbolName: "waveform", accessibilityDescription: "语记")
     status.button?.toolTip = "语记 · 本地语音输入"
     let menu = NSMenu()
     @discardableResult func item(_ title: String, _ action: Selector) -> NSMenuItem {
@@ -90,6 +96,7 @@ private func traceControl(_ text: String) { if traceControls { fputs(text + "\n"
       let data = try? JSONSerialization.data(withJSONObject: [
         "keys": keysInstalled, "mic": AVCaptureDevice.authorizationStatus(for: .audio).rawValue,
         "pid": ProcessInfo.processInfo.processIdentifier,
+        "customMenuIcon": menuIcon != nil && status.button?.image?.isTemplate == true,
       ])
       try? data?.write(to: URL(fileURLWithPath: CommandLine.arguments[2]), options: .atomic)
       DispatchQueue.main.asyncAfter(deadline: .now() + 0.025) { NSApp.terminate(nil) }

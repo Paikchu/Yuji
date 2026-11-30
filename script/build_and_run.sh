@@ -18,7 +18,6 @@ RES="$APP/Contents/Resources"
 # ditto merges into previous build outputs, including the old bundled weights.
 rm -rf "$RES/Models"
 mkdir -p "$RES/Licenses"
-cp Support/Yuji.icns "$RES/Yuji.icns"
 for d in "$WORK"/packages/checkouts/*; do
   for f in "$d"/LICENSE "$d"/LICENSE.txt "$d"/LICENSE.md; do
     if [[ -f "$f" ]]; then cp -f "$f" "$RES/Licenses/$(basename "$d").txt"; break; fi
