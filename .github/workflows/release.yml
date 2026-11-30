@@ -4,36 +4,58 @@ on:
     tags: ['v*.*.*']
   workflow_dispatch:
     inputs:
+      verify_only:
+        description: Build, sign, notarize and validate without publishing
+        type: boolean
+        default: true
       tag:
-        description: Existing release tag (vX.Y.Z)
-        required: true
+        description: Existing vX.Y.Z tag (required only when publishing)
         type: string
 permissions:
   contents: read
 concurrency:
-  group: release-${{ inputs.tag || github.ref_name }}
+  group: macos-release-${{ inputs.tag || github.ref_name }}
   cancel-in-progress: false
 jobs:
   release:
+    if: github.repository == 'Paikchu/Yuji' && (github.event_name == 'push' || github.ref == 'refs/heads/main')
     runs-on: macos-26
     timeout-minutes: 90
+    environment: macos-release
     permissions:
       contents: write
     env:
       RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
+      VERIFY_ONLY: ${{ github.event_name == 'workflow_dispatch' && inputs.verify_only }}
       GH_REPO: ${{ github.repository }}
       YUJI_DEVELOPER_ID_TEAM_ID: ${{ vars.YUJI_DEVELOPER_ID_TEAM_ID }}
     steps:
       - uses: actions/checkout@v6
         with:
-          ref: refs/tags/${{ inputs.tag || github.ref_name }}
+          ref: ${{ (github.event_name == 'workflow_dispatch' && inputs.verify_only && 'refs/heads/main') || format('refs/tags/{0}', inputs.tag || github.ref_name) }}
+          fetch-depth: 0
           persist-credentials: false
-      - name: Check the release tag and Metal compiler
+      - name: Check release source, credentials and Metal compiler
         shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HAS_SIGNING_CERT: ${{ secrets.YUJI_DEVELOPER_ID_P12 != '' && secrets.YUJI_DEVELOPER_ID_P12_PASSWORD != '' }}
+          HAS_UPDATE_KEY: ${{ secrets.YUJI_UPDATE_SIGNING_KEY != '' }}
+          HAS_NOTARY_KEY: ${{ secrets.YUJI_NOTARY_KEY != '' && secrets.YUJI_NOTARY_KEY_ID != '' && secrets.YUJI_NOTARY_ISSUER_ID != '' }}
         run: |
           set -euo pipefail
-          [[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
-          test "$(git rev-list -n 1 "$RELEASE_TAG")" = "$(git rev-parse HEAD)"
+          if [[ "$VERIFY_ONLY" != true ]]; then
+            [[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+            test "$(git rev-list -n 1 "$RELEASE_TAG")" = "$(git rev-parse HEAD)"
+            if gh release view "$RELEASE_TAG" --json isDraft --jq .isDraft | grep -qx false; then
+              echo '::error::This version is already public. Use a new tag.'
+              exit 1
+            fi
+          fi
+          git merge-base --is-ancestor HEAD origin/main
+          [[ "$HAS_SIGNING_CERT" == true ]] || { echo '::error::Missing macos-release signing certificate or password.'; exit 1; }
+          [[ "$HAS_UPDATE_KEY" == true ]] || { echo '::error::Missing Sparkle update signing key.'; exit 1; }
+          [[ "$HAS_NOTARY_KEY" == true ]] || { echo '::error::Missing macos-release Apple notarization credentials.'; exit 1; }
           test "$(uname -m)" = arm64
           xcodebuild -version
           if ! xcrun -sdk macosx metal --version; then
@@ -41,7 +63,6 @@ jobs:
           fi
           xcrun -sdk macosx metal --version
       - name: Load Developer ID signing identity
-        if: env.YUJI_DEVELOPER_ID_TEAM_ID != ''
         env:
           YUJI_DEVELOPER_ID_P12: ${{ secrets.YUJI_DEVELOPER_ID_P12 }}
           YUJI_DEVELOPER_ID_P12_PASSWORD: ${{ secrets.YUJI_DEVELOPER_ID_P12_PASSWORD }}
@@ -51,15 +72,26 @@ jobs:
           YUJI_USE_CHECKED_PROJECT: '1'
           YUJI_BUILD_JOBS: '3'
         run: |
-          export YUJI_RELEASE_VERSION="${RELEASE_TAG#v}"
+          if [[ "$VERIFY_ONLY" != true ]]; then export YUJI_RELEASE_VERSION="${RELEASE_TAG#v}"; fi
           ./script/build_and_run.sh --package
+      - name: Notarize and staple the Developer ID app
+        env:
+          YUJI_NOTARY_KEY: ${{ secrets.YUJI_NOTARY_KEY }}
+          YUJI_NOTARY_KEY_ID: ${{ secrets.YUJI_NOTARY_KEY_ID }}
+          YUJI_NOTARY_ISSUER_ID: ${{ secrets.YUJI_NOTARY_ISSUER_ID }}
+        run: ./script/notarize_app.sh dist/语记.app
       - name: Build, mount, and validate the disk image
         run: ./script/make_dmg.sh dist/语记.app dist/assets
       - name: Sign the in-app update and feed
         env:
           YUJI_UPDATE_SIGNING_KEY: ${{ secrets.YUJI_UPDATE_SIGNING_KEY }}
-        run: python3 script/make_update.py dist/语记.app dist/assets
+        run: |
+          python3 script/make_update.py dist/语记.app dist/assets dist/语记.app
+          ditto -x -k dist/assets/Yuji-update.zip "$RUNNER_TEMP/verify-yuji-update"
+          xcrun stapler validate "$RUNNER_TEMP/verify-yuji-update/语记.app"
       - name: Upload verified assets and publish the release
+        if: env.VERIFY_ONLY != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
+          YUJI_RELEASE_NOTARIZED: '1'
         run: ./script/publish_release.sh "$RELEASE_TAG" dist/assets

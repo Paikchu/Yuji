@@ -24,7 +24,7 @@ App 只打包模型目录、旧版更新清单和语音分词器模板。默认�
 
 本地构建默认调用 XcodeGen。使用已提交的 Xcode 工程时设 YUJI_USE_CHECKED_PROJECT=1。直接运行 ./script/build_and_run.sh 会在构建后打开应用，--package 只打包，--verify 会检查进程。源码依赖版本见 Package.resolved。
 
-临时签名在每次构建后都会变化。若系统设置显示了旧备份名称，移除那条旧记录，再添加实际启动的「语记.app」。公开版本要沿用 macOS 授权，应保持同一 Bundle ID 和同一团队的 Developer ID 签名。为发布流程设置仓库变量 YUJI_DEVELOPER_ID_TEAM_ID，以及加密 Secrets YUJI_DEVELOPER_ID_P12（Base64 编码）和 YUJI_DEVELOPER_ID_P12_PASSWORD。配置后，CI 会校验安装版与程序更新版的指定签名要求一致。
+临时签名在每次构建后都会变化。若系统设置显示了旧备份名称，移除那条旧记录，再添加实际启动的「语记.app」。公开版本要沿用 macOS 授权，应保持同一 Bundle ID 和同一团队的 Developer ID 签名。自动发布读取仓库变量 YUJI_DEVELOPER_ID_TEAM_ID，以及 macos-release 发布环境的 YUJI_DEVELOPER_ID_P12（Base64 编码）、YUJI_DEVELOPER_ID_P12_PASSWORD、YUJI_NOTARY_KEY（Apple 团队私钥原文）、YUJI_NOTARY_KEY_ID 和 YUJI_NOTARY_ISSUER_ID。Sparkle 使用现有 YUJI_UPDATE_SIGNING_KEY。
 
 ## 可复测入口
 
@@ -45,7 +45,7 @@ App 只打包模型目录、旧版更新清单和语音分词器模板。默认�
 
 ## 发布新版本
 
-将修改合并到 main 后，给对应提交创建并推送 vX.Y.Z 标签。GitHub Actions 会在 Apple Silicon 运行器上构建、打包、实际挂载镜像，检查签名、架构、模型清单及安装包未包含权重，然后上传附件并核对 GitHub 返回的 SHA-256。所有附件齐备后 Release 才会公开。工作流也可手动对已有标签重跑；已公开版本使用新版本号更新。
+将修改合并到 main 后，给对应提交创建并推送 vX.Y.Z 标签。GitHub Actions 会在 Apple Silicon 运行器上构建、打包、实际挂载镜像，检查签名、架构、模型清单及安装包未包含权重，然后上传附件并核对 GitHub 返回的 SHA-256。签名后先完成 Apple 公证并附上票据，再生成安装包和应用内更新；所有附件齐备后 Release 才会公开。工作流可从 main 手动运行，默认只验收、不发布；关闭 verify_only 后须提供尚未公开的现有版本标签。已公开版本使用新版本号更新。
 
 应用安装镜像为单个 DMG。公开 CI 默认使用临时签名。
 
