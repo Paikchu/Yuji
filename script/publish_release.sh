@@ -11,6 +11,9 @@ cat >"$notes" <<'BODY'
 适用于 Apple Silicon Mac，macOS 15 或以上。离线语音与文字模型均已内置。
 
 BODY
+if [[ -n "${YUJI_RELEASE_SUMMARY:-}" ]]; then
+  printf '%s\n\n' "$YUJI_RELEASE_SUMMARY" >>"$notes"
+fi
 parts=("$assets/Yuji-arm64.dmg")
 shopt -s nullglob
 for part in "$assets"/*.dmgpart; do parts+=("$part"); done

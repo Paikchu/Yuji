@@ -1,6 +1,7 @@
 #!/bin/bash
 set -euo pipefail
 app="${1:?usage: sign_app.sh /path/to/语记.app}"
+root="$(cd "$(dirname "$0")/.." && pwd)"
 identity="${YUJI_SIGN_IDENTITY:--}"
 team="${YUJI_DEVELOPER_ID_TEAM_ID:-}"
 bundle_id=local.yuji.voice
@@ -24,7 +25,7 @@ if [[ -n "$team" ]]; then
   for library in "$frameworks"/*.dylib; do
     if [[ -f "$library" ]]; then "${sign[@]}" "$library"; fi
   done
-  "${sign[@]}" --identifier "$bundle_id" "$app"
+  "${sign[@]}" --identifier "$bundle_id" --entitlements "$root/Support/Yuji.entitlements" "$app"
   /usr/bin/codesign --verify --strict -R="$requirement" "$app"
 else
   /usr/bin/codesign --force --sign "$identity" --identifier "$bundle_id" "$app"

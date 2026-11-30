@@ -76,6 +76,11 @@ with tempfile.TemporaryDirectory(prefix='yuji-update-') as tmp:
         subprocess.run([str(Path(__file__).with_name("sign_app.sh")), str(thin)],check=True)
     if os.getenv("YUJI_DEVELOPER_ID_TEAM_ID"):
         def requirement(bundle):
+            entitlements = subprocess.check_output(
+                ["codesign", "-d", "--xml", "--entitlements", "-", str(bundle)], stderr=subprocess.DEVNULL
+            )
+            if not entitlements or plistlib.loads(entitlements).get("com.apple.security.device.audio-input") is not True:
+                raise SystemExit(f"Missing audio input entitlement: {bundle}")
             result = subprocess.run(["codesign","-dr","-",str(bundle)],capture_output=True,check=True,text=True)
             return next(line for line in (result.stdout + result.stderr).splitlines() if line.startswith("designated => "))
         if requirement(app) != requirement(thin):

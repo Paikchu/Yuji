@@ -28,6 +28,7 @@ targets:
         INFOPLIST_FILE: Support/Info.plist
         SWIFT_VERSION: "5.0"
         ARCHS: arm64
+        CODE_SIGN_ENTITLEMENTS: Support/Yuji.entitlements
         CODE_SIGN_IDENTITY: "-"
         CODE_SIGN_STYLE: Manual
         ENABLE_HARDENED_RUNTIME: NO
