@@ -2,6 +2,7 @@
 
 - AppKit 全局快捷键与不抢焦点的录音条；SwiftUI 词典与系统权限窗口。
 - Core Audio Audio Queue 采集 16 kHz 单声道。稳定片段在说话期间处理。成稿后，语记获取当前输入框，把文字写入此时的光标或选区。无法写入或确认写入时，成稿复制到系统剪贴板，录音条提示两秒。
+- 语音改写在录音前捕获选区，将原文与识别出的语音指令分别交给本地文字模型。可编辑选区在写入前重新核对，只读选区或目标变化时通过剪贴板交付。
 - MLX 原生运行 Qwen3-ASR-0.6B 4-bit 与 Qwen3-4B-Instruct-2507 4-bit。对含显式改口的翻译先生成最终原意，对星期和无上午/下午信息的时间做保真处理。
 - 个人词典写入当前 macOS 用户的 Application Support/Yuji/Vocabulary.sqlite。拼写修正需要发生在刚写入的片段内。对近期修正的疑似同音词结合应用和文本上下文提示模型。百分比格式、礼貌程度、分段和精简偏好按应用积累证据。菜单可清除风格学习，词条支持删除。
 - 最后一次成稿可从菜单栏手动查看。自动回退交付的文本保留在系统剪贴板，正常写回时临时粘贴事务恢复之前的剪贴板。
@@ -26,11 +27,11 @@ python3 script/fetch_models.py
 
 ## 可复测入口
 
-对已构建 App 的 Contents/MacOS/Yuji 可执行文件传入以下参数。--evaluate 的 JSON 清单为对象数组，每项包括 file（本地音频绝对路径）、mode（dictate 或 translate），可选字段有 terms（词条数组）、rawOnly、tag。每行输出一项结果，raw 是原始识别，text 是经词典或模型整理后的文字。
+对已构建 App 的 Contents/MacOS/Yuji 可执行文件传入以下参数。--evaluate 的 JSON 清单为对象数组，每项包括 file（本地音频绝对路径）和 mode（dictate、translate 或 rewrite）。改写项还需提供 source（选区原文），音频内容为改写指令。可选字段有 terms（词条数组）、rawOnly、tag。每行输出一项结果，raw 是原始识别，text 是经词典或模型整理后的文字。
 
 | 参数 | 用途 |
 |---|---|
-| --evaluate 清单.json | 本地音频转写、整理或翻译，记录识别时间和模型总时间 |
+| --evaluate 清单.json | 本地音频转写、整理、翻译或改写，记录识别时间和模型总时间 |
 | --check-learning 临时目录 | 在独立的临时 SQLite 库验证词典、上下文、按应用学习和删除 |
 | --overlay-replay 音频文件 输出目录 | 只用文件驱动录音条，保存状态截图和动画回调时间 |
 | --measure-microphone 输出.json 次数 | 已授权时测量开始操作到第一帧有效音频。只输出时间 |

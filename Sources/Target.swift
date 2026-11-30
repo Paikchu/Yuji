@@ -9,6 +9,22 @@ private func elementAttr(_ e: AXUIElement, _ key: String) -> AXUIElement? {
   guard let v = attr(e, key), CFGetTypeID(v) == AXUIElementGetTypeID() else { return nil }
   return (v as! AXUIElement)
 }
+private func isSettable(_ element: AXUIElement, _ attribute: String) -> Bool {
+  var writable: DarwinBoolean = false
+  return AXUIElementIsAttributeSettable(element, attribute as CFString, &writable) == .success
+    && writable.boolValue
+}
+
+private func sendEditorShortcut(_ key: CGKeyCode, to pid: pid_t) {
+  let source = CGEventSource(stateID: .combinedSessionState)
+  for down in [true, false] {
+    let event = CGEvent(keyboardEventSource: source, virtualKey: key, keyDown: down)
+    event?.setIntegerValueField(.eventSourceUserData, value: editorShortcutEvent)
+    event?.flags = .maskCommand
+    event?.postToPid(pid)
+  }
+}
+
 private func selection(_ e: AXUIElement) -> NSRange? {
   guard let v = attr(e, kAXSelectedTextRangeAttribute), CFGetTypeID(v) == AXValueGetTypeID() else {
     return nil
@@ -47,7 +63,7 @@ private func webEditor(_ e: AXUIElement, _ appID: String) -> Bool {
 // Only the active paste owns restoration. A quick second paste inherits the real
 // clipboard backup, and a user-initiated clipboard change always takes precedence.
 @MainActor private final class PasteLease {
-  private typealias Backup = [[(NSPasteboard.PasteboardType, Data)]]
+  typealias Backup = [[(NSPasteboard.PasteboardType, Data)]]
   private static var active: PasteLease?
   private let saved: Backup
   private let version: Int
@@ -56,9 +72,7 @@ private func webEditor(_ e: AXUIElement, _ appID: String) -> Bool {
     if let previous = Self.active, board.changeCount == previous.version {
       saved = previous.saved
     } else {
-      saved = (board.pasteboardItems ?? []).map { item in
-        item.types.compactMap { t in item.data(forType: t).map { (t, $0) } }
-      }
+      saved = Self.backup(board)
     }
     board.clearContents()
     board.setString(text, forType: .string)
@@ -70,6 +84,16 @@ private func webEditor(_ e: AXUIElement, _ appID: String) -> Bool {
     Self.active = nil
     let board = NSPasteboard.general
     guard board.changeCount == version else { return }
+    Self.restore(saved, to: board)
+  }
+
+  static func backup(_ board: NSPasteboard) -> Backup {
+    (board.pasteboardItems ?? []).map { item in
+      item.types.compactMap { type in item.data(forType: type).map { (type, $0) } }
+    }
+  }
+
+  static func restore(_ saved: Backup, to board: NSPasteboard) {
     board.clearContents()
     let items = saved.map { entries in
       let item = NSPasteboardItem()
@@ -78,7 +102,55 @@ private func webEditor(_ e: AXUIElement, _ appID: String) -> Bool {
     }
     if !items.isEmpty { board.writeObjects(items) }
   }
+
+  static func finishPaste() { active?.restore() }
 }
+
+@MainActor final class RewriteSelection {
+  let text: String
+  private(set) var target: EditTarget?
+  private var observer: AXObserver?
+  private var activation: NSObjectProtocol?
+
+  init(text: String, target: EditTarget?) {
+    self.text = text
+    self.target = target
+    guard let target, let editor = target.element else { return }
+    activation = NSWorkspace.shared.notificationCenter.addObserver(
+      forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main
+    ) { [weak self] event in
+      let app = event.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
+      MainActor.assumeIsolated {
+        if app?.processIdentifier != target.pid { self?.target = nil }
+      }
+    }
+    let root = AXUIElementCreateApplication(target.pid)
+    let result = AXObserverCreate(target.pid, { _, _, _, context in
+      guard let context else { return }
+      MainActor.assumeIsolated {
+        let selection = Unmanaged<RewriteSelection>.fromOpaque(context).takeUnretainedValue()
+        if selection.target?.selectionIsCurrent() == false { selection.target = nil }
+      }
+    }, &observer)
+    guard result == .success, let observer else { return }
+    let context = Unmanaged.passUnretained(self).toOpaque()
+    for name in [kAXFocusedUIElementChangedNotification, kAXFocusedWindowChangedNotification] {
+      AXObserverAddNotification(observer, root, name as CFString, context)
+    }
+    for name in [kAXSelectedTextChangedNotification, kAXValueChangedNotification] {
+      AXObserverAddNotification(observer, editor, name as CFString, context)
+    }
+    CFRunLoopAddSource(CFRunLoopGetMain(), AXObserverGetRunLoopSource(observer), .commonModes)
+  }
+
+  deinit {
+    if let observer {
+      CFRunLoopRemoveSource(CFRunLoopGetMain(), AXObserverGetRunLoopSource(observer), .commonModes)
+    }
+    if let activation { NSWorkspace.shared.notificationCenter.removeObserver(activation) }
+  }
+}
+
 enum DraftDelivery {
   case inserted(EditTarget)
   case copied
@@ -93,11 +165,11 @@ enum DraftDelivery {
   }
 
   @MainActor static func deliver(
-    _ text: String, to target: EditTarget?,
+    _ text: String, to target: EditTarget?, replacing selection: String? = nil,
     clipboard: NSPasteboard = .general
   ) async throws -> Self {
     try Task.checkCancellation()
-    if let target, await target.insert(text) { return .inserted(target) }
+    if let target, await target.insert(text, replacing: selection) { return .inserted(target) }
     // insert() has released its temporary clipboard transaction by this point.
     try Task.checkCancellation()
     clipboard.clearContents()
@@ -116,6 +188,58 @@ struct EditTarget {
   private let chromiumNode: NSNumber?
   private let usesPaste: Bool
   private let isCodexComposer: Bool
+
+  @MainActor static func captureSelection(in app: NSRunningApplication) async throws
+    -> RewriteSelection?
+  {
+    guard AXIsProcessTrusted(), app.processIdentifier != ProcessInfo.processInfo.processIdentifier,
+      NSWorkspace.shared.frontmostApplication?.processIdentifier == app.processIdentifier
+    else { return nil }
+    let root = AXUIElementCreateApplication(app.processIdentifier)
+    AXUIElementSetMessagingTimeout(root, 0.15)
+    let focus = elementAttr(root, kAXFocusedUIElementAttribute)
+    if let focus, attr(focus, kAXSubroleAttribute) as? String == kAXSecureTextFieldSubrole {
+      return nil
+    }
+    let target = focus.flatMap { capture($0, in: app, root: root) }
+    let selectable = target?.element ?? focus
+    let editable = target?.isEditable == true
+    let rangeText = target?.textInRange
+    let selected = selectable.flatMap { attr($0, kAXSelectedTextAttribute) as? String }
+    if let text = selected.flatMap({ $0.isEmpty ? nil : $0 }) ?? rangeText {
+      return RewriteSelection(text: text, target: editable && rangeText == text ? target : nil)
+    }
+    if editable && target?.range?.length == 0 { return nil }
+
+    // Some document views expose Copy without exposing selected text to AX.
+    PasteLease.finishPaste()
+    let board = NSPasteboard.general
+    let version = board.changeCount
+    let saved = PasteLease.backup(board)
+    guard board.changeCount == version else { return nil }
+    try Task.checkCancellation()
+    // Once Copy is dispatched, finish the clipboard transaction even if the session is cancelled.
+    let text = await Task { @MainActor () -> String? in
+      sendEditorShortcut(8, to: app.processIdentifier)
+      let deadline = ContinuousClock.now + .milliseconds(350)
+      repeat {
+        let copiedVersion = board.changeCount
+        if copiedVersion != version {
+          let text = board.string(forType: .string)
+          guard board.changeCount == copiedVersion else { return nil }
+          PasteLease.restore(saved, to: board)
+          return text
+        }
+        try? await Task.sleep(for: .milliseconds(15))
+      } while ContinuousClock.now < deadline
+      return nil
+    }.value
+    try Task.checkCancellation()
+    guard NSWorkspace.shared.frontmostApplication?.processIdentifier == app.processIdentifier,
+      let text, !text.isEmpty
+    else { return nil }
+    return RewriteSelection(text: text, target: editable && rangeText == text ? target : nil)
+  }
 
   @MainActor static func captureForDelivery() async throws -> Self? {
     guard AXIsProcessTrusted(), let app = NSWorkspace.shared.frontmostApplication,
@@ -199,6 +323,17 @@ struct EditTarget {
     let start = max(0, pos - 160)
     return (initial as NSString).substring(with: NSRange(location: start, length: pos - start))
   }
+  private var isEditable: Bool {
+    guard let element else { return false }
+    return isCodexComposer || isSettable(element, kAXSelectedTextAttribute)
+      || isSettable(element, kAXValueAttribute)
+  }
+  private var textInRange: String? {
+    guard let initial, let range, range.length > 0,
+      NSMaxRange(range) <= (initial as NSString).length
+    else { return nil }
+    return (initial as NSString).substring(with: range)
+  }
   private func sameWindow(_ live: Self) -> Bool {
     guard pid == live.pid, let window, let other = live.window else { return false }
     return CFEqual(window, other)
@@ -211,6 +346,10 @@ struct EditTarget {
     return frame != nil && frame == live.frame && range != nil && live.range != nil
   }
   func sameFocus() -> Bool { Self.capture().map(sameEditor) ?? false }
+  fileprivate func selectionIsCurrent() -> Bool {
+    guard let live = Self.capture() else { return false }
+    return sameEditor(live) && live.range == range && live.initial == initial
+  }
 
   private func menuPaste() -> Bool {
     let root = AXUIElementCreateApplication(pid)
@@ -233,20 +372,16 @@ struct EditTarget {
     }
     return false
   }
-  private func pasteShortcut() {
-    let source = CGEventSource(stateID: .combinedSessionState)
-    for down in [true, false] {
-      let event = CGEvent(keyboardEventSource: source, virtualKey: 9, keyDown: down)
-      event?.setIntegerValueField(.eventSourceUserData, value: 90731)
-      event?.flags = .maskCommand
-      event?.postToPid(pid)
-    }
-  }
-  @MainActor func insert(_ text: String) async -> Bool {
+  @MainActor func insert(_ text: String, replacing selectedText: String? = nil) async -> Bool {
     guard AXIsProcessTrusted(), let range,
       let live = Self.capture(), sameEditor(live), live.range == range, live.initial == initial,
       let field = live.element
     else { return false }
+    if let selectedText {
+      guard live.isEditable, live.textInRange == selectedText else { return false }
+      // Codex can turn a large paste into an attachment. Keep replacement to one edit.
+      if live.isCodexComposer && text.utf16.count > 2000 { return false }
+    }
     if live.isCodexComposer, text.utf16.count > 2000 {
       return await live.insertCodexParagraphs(text)
     }
@@ -302,11 +437,7 @@ struct EditTarget {
       if original == expected, nextCaret == nil { return self }
     }
     var wrote = false
-    var settable: DarwinBoolean = false
-    if !usesPaste,
-      AXUIElementIsAttributeSettable(field, kAXSelectedTextAttribute as CFString, &settable)
-        == .success, settable.boolValue
-    {
+    if !usesPaste, isSettable(field, kAXSelectedTextAttribute) {
       wrote =
         AXUIElementSetAttributeValue(field, kAXSelectedTextAttribute as CFString, text as CFString)
         == .success
@@ -314,7 +445,7 @@ struct EditTarget {
     var lease: PasteLease?
     if !wrote {
       lease = PasteLease(text)
-      if !menuPaste() { pasteShortcut() }
+      if !menuPaste() { sendEditorShortcut(9, to: pid) }
     }
     defer { lease?.restore() }
     // Codex can replace its empty AXGroup with an AXTextArea on first input.

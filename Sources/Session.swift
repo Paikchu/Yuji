@@ -4,105 +4,17 @@ import SwiftUI
 
 private let traceControls = ProcessInfo.processInfo.environment["YUJI_TEST_CONTROLS"] == "1"
 private func traceControl(_ text: String) { if traceControls { fputs(text + "\n", stderr) } }
-final class Hotkeys {
-  var toggle: (VoiceMode) -> Void = { _ in }
-  var shift: () -> Void = {}
-  var cancel: () -> Bool = { false }
-  private var sessionTap: CFMachPort?
-  private var modifierTap: CFMachPort?
-  private var held = false
-  private var leftShift = false
-  private var lastDown: UInt64 = 0
-
-  private func modifier(_ event: CGEvent) -> Bool {
-    let key = event.getIntegerValueField(.keyboardEventKeycode)
-    if key == 56 {
-      let down = event.flags.contains(.maskShift)
-      if down && !leftShift && held { DispatchQueue.main.async { self.shift() } }
-      leftShift = down
-      return false
-    }
-    guard key == 63 else { return false }
-    let down = event.flags.contains(.maskSecondaryFn)
-    if down && !held && event.timestamp != lastDown {
-      lastDown = event.timestamp
-      held = true
-      let mode: VoiceMode =
-        (leftShift || CGEventSource.keyState(.combinedSessionState, key: 56))
-        ? .translate : .dictate
-      traceControl("Fn " + mode.rawValue)
-      DispatchQueue.main.async { self.toggle(mode) }
-    } else if !down {
-      held = false
-    }
-    return true
-  }
-  private func attach(_ tap: CFMachPort) {
-    let source = CFMachPortCreateRunLoopSource(kCFAllocatorDefault, tap, 0)
-    CFRunLoopAddSource(CFRunLoopGetMain(), source, .commonModes)
-    CGEvent.tapEnable(tap: tap, enable: true)
-  }
-  func install() -> Bool {
-    if sessionTap != nil { return true }
-    let context = Unmanaged.passUnretained(self).toOpaque()
-    // macOS can consume Globe/Fn before it reaches session-level event taps.
-    modifierTap = CGEvent.tapCreate(
-      tap: .cghidEventTap, place: .headInsertEventTap, options: .listenOnly,
-      eventsOfInterest: 1 << CGEventType.flagsChanged.rawValue,
-      callback: { _, type, event, ptr in
-        let keys = Unmanaged<Hotkeys>.fromOpaque(ptr!).takeUnretainedValue()
-        if type == .flagsChanged {
-          _ = keys.modifier(event)
-        } else if let tap = keys.modifierTap {
-          CGEvent.tapEnable(tap: tap, enable: true)
-          keys.held = false
-        }
-        return Unmanaged.passUnretained(event)
-      }, userInfo: context)
-    let mask = (1 << CGEventType.flagsChanged.rawValue) | (1 << CGEventType.keyDown.rawValue)
-    sessionTap = CGEvent.tapCreate(
-      tap: .cgSessionEventTap, place: .headInsertEventTap, options: .defaultTap,
-      eventsOfInterest: CGEventMask(mask),
-      callback: { _, type, event, ptr in
-        let keys = Unmanaged<Hotkeys>.fromOpaque(ptr!).takeUnretainedValue()
-        if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
-          if let tap = keys.sessionTap { CGEvent.tapEnable(tap: tap, enable: true) }
-          keys.held = false
-          return Unmanaged.passUnretained(event)
-        }
-        if type == .flagsChanged && keys.modifier(event) { return nil }
-        if type == .keyDown && event.getIntegerValueField(.keyboardEventAutorepeat) == 0 {
-          let key = event.getIntegerValueField(.keyboardEventKeycode)
-          let flags = event.flags
-          if key == 49 && flags.contains([.maskControl, .maskAlternate]) {
-            let mode: VoiceMode = flags.contains(.maskShift) ? .translate : .dictate
-            DispatchQueue.main.async { keys.toggle(mode) }
-            return nil
-          }
-          if key == 53 && keys.cancel() { return nil }
-        }
-        return Unmanaged.passUnretained(event)
-      }, userInfo: context)
-    guard let sessionTap else {
-      modifierTap = nil
-      return false
-    }
-    if let modifierTap { attach(modifierTap) }
-    attach(sessionTap)
-    return true
-  }
-
-}
-private final class Capture {
+@MainActor private final class Capture {
   let id = UUID(), stream = AudioStream(), vocab: Vocabulary, app: String
   var recognitionContext = ""
-  var mode: VoiceMode
+  let mode: VoiceMode
+  let selection: RewriteSelection?
   var pipeline: Task<[Transcript], Error>?
-  var recordingStarted = 0.0
-  init(_ mode: VoiceMode, _ app: String, _ vocab: Vocabulary) {
+  init(_ mode: VoiceMode, _ app: String, _ vocab: Vocabulary, selection: RewriteSelection?) {
     self.mode = mode
     self.vocab = vocab
     self.app = app
+    self.selection = selection
   }
 }
 @MainActor final class VoiceApp: NSObject, NSApplicationDelegate, ObservableObject {
@@ -113,13 +25,14 @@ private final class Capture {
   lazy var updates = AppUpdates(owner: self)
   private var status: NSStatusItem!, meter: Timer?, sleepJob: Timer?, permissionTimer: Timer?
   private var active: Capture?, working: UUID?
+  private var selectionTask: Task<Void, Never>?
   private var renderTask: Task<Void, Never>?
   private let edits = CorrectionTracker()
   private var keysInstalled = false
   @Published var permissionsReady = false
   @Published var lastResult = ""
   @Published var notice = ""
-  var busy: Bool { active != nil || working != nil }
+  var busy: Bool { selectionTask != nil || active != nil || working != nil }
   func applicationDidFinishLaunching(_ notification: Notification) {
     let handoff =
       ProcessInfo.processInfo.environment["YUJI_UPGRADE_DRAFT_BOARD"]
@@ -136,14 +49,24 @@ private final class Capture {
     status.button?.image = NSImage(systemSymbolName: "waveform", accessibilityDescription: "语记")
     status.button?.toolTip = "语记 · 本地语音输入"
     let menu = NSMenu()
-    func item(_ title: String, _ action: Selector) {
+    @discardableResult func item(_ title: String, _ action: Selector) -> NSMenuItem {
       let i = NSMenuItem(title: title, action: action, keyEquivalent: "")
       i.target = self
       menu.addItem(i)
+      return i
     }
-    item("开始听写　Fn", #selector(menuDictate))
-    item("自动翻译　Fn ⇧", #selector(menuTranslate))
+    let dictate = item("", #selector(menuDictate))
+    let translate = item("", #selector(menuTranslate))
+    let rewrite = item("", #selector(menuRewrite))
+    keys.bindingsChanged = { [weak keys] in
+      guard let keys else { return }
+      dictate.title = "开始听写　" + keys.bindings.dictate.title
+      translate.title = "自动翻译　" + keys.bindings.translate.title
+      rewrite.title = "语音改写" + (keys.bindings.rewrite.map { "　" + $0.title } ?? "")
+    }
+    keys.bindingsChanged()
     menu.addItem(.separator())
+    item("快捷键…", #selector(shortcuts))
     item("个人词典…", #selector(dictionary))
     item("使用与权限…", #selector(help))
     item("识别历史…", #selector(history))
@@ -153,7 +76,6 @@ private final class Capture {
     item("退出语记", #selector(quit))
     status.menu = menu
     keys.toggle = { [weak self] m in self?.toggle(m) }
-    keys.shift = { [weak self] in self?.switchTranslation() }
     keys.cancel = { [weak self] in
       guard let self, self.busy else { return false }
       self.cancel()
@@ -187,6 +109,7 @@ private final class Capture {
   }
   func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
     edits.finish()
+    selectionTask?.cancel()
     renderTask?.cancel()
     active?.pipeline?.cancel()
     if active != nil { mic.end() }
@@ -245,10 +168,12 @@ private final class Capture {
   }
   @objc func menuDictate() { toggle(.dictate) }
   @objc func menuTranslate() { toggle(.translate) }
+  @objc func menuRewrite() { toggle(.rewrite) }
   @objc func dictionary() {
     edits.finish()
     ui.dictionary()
   }
+  @objc func shortcuts() { ui.shortcuts() }
   @objc func help() { ui.help() }
   @objc func history() {
     edits.finish()
@@ -264,22 +189,53 @@ private final class Capture {
       finish()
       return
     }
-    guard working == nil else { return }
+    guard !busy else { return }
     guard AVCaptureDevice.authorizationStatus(for: .audio) == .authorized else {
       ui.help()
       allowMic()
       return
     }
+    let origin = NSWorkspace.shared.frontmostApplication
+    if mode == .rewrite {
+      guard AXIsProcessTrusted() else {
+        ui.help()
+        allowAX()
+        return
+      }
+      guard let origin else {
+        show(message: "请先选中可读取的文字")
+        return
+      }
+      selectionTask = Task {
+        let selection = try? await EditTarget.captureSelection(in: origin)
+        selectionTask = nil
+        guard !Task.isCancelled else {
+          scheduleIdle()
+          return
+        }
+        guard let selection else {
+          show(message: "请先选中可读取的文字")
+          scheduleIdle()
+          return
+        }
+        startCapture(mode, in: origin, selection: selection)
+      }
+    } else {
+      startCapture(mode, in: origin, selection: nil)
+    }
+  }
+
+  private func startCapture(
+    _ mode: VoiceMode, in origin: NSRunningApplication?, selection: RewriteSelection?
+  ) {
     edits.finish()
     sleepJob?.invalidate()
-    let origin = NSWorkspace.shared.frontmostApplication
     overlay.show(.listening(mode))
     traceControl("panel visible \(overlay.panel.isVisible) window \(overlay.panel.windowNumber)")
     CATransaction.flush()
     let app = origin?.bundleIdentifier ?? ""
-    let s = Capture(mode, app, lexicon.snapshot(app: app))
+    let s = Capture(mode, app, lexicon.snapshot(app: app), selection: selection)
     active = s
-    s.recordingStarted = now()
     mic.begin(s.stream) { [weak self, weak s] error in
       guard let error else { return }
       DispatchQueue.main.async {
@@ -288,7 +244,7 @@ private final class Capture {
         self.show(message: error.localizedDescription)
       }
     }
-    s.recognitionContext = EditTarget.capture(in: origin)?.precedingText ?? ""
+    s.recognitionContext = selection?.text ?? EditTarget.capture(in: origin)?.precedingText ?? ""
     Task { try? await speech.warm() }
     Task { _ = try? await writer.container() }
     var ticks = 0
@@ -301,11 +257,6 @@ private final class Capture {
       }
     }
     RunLoop.main.add(meter!, forMode: .common)
-  }
-  private func switchTranslation() {
-    guard let s = active, now() - s.recordingStarted < 0.55 else { return }
-    s.mode = .translate
-    overlay.show(.listening(.translate))
   }
   private func enqueue(_ audio: [Float], _ s: Capture) {
     guard audio.count >= 1600 else { return }
@@ -327,7 +278,7 @@ private final class Capture {
     active = nil
     working = s.id
     meter?.invalidate()
-    overlay.show(.thinking)
+    overlay.show(s.mode == .rewrite ? .rewriting : .thinking)
     renderTask = Task {
       await withCheckedContinuation { continuation in mic.end { continuation.resume() } }
       guard working == s.id else { return }
@@ -342,17 +293,28 @@ private final class Capture {
         let raw = Transcript(
           text: BilingualText.canonicalTerms(sourceText, terms: names),
           language: parts.max(by: { $0.text.count < $1.text.count })!.language)
-        let text = try await writer.write(
-          raw, mode: s.mode, hints: s.vocab.hints(app: s.app, text: raw.text))
+        let text: String
+        if let selection = s.selection {
+          text = try await writer.rewrite(selection.text, instruction: raw.text)
+        } else {
+          text = try await writer.write(
+            raw, mode: s.mode, hints: s.vocab.hints(app: s.app, text: raw.text))
+        }
         guard working == s.id else { return }
         if let recordID { lexicon.saveDraft(text, id: recordID) }
         lastResult = text
         notice = ""
-        let delivery = try await DraftDelivery.deliver(text)
+        let delivery: DraftDelivery
+        if let selection = s.selection {
+          delivery = try await DraftDelivery.deliver(
+            text, to: selection.target, replacing: selection.text)
+        } else {
+          delivery = try await DraftDelivery.deliver(text)
+        }
         guard working == s.id else { return }
         working = nil
         overlay.finish(delivery)
-        if case .inserted(let target) = delivery, let recordID {
+        if s.mode != .rewrite, case .inserted(let target) = delivery, let recordID {
           edits.track(target, text, id: recordID, mode: s.mode, lexicon: lexicon)
         }
       } catch {
@@ -364,6 +326,7 @@ private final class Capture {
     }
   }
   func cancel() {
+    selectionTask?.cancel()
     renderTask?.cancel()
     active?.pipeline?.cancel()
     if active != nil { mic.end() }

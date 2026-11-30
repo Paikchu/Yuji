@@ -3,7 +3,7 @@ import AppKit
 import SwiftUI
 import UniformTypeIdentifiers
 
-@MainActor final class Windows {
+@MainActor final class Windows: NSObject, NSWindowDelegate {
   unowned let owner: VoiceApp
   private var windows: [String: NSWindow] = [:]
   init(owner: VoiceApp) { self.owner = owner }
@@ -27,7 +27,13 @@ import UniformTypeIdentifiers
     win.makeKeyAndOrderFront(nil)
     NSApp.activate(ignoringOtherApps: true)
   }
-  func help() { open("语记", CGSize(width: 470, height: 316)) { HelpView(owner: owner) } }
+  func shortcuts() {
+    open("快捷键", CGSize(width: 470, height: 310)) { ShortcutSettings(keys: owner.keys) }
+    windows["快捷键"]?.delegate = self
+  }
+  func windowDidResignKey(_ notification: Notification) { owner.keys.endEditing() }
+  func windowWillClose(_ notification: Notification) { owner.keys.endEditing() }
+  func help() { open("语记", CGSize(width: 470, height: 340)) { HelpView(owner: owner, keys: owner.keys) } }
   func dictionary() {
     open("个人词典", CGSize(width: 500, height: 458)) { DictionaryView(store: owner.lexicon) }
   }
@@ -38,6 +44,7 @@ import UniformTypeIdentifiers
 }
 struct HelpView: View {
   @ObservedObject var owner: VoiceApp
+  @ObservedObject var keys: Hotkeys
   var body: some View {
     VStack(alignment: .leading, spacing: 16) {
       HStack {
@@ -47,12 +54,16 @@ struct HelpView: View {
       Text("语音在这台 Mac 上处理。点进任意文本框，就可以开始说。").foregroundStyle(.secondary)
       Grid(alignment: .leading, horizontalSpacing: 20, verticalSpacing: 8) {
         GridRow {
-          Text("Fn").font(.body.monospaced().bold())
+          Text(keys.bindings.dictate.title).font(.body.monospaced().bold())
           Text("开始听写，再按一次完成")
         }
         GridRow {
-          Text("Fn + 左 ⇧").font(.body.monospaced().bold())
-          Text("中英互译，再按 Fn 完成")
+          Text(keys.bindings.translate.title).font(.body.monospaced().bold())
+          Text("开始中英互译，再按一次完成")
+        }
+        GridRow {
+          Text(keys.bindings.rewrite?.title ?? "菜单栏").font(.body.monospaced().bold())
+          Text("选中文字，开始语音改写")
         }
         GridRow {
           Text("Esc").font(.body.monospaced().bold())
@@ -70,7 +81,7 @@ struct HelpView: View {
           Button("检查") { owner.checkPermissions() }
         }
       }
-      Text("Fn 已被占用时，可用 ⌃⌥空格听写，或 ⌃⌥⇧空格翻译。").font(.caption).foregroundStyle(.secondary)
+      Button("更改快捷键…") { owner.shortcuts() }
     }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading).padding(24)
   }
 }
@@ -126,10 +137,10 @@ struct HistoryView: View {
       }.frame(minWidth: 165, idealWidth: 220)
       if let entry = rows.first(where: { $0.id == selected }) {
         VStack(alignment: .leading, spacing: 12) {
-          Text(entry.mode == "translate" ? "翻译" : "听写").font(.headline)
+          Text((VoiceMode(rawValue: entry.mode) ?? .dictate).title).font(.headline)
           ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-              passage("识别原文", entry.raw)
+              passage(entry.mode == "rewrite" ? "语音指令" : "识别原文", entry.raw)
               if let draft = entry.draft { passage("成稿", draft) }
               if let corrected = entry.corrected { passage("修改后", corrected) }
             }.frame(maxWidth: .infinity, alignment: .leading)

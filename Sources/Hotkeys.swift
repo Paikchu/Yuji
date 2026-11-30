@@ -1,0 +1,247 @@
+import AppKit
+
+@MainActor final class Hotkeys: ObservableObject {
+  enum Editor: Equatable {
+    case idle
+    case recording(VoiceMode)
+    case confirm(VoiceMode, Shortcut)
+    case conflict(VoiceMode, with: VoiceMode)
+  }
+
+  @Published private(set) var bindings: ShortcutBindings
+  @Published private(set) var editor = Editor.idle
+  var toggle: (VoiceMode) -> Void = { _ in }
+  var cancel: () -> Bool = { false }
+  var bindingsChanged: () -> Void = {}
+
+  private let defaults: UserDefaults
+  private let preference = "voiceShortcuts"
+  private var tap: CFMachPort?
+  private var localMonitor: Any?
+  private var held: Set<ShortcutModifier> = []
+  private var pressed: Set<CGKeyCode> = []
+  private var swallowed: Set<CGKeyCode> = []
+  private var modifiersUsed = false
+  private var recordedKey: Shortcut?
+
+  init(defaults: UserDefaults = .standard) {
+    self.defaults = defaults
+    bindings =
+      defaults.data(forKey: preference).flatMap {
+        try? JSONDecoder().decode(ShortcutBindings.self, from: $0)
+      } ?? ShortcutBindings()
+  }
+
+  func record(_ mode: VoiceMode) {
+    endEditing()
+    editor = .recording(mode)
+    if tap == nil {
+      localMonitor = NSEvent.addLocalMonitorForEvents(
+        matching: [.flagsChanged, .keyDown, .keyUp]
+      ) { [weak self] event in
+        guard let cg = event.cgEvent else { return event }
+        return self?.handle(cg.type, cg) == true ? nil : event
+      }
+    }
+  }
+
+  func endEditing() {
+    recordedKey = nil
+    modifiersUsed = !held.isEmpty
+    if let localMonitor {
+      NSEvent.removeMonitor(localMonitor)
+      self.localMonitor = nil
+      // Outside recording, this local monitor no longer observes releases.
+      if tap == nil { resetGesture() }
+    }
+    editor = .idle
+  }
+
+  func confirm() {
+    guard case .confirm(let mode, let shortcut) = editor else { return }
+    endEditing()
+    save(shortcut, for: mode)
+  }
+
+  func restoreDefaults() {
+    endEditing()
+    update(ShortcutBindings())
+  }
+
+  private func save(_ shortcut: Shortcut, for mode: VoiceMode) {
+    var next = bindings
+    next.set(shortcut, for: mode)
+    update(next)
+  }
+
+  private func update(_ next: ShortcutBindings) {
+    bindings = next
+    defaults.set(try! JSONEncoder().encode(next), forKey: preference)
+    bindingsChanged()
+  }
+
+  private func accept(_ shortcut: Shortcut, for mode: VoiceMode) {
+    endEditing()
+    if let other = VoiceMode.allCases.first(where: { $0 != mode && bindings[$0] == shortcut }) {
+      editor = .conflict(mode, with: other)
+    } else if shortcut.typingAction != nil {
+      editor = .confirm(mode, shortcut)
+    } else {
+      save(shortcut, for: mode)
+    }
+  }
+
+  private func perform(_ shortcut: Shortcut) -> Bool {
+    if case .recording(let mode) = editor {
+      accept(shortcut, for: mode)
+      return true
+    }
+    if case .confirm = editor { return false }
+    guard let mode = VoiceMode.allCases.first(where: { bindings[$0] == shortcut }) else {
+      return false
+    }
+    DispatchQueue.main.async { self.toggle(mode) }
+    return true
+  }
+
+  private func resetGesture() {
+    held.removeAll()
+    pressed.removeAll()
+    swallowed.removeAll()
+    modifiersUsed = false
+    recordedKey = nil
+  }
+
+  private var recording: Bool {
+    if case .recording = editor { return true }
+    return false
+  }
+
+  private func modifier(_ modifier: ShortcutModifier, down: Bool) -> Bool {
+    let capture = recording
+    if down {
+      if held.isEmpty { modifiersUsed = !pressed.isEmpty }
+      held.insert(modifier)
+    } else if held.contains(modifier) {
+      let chord = Shortcut(modifiers: held)
+      held.remove(modifier)
+      if !modifiersUsed {
+        modifiersUsed = true
+        _ = perform(chord)
+      }
+    }
+    // Command, Option, Shift and Control must still reach the foreground app.
+    return modifier == .fn
+      && (capture
+        || VoiceMode.allCases.contains {
+          bindings[$0]?.modifiers.contains(.fn) == true
+        })
+  }
+
+  private func keyDown(_ key: CGKeyCode, flags: CGEventFlags, repeated: Bool) -> Bool {
+    if repeated || !pressed.insert(key).inserted { return swallowed.contains(key) || recording }
+    modifiersUsed = true
+    let consume: Bool
+    if key == 53 {
+      if recording {
+        endEditing()
+        consume = true
+      } else {
+        consume = cancel()
+      }
+    } else {
+      guard recording || VoiceMode.allCases.contains(where: { bindings[$0]?.key == key }) else {
+        return false
+      }
+      var modifiers = held
+      // Some keyboards and synthesized shortcuts put modifiers only on the key event.
+      for modifier in ShortcutModifier.allCases
+      where modifier != .fn && flags.contains(modifier.flag) {
+        modifiers.insert(modifier)
+      }
+      let shortcut = Shortcut(modifiers: modifiers, key: key)
+      if recording {
+        if pressed.count == 1 { recordedKey = shortcut } else { recordedKey = nil }
+        consume = true
+      } else {
+        let families: [(CGEventFlags, Set<ShortcutModifier>)] = [
+          (.maskCommand, [.leftCommand, .rightCommand]),
+          (.maskControl, [.leftControl, .rightControl]),
+          (.maskAlternate, [.leftOption, .rightOption]), (.maskShift, [.leftShift, .rightShift]),
+        ]
+        let unknownSide = families.contains {
+          flags.contains($0.0) && modifiers.isDisjoint(with: $0.1)
+        }
+        consume = !unknownSide && perform(shortcut)
+      }
+    }
+    if consume { swallowed.insert(key) }
+    return consume
+  }
+
+  func handle(_ type: CGEventType, _ event: CGEvent) -> Bool {
+    if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
+      resetGesture()
+      if let tap { CGEvent.tapEnable(tap: tap, enable: true) }
+      return false
+    }
+    if event.getIntegerValueField(.eventSourceUserData) == editorShortcutEvent { return false }
+    let key = CGKeyCode(event.getIntegerValueField(.keyboardEventKeycode))
+    switch type {
+    case .flagsChanged:
+      if let mod = ShortcutModifier(rawValue: key) {
+        return modifier(mod, down: event.flags.contains(mod.flag))
+      }
+      // Caps Lock sends a lock-state transition for each press.
+      if key == 57 {
+        modifiersUsed = true
+        return perform(Shortcut(modifiers: held, key: key))
+      }
+    case .keyDown:
+      return keyDown(
+        key, flags: event.flags, repeated: event.getIntegerValueField(.keyboardEventAutorepeat) != 0
+      )
+    case .keyUp:
+      pressed.remove(key)
+      let consume = swallowed.remove(key) != nil || recording
+      if recordedKey?.key == key, let shortcut = recordedKey, case .recording(let mode) = editor {
+        accept(shortcut, for: mode)
+      }
+      return consume
+    case .leftMouseDown, .rightMouseDown, .otherMouseDown:
+      modifiersUsed = true
+    default: break
+    }
+    return false
+  }
+
+  func install() -> Bool {
+    if tap != nil { return true }
+    let events: [CGEventType] = [
+      .flagsChanged, .keyDown, .keyUp, .leftMouseDown, .rightMouseDown, .otherMouseDown,
+    ]
+    let mask = events.reduce(CGEventMask(0)) { $0 | (1 << $1.rawValue) }
+    // Read Fn before macOS handles Globe, with the session tap as a fallback.
+    for location in [CGEventTapLocation.cghidEventTap, .cgSessionEventTap] {
+      tap = CGEvent.tapCreate(
+        tap: location, place: .headInsertEventTap, options: .defaultTap, eventsOfInterest: mask,
+        callback: { _, type, event, context in
+          MainActor.assumeIsolated {
+            let keys = Unmanaged<Hotkeys>.fromOpaque(context!).takeUnretainedValue()
+            return keys.handle(type, event) ? nil : Unmanaged.passUnretained(event)
+          }
+        }, userInfo: Unmanaged.passUnretained(self).toOpaque())
+      if let tap {
+        if let localMonitor {
+          NSEvent.removeMonitor(localMonitor)
+          self.localMonitor = nil
+        }
+        let source = CFMachPortCreateRunLoopSource(kCFAllocatorDefault, tap, 0)
+        CFRunLoopAddSource(CFRunLoopGetMain(), source, .commonModes)
+        CGEvent.tapEnable(tap: tap, enable: true)
+        return true
+      }
+    }
+    return false
+  }
+}

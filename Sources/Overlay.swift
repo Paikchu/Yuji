@@ -4,6 +4,7 @@ import QuartzCore
 enum BarPhase {
   case listening(VoiceMode)
   case thinking
+  case rewriting
   case notice(String)
 }
 final class VoiceBar: NSView {
@@ -52,6 +53,10 @@ final class VoiceBar: NSView {
     let label: String
     let w: CGFloat
     switch p {
+    case .listening(.rewrite):
+      listening = true
+      label = "正在录音改写，左侧取消，右侧完成"
+      w = 79
     case .listening:
       listening = true
       label = "正在录音，左侧取消，右侧完成"
@@ -59,6 +64,10 @@ final class VoiceBar: NSView {
     case .thinking:
       listening = false
       label = "整理中"
+      w = 70
+    case .rewriting:
+      listening = false
+      label = "改写中"
       w = 70
     case .notice(let message):
       listening = false
@@ -114,8 +123,8 @@ final class VoiceBar: NSView {
     state.string = label
     state.isHidden = listening
     badge.isHidden = true
-    if case .listening(.translate) = p {
-      badge.string = "自动翻译"
+    if case .listening(let mode) = p, mode != .dictate {
+      badge.string = mode == .rewrite ? "改写" : "自动翻译"
       badge.frame = CGRect(x: rx - 30, y: 31, width: 60, height: 18)
       badge.isHidden = false
     }
@@ -129,7 +138,8 @@ final class VoiceBar: NSView {
       a.timingFunction = CAMediaTimingFunction(name: .easeOut)
       pill.add(a, forKey: "width")
     }
-    if case .thinking = p {
+    switch p {
+    case .thinking, .rewriting:
       let pulse = CABasicAnimation(keyPath: "opacity")
       pulse.fromValue = 0.55
       pulse.toValue = 1
@@ -137,7 +147,7 @@ final class VoiceBar: NSView {
       pulse.autoreverses = true
       pulse.repeatCount = .infinity
       state.add(pulse, forKey: "pulse")
-    } else {
+    case .listening, .notice:
       state.removeAllAnimations()
     }
   }

@@ -20,10 +20,17 @@ struct Evaluation {
       let normalized = Transcript(
         text: BilingualText.canonicalTerms(transcript.text, terms: terms),
         language: transcript.language)
-      let result =
-        entry["rawOnly"] as? Bool == true
-        ? normalized.text
-        : try await writer.write(normalized, mode: mode, hints: terms.joined(separator: ", "))
+      let result: String
+      if entry["rawOnly"] as? Bool == true {
+        result = normalized.text
+      } else if mode == .rewrite {
+        guard let source = entry["source"] as? String, !source.isEmpty else {
+          throw VoiceError("改写需要清单中的 source 原文。")
+        }
+        result = try await writer.rewrite(source, instruction: normalized.text)
+      } else {
+        result = try await writer.write(normalized, mode: mode, hints: terms.joined(separator: ", "))
+      }
       let rec: [String: Any] = [
         "file": file, "tag": entry["tag"] ?? "", "mode": mode.rawValue, "lang": transcript.language,
         "raw": transcript.text, "text": result, "asr_s": mid - start, "total_s": now() - start,

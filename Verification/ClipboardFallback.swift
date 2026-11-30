@@ -1,9 +1,13 @@
-// Standalone AppKit check. Link Sources/Target.swift and Sources/Overlay.swift.
+// Standalone AppKit check. Also link Shortcut, Target, Overlay, Personalization and Language.
 // The recording HUD only needs these two engine inputs; no model is loaded.
 import AppKit
 import Darwin
 
-enum VoiceMode { case dictate, translate }
+struct VoiceError: Error {
+  let message: String
+  init(_ message: String) { self.message = message }
+}
+
 let now = { ProcessInfo.processInfo.systemUptime }
 
 @main struct ClipboardFallbackCheck {
