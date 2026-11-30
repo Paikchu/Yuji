@@ -1,0 +1,7 @@
+Speech recognition: Qwen3-ASR-0.6B, Qwen Team, Apache License 2.0.
+Local 4-bit weights: https://huggingface.co/mlx-community/Qwen3-ASR-0.6B-4bit
+Text editing and translation: Qwen3-4B-Instruct-2507, Qwen Team, Apache License 2.0.
+Local 4-bit weights: https://huggingface.co/mlx-community/Qwen3-4B-Instruct-2507-4bit
+The ASR front end and decoder in Sources/ASR are adapted from mlx-audio-swift
+by Prince Canuma et al. (MIT), revision c7755e2504181a771941bb6f9f26ea79b3cdfce3.
+Local adaptation removes remote loading, streaming APIs and forced alignment.

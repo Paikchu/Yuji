@@ -1,0 +1,393 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		23B83F681F0353E5E802D846 /* Interface.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00FDD5B5E05A590349E9E936 /* Interface.swift */; };
+		2E436B28BAB86EA606800533 /* Audio.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7F49E2534695424C9DD2E53C /* Audio.swift */; };
+		2E53A0D0A6089B4D28E03476 /* Evaluation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8CBC9A9F1423D842B79BF9A5 /* Evaluation.swift */; };
+		3A6F8D288B64A6C68D2B1FBF /* Engine.swift in Sources */ = {isa = PBXBuildFile; fileRef = C95E80CB217E2D7272C4236A /* Engine.swift */; };
+		3EE51DE64B19498474C68BFF /* MLXLMCommon in Frameworks */ = {isa = PBXBuildFile; productRef = AADD5B21A271E7A84DABD9E8 /* MLXLMCommon */; };
+		4BF5184C71405F3A0E5E146B /* Qwen3ASRConfig.swift in Sources */ = {isa = PBXBuildFile; fileRef = C4D159A595BEA0FC7CCAA4D5 /* Qwen3ASRConfig.swift */; };
+		5536A37905AFD553942F4611 /* Spectrogram.swift in Sources */ = {isa = PBXBuildFile; fileRef = FB29F401142755B99AD7AF75 /* Spectrogram.swift */; };
+		588E6F3BE0826DA424568D28 /* main.swift in Sources */ = {isa = PBXBuildFile; fileRef = C25746B5584146C3EE799257 /* main.swift */; };
+		612D88E719A98BAB40356E4A /* MLXLLM in Frameworks */ = {isa = PBXBuildFile; productRef = 1B5F6A6DB7BC27A117EB0B46 /* MLXLLM */; };
+		73E34699F67EC29D73AF63F4 /* Target.swift in Sources */ = {isa = PBXBuildFile; fileRef = B870921350D8DB7865091875 /* Target.swift */; };
+		8989333002C001EBC045B7C5 /* Language.swift in Sources */ = {isa = PBXBuildFile; fileRef = 024EA02D0C8212E19258A91B /* Language.swift */; };
+		AC662A0DBF8DD7D58EFBE44D /* Personalization.swift in Sources */ = {isa = PBXBuildFile; fileRef = FED27649669A1E5E9412B3B1 /* Personalization.swift */; };
+		AFAA4E8EF17D9F771A4F3C39 /* Session.swift in Sources */ = {isa = PBXBuildFile; fileRef = E76CCFDA19AEC8951D554B96 /* Session.swift */; };
+		C0FCD8F6C0179CADAC2BFEAE /* Overlay.swift in Sources */ = {isa = PBXBuildFile; fileRef = 787892D3D275114D5876300B /* Overlay.swift */; };
+		FE4E3A3731419123DDEF207D /* Qwen3ASR.swift in Sources */ = {isa = PBXBuildFile; fileRef = BC3383CB55A80721CF89355D /* Qwen3ASR.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		00FDD5B5E05A590349E9E936 /* Interface.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Interface.swift; sourceTree = "<group>"; };
+		024EA02D0C8212E19258A91B /* Language.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Language.swift; sourceTree = "<group>"; };
+		146AA8392338B2AD10F3F3DA /* Yuji.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Yuji.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		787892D3D275114D5876300B /* Overlay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Overlay.swift; sourceTree = "<group>"; };
+		7F49E2534695424C9DD2E53C /* Audio.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Audio.swift; sourceTree = "<group>"; };
+		8CBC9A9F1423D842B79BF9A5 /* Evaluation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Evaluation.swift; sourceTree = "<group>"; };
+		B870921350D8DB7865091875 /* Target.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Target.swift; sourceTree = "<group>"; };
+		BC3383CB55A80721CF89355D /* Qwen3ASR.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Qwen3ASR.swift; sourceTree = "<group>"; };
+		C25746B5584146C3EE799257 /* main.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = main.swift; sourceTree = "<group>"; };
+		C4D159A595BEA0FC7CCAA4D5 /* Qwen3ASRConfig.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Qwen3ASRConfig.swift; sourceTree = "<group>"; };
+		C95E80CB217E2D7272C4236A /* Engine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Engine.swift; sourceTree = "<group>"; };
+		E76CCFDA19AEC8951D554B96 /* Session.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Session.swift; sourceTree = "<group>"; };
+		FB29F401142755B99AD7AF75 /* Spectrogram.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Spectrogram.swift; sourceTree = "<group>"; };
+		FED27649669A1E5E9412B3B1 /* Personalization.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Personalization.swift; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		7734CC6E7B9764634621377C /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				612D88E719A98BAB40356E4A /* MLXLLM in Frameworks */,
+				3EE51DE64B19498474C68BFF /* MLXLMCommon in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		4A6305D41A49BA01E41349D8 = {
+			isa = PBXGroup;
+			children = (
+				58BFEAD68FAC005C16A5F2B3 /* Sources */,
+				97310BAB5313123CB1847424 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		58BFEAD68FAC005C16A5F2B3 /* Sources */ = {
+			isa = PBXGroup;
+			children = (
+				7F49E2534695424C9DD2E53C /* Audio.swift */,
+				C95E80CB217E2D7272C4236A /* Engine.swift */,
+				8CBC9A9F1423D842B79BF9A5 /* Evaluation.swift */,
+				00FDD5B5E05A590349E9E936 /* Interface.swift */,
+				024EA02D0C8212E19258A91B /* Language.swift */,
+				C25746B5584146C3EE799257 /* main.swift */,
+				787892D3D275114D5876300B /* Overlay.swift */,
+				FED27649669A1E5E9412B3B1 /* Personalization.swift */,
+				E76CCFDA19AEC8951D554B96 /* Session.swift */,
+				B870921350D8DB7865091875 /* Target.swift */,
+				678A16954E63D43AB47792E4 /* ASR */,
+			);
+			path = Sources;
+			sourceTree = "<group>";
+		};
+		678A16954E63D43AB47792E4 /* ASR */ = {
+			isa = PBXGroup;
+			children = (
+				BC3383CB55A80721CF89355D /* Qwen3ASR.swift */,
+				C4D159A595BEA0FC7CCAA4D5 /* Qwen3ASRConfig.swift */,
+				FB29F401142755B99AD7AF75 /* Spectrogram.swift */,
+			);
+			path = ASR;
+			sourceTree = "<group>";
+		};
+		97310BAB5313123CB1847424 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				146AA8392338B2AD10F3F3DA /* Yuji.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		0810286CF69FB65979C87A70 /* Yuji */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = B7E162B59580B156B3F0C868 /* Build configuration list for PBXNativeTarget "Yuji" */;
+			buildPhases = (
+				8C08C9D5EF6415DCF12865D0 /* Sources */,
+				7734CC6E7B9764634621377C /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = Yuji;
+			packageProductDependencies = (
+				1B5F6A6DB7BC27A117EB0B46 /* MLXLLM */,
+				AADD5B21A271E7A84DABD9E8 /* MLXLMCommon */,
+			);
+			productName = Yuji;
+			productReference = 146AA8392338B2AD10F3F3DA /* Yuji.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		3D7D72C6B00914A894D106DE /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1430;
+				TargetAttributes = {
+					0810286CF69FB65979C87A70 = {
+						ProvisioningStyle = Manual;
+					};
+				};
+			};
+			buildConfigurationList = 0FF2D64D09DEE77A36676DCB /* Build configuration list for PBXProject "Yuji" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+			);
+			mainGroup = 4A6305D41A49BA01E41349D8;
+			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				F50AC1580090EEE8E5CB16D5 /* XCRemoteSwiftPackageReference "mlx-swift-lm" */,
+			);
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 97310BAB5313123CB1847424 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				0810286CF69FB65979C87A70 /* Yuji */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXSourcesBuildPhase section */
+		8C08C9D5EF6415DCF12865D0 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				2E436B28BAB86EA606800533 /* Audio.swift in Sources */,
+				3A6F8D288B64A6C68D2B1FBF /* Engine.swift in Sources */,
+				2E53A0D0A6089B4D28E03476 /* Evaluation.swift in Sources */,
+				23B83F681F0353E5E802D846 /* Interface.swift in Sources */,
+				8989333002C001EBC045B7C5 /* Language.swift in Sources */,
+				C0FCD8F6C0179CADAC2BFEAE /* Overlay.swift in Sources */,
+				AC662A0DBF8DD7D58EFBE44D /* Personalization.swift in Sources */,
+				FE4E3A3731419123DDEF207D /* Qwen3ASR.swift in Sources */,
+				4BF5184C71405F3A0E5E146B /* Qwen3ASRConfig.swift in Sources */,
+				AFAA4E8EF17D9F771A4F3C39 /* Session.swift in Sources */,
+				5536A37905AFD553942F4611 /* Spectrogram.swift in Sources */,
+				73E34699F67EC29D73AF63F4 /* Target.swift in Sources */,
+				588E6F3BE0826DA424568D28 /* main.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		13D33AA274973E26D55167DD /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ARCHS = arm64;
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Manual;
+				COMBINE_HIDPI_IMAGES = YES;
+				ENABLE_HARDENED_RUNTIME = NO;
+				INFOPLIST_FILE = Support/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = local.yuji.voice;
+				PRODUCT_NAME = Yuji;
+				SDKROOT = macosx;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+		3B6BB8C26C9F6480AF77A5C8 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				MACOSX_DEPLOYMENT_TARGET = 15.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = macosx;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		46D2A015AD86D6433203D93E /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ARCHS = arm64;
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Manual;
+				COMBINE_HIDPI_IMAGES = YES;
+				ENABLE_HARDENED_RUNTIME = NO;
+				INFOPLIST_FILE = Support/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = local.yuji.voice;
+				PRODUCT_NAME = Yuji;
+				SDKROOT = macosx;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		E18ACE45A21693F9665C85A7 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				MACOSX_DEPLOYMENT_TARGET = 15.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = macosx;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		0FF2D64D09DEE77A36676DCB /* Build configuration list for PBXProject "Yuji" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				3B6BB8C26C9F6480AF77A5C8 /* Debug */,
+				E18ACE45A21693F9665C85A7 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		B7E162B59580B156B3F0C868 /* Build configuration list for PBXNativeTarget "Yuji" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				46D2A015AD86D6433203D93E /* Debug */,
+				13D33AA274973E26D55167DD /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+
+/* Begin XCRemoteSwiftPackageReference section */
+		F50AC1580090EEE8E5CB16D5 /* XCRemoteSwiftPackageReference "mlx-swift-lm" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/ml-explore/mlx-swift-lm.git";
+			requirement = {
+				kind = exactVersion;
+				version = 2.29.3;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		1B5F6A6DB7BC27A117EB0B46 /* MLXLLM */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = F50AC1580090EEE8E5CB16D5 /* XCRemoteSwiftPackageReference "mlx-swift-lm" */;
+			productName = MLXLLM;
+		};
+		AADD5B21A271E7A84DABD9E8 /* MLXLMCommon */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = F50AC1580090EEE8E5CB16D5 /* XCRemoteSwiftPackageReference "mlx-swift-lm" */;
+			productName = MLXLMCommon;
+		};
+/* End XCSwiftPackageProductDependency section */
+	};
+	rootObject = 3D7D72C6B00914A894D106DE /* Project object */;
+}

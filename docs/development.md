@@ -1,0 +1,48 @@
+# 开发与构建
+
+- AppKit 全局快捷键与不抢焦点的录音条；SwiftUI 词典与系统权限窗口。
+- Core Audio Audio Queue 采集 16 kHz 单声道。稳定片段在说话期间处理，完整成稿一次写回原输入位置。焦点变化时展示可复制的结果。
+- MLX 原生运行 Qwen3-ASR-0.6B 4-bit 与 Qwen3-4B-Instruct-2507 4-bit。对含显式改口的翻译先生成最终原意，对星期和无上午/下午信息的时间做保真处理。
+- 个人词典写入当前 macOS 用户的 Application Support/Yuji/Vocabulary.sqlite。拼写修正需要发生在刚写入的片段内。对近期修正的疑似同音词结合应用和文本上下文提示模型。百分比格式、礼貌程度、分段和精简偏好按应用积累证据。菜单可清除风格学习，词条支持删除。
+- 最后一次成稿仅在进程内保存。失焦或无法定位原选区时使用成稿窗口，不向其他字段粘贴。
+
+## 从源码构建
+
+开发机需要 Xcode、对应的 Metal Toolchain 与 XcodeGen。发布后的 App 可直接使用。
+
+在仓库根目录运行：
+
+~~~bash
+python3 script/fetch_models.py
+./script/build_and_run.sh --package
+./script/make_dmg.sh dist/语记.app dist/assets
+~~~
+
+下载器按 Support/models.lock.json 锁定的 Hugging Face 提交和 SHA-256 获取两套模型，并生成、核对语音分词器。已有完整 App 时，也可从其 Contents/Resources/Models 复制 Speech 和 Writer 两个目录。用 --verify-only 可独立校验目录。终端用户直接使用 Release，安装后断网即可使用。
+
+本地构建默认调用 XcodeGen。使用已提交的 Xcode 工程时设 YUJI_USE_CHECKED_PROJECT=1。直接运行 ./script/build_and_run.sh 会在构建后打开应用，--package 只打包，--verify 会检查进程。源码依赖版本见 Package.resolved。
+
+向同一台 Mac 反复分发更新时，可把 YUJI_SIGN_IDENTITY 设为固定的 Apple Development 或 Developer ID Application 签名身份。默认的本机临时签名在程序内容变化后会改变，macOS 可能仍显示旧的辅助功能开关已开，却拒绝新版。遇到这种情况，在系统设置移除旧的「语记」，重新添加实际使用的 .app 并授权。
+
+## 可复测入口
+
+对已构建 App 的 Contents/MacOS/Yuji 可执行文件传入以下参数。--evaluate 的 JSON 清单为对象数组，每项包括 file（本地音频绝对路径）、mode（dictate 或 translate），可选字段有 terms（词条数组）、rawOnly、tag。每行输出一项结果，raw 是原始识别，text 是经词典或模型整理后的文字。
+
+| 参数 | 用途 |
+|---|---|
+| --evaluate 清单.json | 本地音频转写、整理或翻译，记录识别时间和模型总时间 |
+| --check-learning 临时目录 | 在独立的临时 SQLite 库验证词典、上下文、按应用学习和删除 |
+| --overlay-replay 音频文件 输出目录 | 只用文件驱动录音条，保存状态截图和动画回调时间 |
+| --measure-microphone 输出.json 次数 | 已授权时测量开始操作到第一帧有效音频。只输出时间 |
+| --check-placement 清单.json 输出.json | 在 bundle ID 为 local.yuji.acceptance 的临时外部编辑器中测实际写回 |
+| --check-codex-placement 清单.json 输出.json | 对当前空白 Codex 消息框进行单条音频验收。验证完整文字出现后只删除本次测试内容，记录草稿恢复结果，全程不发送。 |
+| --launch-check 输出.json | 记录菜单栏、热键及权限状态后退出，用于启动计时 |
+
+开源代码与模型的来源、修改和许可证在仓库的 Support/Notices 及 App 内 Licenses 目录中。
+
+
+## 发布新版本
+
+将修改合并到 main 后，给对应提交创建并推送 vX.Y.Z 标签。GitHub Actions 会在 Apple Silicon 运行器上构建、打包、实际挂载镜像，检查签名、架构和模型文件，然后上传附件并核对 GitHub 返回的 SHA-256。所有附件齐备后 Release 才会公开。工作流也可手动对已有标签重跑；已公开版本使用新版本号更新。
+
+镜像小于 2 GiB 时发布单文件。超过限制时用 hdiutil 生成原生分卷，让每份文件都能从 GitHub Releases 直接下载。所有卷放在一起即可由 Finder 打开。公开 CI 默认为本机临时签名；发布未经过 Apple 公证。

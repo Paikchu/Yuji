@@ -1,0 +1,5 @@
+.build-local/
+dist/
+Models/
+xcuserdata/
+.DS_Store

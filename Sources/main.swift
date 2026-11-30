@@ -1,0 +1,63 @@
+import AppKit
+import Darwin
+
+let arguments = Array(CommandLine.arguments.dropFirst())
+if arguments.count == 3,
+  ["--measure-microphone", "--check-placement", "--check-codex-placement"].contains(arguments[0])
+{
+  Task { @MainActor in
+    do {
+      if arguments[0] == "--measure-microphone" {
+        try await SystemChecks.microphone(arguments[1], rounds: Int(arguments[2]) ?? 1)
+      } else {
+        try await SystemChecks.place(
+          arguments[1], arguments[2], codex: arguments[0] == "--check-codex-placement")
+      }
+      exit(0)
+    } catch {
+      fputs(error.localizedDescription, stderr)
+      exit(1)
+    }
+  }
+  dispatchMain()
+}
+if arguments.first == "--evaluate", arguments.count == 2 {
+  Task {
+    do {
+      try await Evaluation.run([arguments[1]])
+      exit(0)
+    } catch {
+      FileHandle.standardError.write(Data((error.localizedDescription + "\n").utf8))
+      exit(1)
+    }
+  }
+  dispatchMain()
+}
+if arguments.first == "--check-learning", arguments.count == 2 {
+  do {
+    try PersonalizationCheck.run(arguments[1])
+    exit(0)
+  } catch {
+    fputs(error.localizedDescription, stderr)
+    exit(1)
+  }
+}
+if arguments.first == "--overlay-replay", arguments.count == 3 {
+  MainActor.assumeIsolated {
+    let app = NSApplication.shared
+    app.setActivationPolicy(.accessory)
+    do {
+      let replay = try OverlayReplay(arguments[1], arguments[2])
+      app.delegate = replay
+      withExtendedLifetime(replay) { app.run() }
+    } catch { fputs(error.localizedDescription, stderr) }
+  }
+  exit(0)
+}
+MainActor.assumeIsolated {
+  let application = NSApplication.shared
+  let delegate = VoiceApp()
+  application.setActivationPolicy(.accessory)
+  application.delegate = delegate
+  withExtendedLifetime(delegate) { application.run() }
+}

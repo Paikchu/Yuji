@@ -1,0 +1,56 @@
+name: Build and publish macOS DMG
+on:
+  push:
+    tags: ['v*.*.*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing release tag (vX.Y.Z)
+        required: true
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: release-${{ inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+jobs:
+  release:
+    runs-on: macos-26
+    timeout-minutes: 90
+    permissions:
+      contents: write
+    env:
+      RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: refs/tags/${{ inputs.tag || github.ref_name }}
+          persist-credentials: false
+      - name: Check the release tag and Metal compiler
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          test "$(git rev-list -n 1 "$RELEASE_TAG")" = "$(git rev-parse HEAD)"
+          test "$(uname -m)" = arm64
+          xcodebuild -version
+          if ! xcrun -sdk macosx metal --version; then
+            xcodebuild -downloadComponent MetalToolchain
+          fi
+          xcrun -sdk macosx metal --version
+      - name: Fetch and verify both pinned offline models
+        run: python3 script/fetch_models.py
+      - name: Build the native Release app
+        env:
+          YUJI_USE_CHECKED_PROJECT: '1'
+          YUJI_BUILD_JOBS: '3'
+        run: |
+          export YUJI_RELEASE_VERSION="${RELEASE_TAG#v}"
+          ./script/build_and_run.sh --package
+      - name: Build, mount, and validate the disk image
+        run: ./script/make_dmg.sh dist/语记.app dist/assets
+      - name: Upload verified assets and publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: ./script/publish_release.sh "$RELEASE_TAG" dist/assets

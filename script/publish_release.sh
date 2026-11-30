@@ -1,0 +1,56 @@
+#!/bin/bash
+set -euo pipefail
+tag="${1:?usage: publish_release.sh vX.Y.Z asset-directory}"
+assets="${2:?missing asset-directory}"
+[[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Use a stable version tag, e.g. v1.0.1" >&2; exit 1; }
+[[ -f "$assets/Yuji-arm64.dmg" && -f "$assets/SHA256SUMS.txt" ]]
+( cd "$assets" && shasum -a 256 -c SHA256SUMS.txt )
+notes="$(mktemp)"
+trap 'rm -f "$notes"' EXIT
+cat >"$notes" <<'BODY'
+适用于 Apple Silicon Mac，macOS 15 或以上。离线语音与文字模型均已内置。
+
+BODY
+parts=("$assets/Yuji-arm64.dmg")
+shopt -s nullglob
+for part in "$assets"/*.dmgpart; do parts+=("$part"); done
+if (( ${#parts[@]} > 1 )); then
+  echo "### 安装" >>"$notes"
+  printf '\n请把以下 %s 个镜像文件下载到**同一文件夹**，保留文件名。\n\n' "${#parts[@]}" >>"$notes"
+  for part in "${parts[@]}"; do
+    base="$(basename "$part")"
+    printf -- '- [%s](https://github.com/%s/releases/download/%s/%s)\n' "$base" "${GH_REPO:?missing GH_REPO}" "$tag" "$base" >>"$notes"
+  done
+  printf '\n双击 **Yuji-arm64.dmg**，Finder 会读取同目录的分卷。将「语记」拖到 Applications。\n' >>"$notes"
+else
+  printf '下载 **Yuji-arm64.dmg**，双击打开，将「语记」拖到 Applications。\n' >>"$notes"
+fi
+cat >>"$notes" <<'BODY'
+
+首次打开时，按系统提示授予麦克风和辅助功能权限。在输入框按 Fn 开始听写，再按 Fn 写入。
+
+此构建使用临时签名，未经 Apple 公证。若 macOS 拦截，确认下载来自本仓库并核对 SHA256SUMS.txt 后，可在「系统设置 → 隐私与安全性」中为此 App 选择「仍要打开」。
+BODY
+if gh release view "$tag" --json isDraft >/dev/null 2>&1; then
+  [[ "$(gh release view "$tag" --json isDraft --jq .isDraft)" == true ]] || {
+    echo "Release $tag is already public; use a new tag to publish a different build." >&2; exit 1; }
+else
+  gh release create "$tag" --verify-tag --draft --title "语记 $tag · Apple Silicon" --notes-file "$notes"
+fi
+gh release upload "$tag" "${parts[@]}" "$assets/SHA256SUMS.txt" --clobber
+# Compare GitHub's asset digests to the local bytes before revealing the draft.
+python3 - "$tag" "$assets" <<'PY'
+import hashlib, json, pathlib, subprocess, sys
+tag, directory = sys.argv[1], pathlib.Path(sys.argv[2])
+data = json.loads(subprocess.check_output(["gh","release","view",tag,"--json","assets"]))
+remote = {item["name"]:item for item in data["assets"]}
+checks = {name:digest for digest,name in (line.split(None,1) for line in (directory/"SHA256SUMS.txt").read_text().splitlines())}
+checks["SHA256SUMS.txt"] = hashlib.sha256((directory/"SHA256SUMS.txt").read_bytes()).hexdigest()
+if set(remote) != set(checks):
+    raise SystemExit(f"Remote assets differ: {set(remote) ^ set(checks)}")
+for name, digest in checks.items():
+    item=remote[name]
+    if item["size"] != (directory/name).stat().st_size or item.get("digest") != "sha256:"+digest:
+        raise SystemExit(f"Remote size or digest mismatch: {name}")
+PY
+gh release edit "$tag" --notes-file "$notes" --draft=false --latest
