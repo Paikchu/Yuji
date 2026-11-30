@@ -8,7 +8,6 @@ final class Hotkeys {
   var toggle: (VoiceMode) -> Void = { _ in }
   var shift: () -> Void = {}
   var cancel: () -> Bool = { false }
-  var onDiscardEdit: () -> Void = {}
   private var sessionTap: CFMachPort?
   private var modifierTap: CFMachPort?
   private var held = false
@@ -75,11 +74,6 @@ final class Hotkeys {
         if type == .keyDown && event.getIntegerValueField(.keyboardEventAutorepeat) == 0 {
           let key = event.getIntegerValueField(.keyboardEventKeycode)
           let flags = event.flags
-          if (key == 6 || key == 9) && flags.contains(.maskCommand)
-            && event.getIntegerValueField(.eventSourceUserData) != 90731
-          {
-            keys.onDiscardEdit()
-          }
           if key == 49 && flags.contains([.maskControl, .maskAlternate]) {
             let mode: VoiceMode = flags.contains(.maskShift) ? .translate : .dictate
             DispatchQueue.main.async { keys.toggle(mode) }
@@ -117,10 +111,10 @@ private final class Capture {
   lazy var overlay = VoiceOverlay()
   lazy var ui = Windows(owner: self)
   lazy var updates = AppUpdates(owner: self)
-  private var status: NSStatusItem!, meter: Timer?, sleepJob: Timer?, permissionTimer: Timer?,
-    editTimer: Timer?
+  private var status: NSStatusItem!, meter: Timer?, sleepJob: Timer?, permissionTimer: Timer?
   private var active: Capture?, working: UUID?
   private var renderTask: Task<Void, Never>?
+  private let edits = CorrectionTracker()
   private var keysInstalled = false
   @Published var permissionsReady = false
   @Published var lastResult = ""
@@ -152,12 +146,12 @@ private final class Capture {
     menu.addItem(.separator())
     item("个人词典…", #selector(dictionary))
     item("使用与权限…", #selector(help))
+    item("识别历史…", #selector(history))
     item("上次成稿…", #selector(result))
     menu.addItem(.separator())
     item("检查更新…", #selector(checkForUpdates))
     item("退出语记", #selector(quit))
     status.menu = menu
-    keys.onDiscardEdit = { [weak self] in self?.editTimer?.invalidate() }
     keys.toggle = { [weak self] m in self?.toggle(m) }
     keys.shift = { [weak self] in self?.switchTranslation() }
     keys.cancel = { [weak self] in
@@ -192,6 +186,7 @@ private final class Capture {
     }
   }
   func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+    edits.finish()
     renderTask?.cancel()
     active?.pipeline?.cancel()
     if active != nil { mic.end() }
@@ -250,8 +245,15 @@ private final class Capture {
   }
   @objc func menuDictate() { toggle(.dictate) }
   @objc func menuTranslate() { toggle(.translate) }
-  @objc func dictionary() { ui.dictionary() }
+  @objc func dictionary() {
+    edits.finish()
+    ui.dictionary()
+  }
   @objc func help() { ui.help() }
+  @objc func history() {
+    edits.finish()
+    ui.history()
+  }
   @objc func result() { ui.result() }
   @objc func checkForUpdates() { updates.check() }
   @objc func quit() { NSApp.terminate(nil) }
@@ -268,7 +270,7 @@ private final class Capture {
       allowMic()
       return
     }
-    editTimer?.invalidate()
+    edits.finish()
     sleepJob?.invalidate()
     let origin = NSWorkspace.shared.frontmostApplication
     overlay.show(.listening(mode))
@@ -335,6 +337,7 @@ private final class Capture {
         guard working == s.id else { return }
         guard !parts.isEmpty else { throw VoiceError("没有听到清晰的人声。") }
         let sourceText = parts.map(\.text).joined(separator: " ")
+        let recordID = lexicon.record(raw: sourceText, mode: s.mode, app: s.app)
         let names = Array(s.vocab.ranked(for: s.app, text: sourceText).prefix(64).map(\.word))
         let raw = Transcript(
           text: BilingualText.canonicalTerms(sourceText, terms: names),
@@ -342,13 +345,16 @@ private final class Capture {
         let text = try await writer.write(
           raw, mode: s.mode, hints: s.vocab.hints(app: s.app, text: raw.text))
         guard working == s.id else { return }
+        if let recordID { lexicon.saveDraft(text, id: recordID) }
         lastResult = text
         notice = ""
         let delivery = try await DraftDelivery.deliver(text)
         guard working == s.id else { return }
         working = nil
         overlay.finish(delivery)
-        if case .inserted(let target) = delivery { track(target, text) }
+        if case .inserted(let target) = delivery, let recordID {
+          edits.track(target, text, id: recordID, mode: s.mode, lexicon: lexicon)
+        }
       } catch {
         guard working == s.id else { return }
         working = nil
@@ -370,35 +376,5 @@ private final class Capture {
   private func show(message: String) {
     notice = message
     overlay.showNotice(message.count <= 16 ? message : "本次输入未完成，详情见菜单栏")
-  }
-  private func track(_ t: EditTarget, _ text: String) {
-    editTimer?.invalidate()
-    let end = now() + 35
-    var seenOriginal = false
-    var last = text
-    var changed = 0.0
-    editTimer = Timer.scheduledTimer(withTimeInterval: 0.32, repeats: true) { [weak self] timer in
-      MainActor.assumeIsolated {
-        guard let self, now() < end, let fragment = t.editedFragment(original: text) else {
-          timer.invalidate()
-          return
-        }
-        if fragment == text {
-          seenOriginal = true
-          last = text
-          return
-        }
-        guard seenOriginal else { return }
-        if last != fragment {
-          last = fragment
-          changed = now()
-          return
-        }
-        if now() - changed > 1.3 {
-          self.lexicon.observe(original: text, corrected: last, app: t.appID)
-          timer.invalidate()
-        }
-      }
-    }
   }
 }

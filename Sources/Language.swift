@@ -88,7 +88,7 @@ enum BilingualText {
     }
     return output as String
   }
-  private static func distance(_ lhs: String, _ rhs: String) -> Int {
+  static func distance(_ lhs: String, _ rhs: String) -> Int {
     let a = Array(lhs)
     let b = Array(rhs)
     var previous = Array(0...b.count)

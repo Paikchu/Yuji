@@ -171,7 +171,9 @@ struct EditTarget {
       var writable: DarwinBoolean = false
       if AXUIElementIsAttributeSettable(e, kAXValueAttribute as CFString, &writable) == .success,
         !writable.boolValue
-      { return nil }
+      {
+        return nil
+      }
     }
     let caret = selection(e)
     var value = attr(e, kAXValueAttribute) as? String
@@ -352,5 +354,55 @@ struct EditTarget {
     guard length >= 0, length <= max(256, (original as NSString).length * 3) else { return nil }
     return (value as NSString).substring(
       with: NSRange(location: (before as NSString).length, length: length))
+  }
+}
+
+@MainActor final class CorrectionTracker {
+  private var editTimer: Timer?
+  private var finishEdit: (() -> Void)?
+  func finish() { finishEdit?() }
+  func track(_ target: EditTarget, _ text: String, id: Int64, mode: VoiceMode, lexicon: Lexicon) {
+    self.finish()
+    let end = now() + 35
+    var stable = text
+    var pending = text
+    var changed = now()
+    func sample() -> Bool {
+      guard let fragment = target.editedFragment(original: text), !fragment.isEmpty else {
+        return false
+      }
+      if fragment != stable, fragment.hasSuffix(stable) && !fragment.hasPrefix(stable) {
+        return false
+      }
+      if fragment != stable, fragment.hasPrefix(stable) {
+        // Allow finishing a spelling at the end of a word, but not a new sentence.
+        let suffix = fragment.dropFirst(stable.count)
+        guard suffix.count <= 2, stable.last?.isLetter == true,
+          suffix.allSatisfy({ $0.isASCII && $0.isLetter })
+        else { return false }
+      }
+      if fragment != pending {
+        pending = fragment
+        changed = now()
+      }
+      if now() - changed >= 1.3 { stable = pending }
+      return true
+    }
+    func finish(_ final: String) {
+      if final != text {
+        lexicon.correct(
+          id: id, original: text, corrected: final, app: target.appID,
+          learn: mode == .dictate)
+      }
+      editTimer?.invalidate()
+      editTimer = nil
+      finishEdit = nil
+    }
+    finishEdit = { finish(sample() ? pending : stable) }
+    editTimer = Timer.scheduledTimer(withTimeInterval: 0.32, repeats: true) { _ in
+      MainActor.assumeIsolated {
+        if !sample() { finish(stable) } else if now() >= end { finish(pending) }
+      }
+    }
   }
 }

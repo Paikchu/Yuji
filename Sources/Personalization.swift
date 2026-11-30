@@ -14,6 +14,18 @@ struct Term: Identifiable {
   var count: Int
   var manual: Bool
 }
+struct RecognitionEntry: Identifiable {
+  let id: Int64
+  let date: Date
+  let app: String
+  let mode: String
+  let raw: String
+  let draft: String?
+  let corrected: String?
+
+  var latest: String { corrected ?? draft ?? raw }
+}
+
 struct Vocabulary {
   var terms: [Term]
   var styles: [String]
@@ -35,9 +47,13 @@ struct Vocabulary {
   }
   func recognitionTerms(app: String, context: String) -> [String] {
     let tokens = Lexicon.words(context)
-    return ranked(for: app, text: context).filter { term in
+    // Reserve a few slots for newly learned names even in a blank editor or another app.
+    let recent = terms.lazy.filter { !$0.heard.isEmpty }.prefix(4)
+    let relevant = ranked(for: app, text: context).filter { term in
       term.manual || !term.cues.isDisjoint(with: tokens) || (term.app == app && term.count >= 2)
-    }.prefix(48).map(\.word)
+    }
+    var seen = Set<Int64>()
+    return (Array(recent) + relevant).filter { seen.insert($0.id).inserted }.prefix(48).map(\.word)
   }
   func hints(app: String, text: String) -> String {
     let context = Lexicon.words(text)
@@ -57,6 +73,7 @@ struct Vocabulary {
 }
 final class Lexicon: ObservableObject {
   @Published private(set) var terms: [Term] = []
+  @Published private(set) var historyRevision = 0
   @Published var storageError: String?
   private var db: OpaquePointer?
   init(at custom: URL? = nil) {
@@ -73,9 +90,22 @@ final class Lexicon: ObservableObject {
       try execute(
         "CREATE TABLE IF NOT EXISTS terms(id INTEGER PRIMARY KEY, word TEXT UNIQUE COLLATE NOCASE, heard TEXT NOT NULL DEFAULT '', app TEXT NOT NULL DEFAULT '', cues TEXT NOT NULL DEFAULT '', evidence INTEGER DEFAULT 1, manual INTEGER DEFAULT 0)"
       )
+      var hasLearnedAt = false
+      try query("PRAGMA table_info(terms)") { row in
+        if String(cString: sqlite3_column_text(row, 1)) == "learnedAt" { hasLearnedAt = true }
+      }
+      if !hasLearnedAt {
+        try execute("ALTER TABLE terms ADD COLUMN learnedAt REAL NOT NULL DEFAULT 0")
+      }
       try execute(
         "CREATE TABLE IF NOT EXISTS style(app TEXT, kind TEXT, hits INTEGER, PRIMARY KEY(app,kind))"
       )
+      try execute(
+        """
+        CREATE TABLE IF NOT EXISTS recognition(
+          id INTEGER PRIMARY KEY AUTOINCREMENT, created REAL NOT NULL, app TEXT NOT NULL,
+          mode TEXT NOT NULL, raw TEXT NOT NULL, draft TEXT, corrected TEXT)
+        """)
       reload()
     } catch { storageError = error.localizedDescription }
   }
@@ -98,9 +128,68 @@ final class Lexicon: ObservableObject {
     }
   }
   private func execute(_ sql: String, _ values: [String] = []) throws { try query(sql, values) }
+  func record(raw: String, mode: VoiceMode, app: String) -> Int64? {
+    do {
+      try execute(
+        "INSERT INTO recognition(created,app,mode,raw) VALUES(?,?,?,?)",
+        [String(Date().timeIntervalSince1970), app, mode.rawValue, raw])
+      let id = sqlite3_last_insert_rowid(db)
+      historyRevision += 1
+      return id
+    } catch {
+      storageError = error.localizedDescription
+      return nil
+    }
+  }
+  func saveDraft(_ text: String, id: Int64) {
+    do {
+      try execute("UPDATE recognition SET draft=? WHERE id=?", [text, String(id)])
+      historyRevision += 1
+    } catch { storageError = error.localizedDescription }
+  }
+  func history(before: Int64 = Int64.max) -> [RecognitionEntry] {
+    var rows: [RecognitionEntry] = []
+    do {
+      try query(
+        "SELECT id,created,app,mode,raw,draft,corrected FROM recognition WHERE id<? ORDER BY id DESC LIMIT 51",
+        [String(before)]
+      ) { s in
+        func value(_ i: Int32) -> String? { sqlite3_column_text(s, i).map { String(cString: $0) } }
+        rows.append(
+          RecognitionEntry(
+            id: sqlite3_column_int64(s, 0),
+            date: Date(timeIntervalSince1970: sqlite3_column_double(s, 1)), app: value(2)!,
+            mode: value(3)!,
+            raw: value(4)!, draft: value(5), corrected: value(6)))
+      }
+    } catch { storageError = error.localizedDescription }
+    return rows
+  }
+  func correct(
+    id: Int64, original: String, corrected: String, app: String, learn: Bool,
+    preferredName: String? = nil
+  ) {
+    do {
+      try execute(
+        "UPDATE recognition SET corrected=NULLIF(?,COALESCE(draft,raw)) WHERE id=? AND COALESCE(corrected,draft,raw)=?",
+        [corrected, String(id), original])
+      guard sqlite3_changes(db) == 1 else { return }
+      if let preferredName { add([preferredName]) }
+      if learn { observe(original: original, corrected: corrected, app: app) }
+      historyRevision += 1
+    } catch { storageError = error.localizedDescription }
+  }
+  func deleteRecord(_ id: Int64) {
+    do {
+      try execute("DELETE FROM recognition WHERE id=?", [String(id)])
+      historyRevision += 1
+    } catch { storageError = error.localizedDescription }
+  }
   private func reload() {
     var list: [Term] = []
-    try? query("SELECT id,word,heard,app,cues,evidence,manual FROM terms ORDER BY id DESC") { s in
+    try? query(
+      "SELECT id,word,heard,app,cues,evidence,manual FROM terms ORDER BY learnedAt DESC,id DESC"
+    ) { s in
       func value(_ i: Int32) -> String { String(cString: sqlite3_column_text(s, i)) }
       list.append(
         Term(
@@ -178,7 +267,7 @@ final class Lexicon: ObservableObject {
     func latin(_ c: Character) -> Bool {
       c.isASCII && (c.isLetter || c.isNumber || c == "_" || c == "-")
     }
-    if left < x.count && left < y.count && (latin(x[left]) || latin(y[left])) {
+    if (left < x.count && latin(x[left])) || (left < y.count && latin(y[left])) {
       while left > 0 && latin(x[left - 1]) { left -= 1 }
       while tail > 0 && latin(x[x.count - tail]) { tail -= 1 }
     }
@@ -209,11 +298,9 @@ final class Lexicon: ObservableObject {
     return key
   }
   func observe(original: String, corrected: String, app: String) {
-    guard original != corrected, !corrected.isEmpty, original.count < 12000 else { return }
-    guard !corrected.hasPrefix(original) else { return }
-    let (from, to) = Self.difference(original, corrected)
-    let source = from.trimmingCharacters(in: .whitespacesAndNewlines)
-    let target = to.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard original != corrected, !corrected.isEmpty, max(original.count, corrected.count) < 12000
+    else { return }
+
     let style: String?
     if !original.contains("\n") && corrected.contains("\n") {
       style = "Prefer clear paragraph or list breaks for enumerations."
@@ -233,6 +320,27 @@ final class Lexicon: ObservableObject {
         "INSERT INTO style VALUES(?,?,1) ON CONFLICT(app,kind) DO UPDATE SET hits=hits+1",
         [app, style])
     }
+    // Separate independent spelling changes when the sentence still lines up word for word.
+    let pattern = #"[A-Za-z0-9_+-]+|[\p{Han}]+|\s+|."#
+    let oldTokens = BilingualText.matches(pattern, original)
+    let newTokens = BilingualText.matches(pattern, corrected)
+    if oldTokens.count == newTokens.count {
+      let edits = zip(oldTokens, newTokens).compactMap { a, b -> (String, String)? in
+        let lhs = (original as NSString).substring(with: a.range)
+        let rhs = (corrected as NSString).substring(with: b.range)
+        return lhs == rhs ? nil : (lhs, rhs)
+      }
+      if edits.count > 1 {
+        for (from, to) in edits { learnSpelling(from, to, original: original, app: app) }
+        return
+      }
+    }
+    let (from, to) = Self.difference(original, corrected)
+    learnSpelling(from, to, original: original, app: app)
+  }
+  private func learnSpelling(_ from: String, _ to: String, original: String, app: String) {
+    let source = from.trimmingCharacters(in: .whitespacesAndNewlines)
+    let target = to.trimmingCharacters(in: .whitespacesAndNewlines)
     guard !source.isEmpty, !target.isEmpty, source.count <= 32, target.count <= 32,
       [source, target].allSatisfy({ value in
         value.allSatisfy { $0.isLetter || $0.isNumber || " .+#_/-".contains($0) }
@@ -240,10 +348,20 @@ final class Lexicon: ObservableObject {
       !source.allSatisfy({ $0.isNumber }), !target.allSatisfy({ $0.isNumber }),
       !["不", "没", "不要", "是", "不是", "yes", "no"].contains(target.lowercased())
     else { return }
+    let lhs = source.lowercased()
+    let rhs = target.lowercased()
+    let sourceSound = Self.phonetic(source)
+    let targetSound = Self.phonetic(target)
+    let closeName =
+      target.first?.isUppercase == true && min(source.count, target.count) >= 5
+      && [source, target].allSatisfy { $0.allSatisfy { $0.isASCII && $0.isLetter } }
+      && (BilingualText.distance(lhs, rhs) <= 1
+        || (lhs.commonPrefix(with: rhs).count >= 4 && BilingualText.distance(lhs, rhs) <= 3
+          && BilingualText.distance(sourceSound, targetSound) <= 1))
     let explicit = terms.contains { $0.word.caseInsensitiveCompare(target) == .orderedSame }
     guard
-      explicit || source.caseInsensitiveCompare(target) == .orderedSame
-        || Self.phonetic(source) == Self.phonetic(target)
+      closeName || explicit || source.caseInsensitiveCompare(target) == .orderedSame
+        || sourceSound == targetSound
     else { return }
     let numbers = CharacterSet(charactersIn: "0123456789零一二三四五六七八九十百千万亿两〇")
     if source.rangeOfCharacter(from: numbers) != nil
@@ -260,7 +378,7 @@ final class Lexicon: ObservableObject {
         "DELETE FROM terms WHERE manual=0 AND heard=? COLLATE NOCASE AND word=? COLLATE NOCASE",
         [target, source])
       try execute(
-        "INSERT INTO terms(word,heard,app,cues) VALUES(?,?,?,?) ON CONFLICT(word) DO UPDATE SET heard=excluded.heard,app=excluded.app,cues=excluded.cues,evidence=terms.evidence+1",
+        "INSERT INTO terms(word,heard,app,cues,learnedAt) VALUES(?,?,?,?,julianday('now')) ON CONFLICT(word) DO UPDATE SET heard=excluded.heard,app=excluded.app,cues=excluded.cues,evidence=terms.evidence+1,learnedAt=excluded.learnedAt,word=excluded.word",
         [target, source, app, context])
       reload()
     } catch { storageError = error.localizedDescription }

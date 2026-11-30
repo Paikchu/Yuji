@@ -31,6 +31,9 @@ import UniformTypeIdentifiers
   func dictionary() {
     open("个人词典", CGSize(width: 500, height: 458)) { DictionaryView(store: owner.lexicon) }
   }
+  func history() {
+    open("识别历史", CGSize(width: 760, height: 465)) { HistoryView(store: owner.lexicon) }
+  }
   func result() { open("成稿", CGSize(width: 475, height: 305)) { ResultView(owner: owner) } }
 }
 struct HelpView: View {
@@ -90,6 +93,132 @@ struct ResultView: View {
     }.padding(20)
   }
 }
+struct HistoryView: View {
+  @ObservedObject var store: Lexicon
+  @State private var rows: [RecognitionEntry] = []
+  @State private var pages = [Int64.max]
+  @State private var selected: Int64?
+  @State private var editing: RecognitionEntry?
+  @State private var deleting: RecognitionEntry?
+  var body: some View {
+    HSplitView {
+      VStack(alignment: .leading) {
+        List(rows.prefix(50), selection: $selected) { entry in
+          VStack(alignment: .leading, spacing: 4) {
+            Text(entry.latest).lineLimit(2)
+            Text(entry.date.formatted(date: .abbreviated, time: .shortened))
+              .font(.caption).foregroundStyle(.secondary)
+          }.tag(entry.id)
+        }
+        HStack {
+          Button("较新记录") {
+            pages.removeLast()
+            reload()
+          }.disabled(pages.count < 2)
+          Button("更早记录") {
+            if let last = rows.prefix(50).last {
+              pages.append(last.id)
+              reload()
+            }
+          }
+          .disabled(rows.count <= 50)
+        }.padding(8)
+      }.frame(minWidth: 165, idealWidth: 220)
+      if let entry = rows.first(where: { $0.id == selected }) {
+        VStack(alignment: .leading, spacing: 12) {
+          Text(entry.mode == "translate" ? "翻译" : "听写").font(.headline)
+          ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+              passage("识别原文", entry.raw)
+              if let draft = entry.draft { passage("成稿", draft) }
+              if let corrected = entry.corrected { passage("修改后", corrected) }
+            }.frame(maxWidth: .infinity, alignment: .leading)
+          }
+          HStack {
+            Button("纠正文字…") { editing = entry }
+            Button("复制") {
+              NSPasteboard.general.clearContents()
+              NSPasteboard.general.setString(entry.latest, forType: .string)
+            }
+            Spacer()
+            Button("删除…") { deleting = entry }
+          }
+        }.padding(16).frame(minWidth: 245)
+      } else {
+        Text("还没有识别记录").foregroundStyle(.secondary).frame(maxWidth: .infinity)
+      }
+    }
+    .overlay(alignment: .top) {
+      if let error = store.storageError { Text(error).foregroundStyle(.red) }
+    }
+    .onAppear { reload() }.onChange(of: store.historyRevision) { reload() }
+    .sheet(item: $editing) { entry in CorrectionView(store: store, entry: entry) }
+    .alert(
+      "删除这条识别记录？",
+      isPresented: Binding(
+        get: { deleting != nil },
+        set: { if !$0 { deleting = nil } }), presenting: deleting
+    ) { entry in
+      Button("删除", role: .destructive) { store.deleteRecord(entry.id) }
+      Button("取消", role: .cancel) {}
+    }
+  }
+  private func reload() {
+    rows = store.history(before: pages.last!)
+    if rows.isEmpty && pages.count > 1 {
+      pages.removeLast()
+      reload()
+      return
+    }
+    if !rows.contains(where: { $0.id == selected }) { selected = rows.first?.id }
+  }
+  private func passage(_ title: String, _ value: String) -> some View {
+    VStack(alignment: .leading, spacing: 5) {
+      Text(title).font(.caption).foregroundStyle(.secondary)
+      Text(value).textSelection(.enabled)
+    }
+  }
+}
+private struct CorrectionView: View {
+  @ObservedObject var store: Lexicon
+  let entry: RecognitionEntry
+  @Environment(\.dismiss) private var dismiss
+  @State private var text: String
+  @State private var remember = false
+  init(store: Lexicon, entry: RecognitionEntry) {
+    self.store = store
+    self.entry = entry
+    _text = State(initialValue: entry.latest)
+  }
+  private var name: String? {
+    guard entry.mode == "dictate", text != entry.latest else { return nil }
+    let (old, new) = Lexicon.difference(entry.latest, text)
+    let word = new.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard !old.isEmpty, (1...32).contains(word.count),
+      word.contains(where: { $0.isLetter }),
+      word.allSatisfy({ $0.isLetter || $0.isNumber || "-_+#.".contains($0) })
+    else { return nil }
+    return word
+  }
+  var body: some View {
+    VStack(alignment: .leading, spacing: 12) {
+      Text("纠正文字").font(.headline)
+      TextEditor(text: $text).font(.body).frame(minHeight: 110)
+      if let name { Toggle("将「" + name + "」记入个人词典", isOn: $remember) }
+      HStack {
+        Spacer()
+        Button("取消") { dismiss() }
+        Button("保存") {
+          store.correct(
+            id: entry.id, original: entry.latest, corrected: text, app: entry.app,
+            learn: entry.mode == "dictate", preferredName: remember ? name : nil)
+          dismiss()
+        }.disabled(
+          text == entry.latest || text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+      }
+    }.frame(width: 420).padding()
+  }
+}
 struct DictionaryView: View {
   @ObservedObject var store: Lexicon
   @State private var filter = ""
@@ -111,7 +240,12 @@ struct DictionaryView: View {
       TextField("搜索词典", text: $filter)
       List(visible, selection: $selected) { t in
         HStack {
-          Text(t.word)
+          VStack(alignment: .leading) {
+            Text(t.word)
+            if !t.heard.isEmpty {
+              Text("曾识别为 " + t.heard).font(.caption).foregroundStyle(.secondary)
+            }
+          }
           Spacer()
           Text(t.manual ? "手动添加" : "从修改中学到").foregroundStyle(.secondary).font(.caption)
         }.tag(t.id)

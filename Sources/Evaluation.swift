@@ -141,6 +141,47 @@ enum PersonalizationCheck {
       ("numbers are not vocabulary", !lex.terms.contains { $0.word == "50" || $0.word == "5" }),
       ("persistent learning", reopened.terms.contains { $0.word == "Plaid" }),
     ]
+    let spoken = "Please open the Sponsra project."
+    let draft = "Please open the Sponsra project"
+    let fixed = "Please open the Spontra project"
+    guard let record = lex.record(raw: spoken, mode: .dictate, app: "mail") else {
+      throw VoiceError("没有保存识别记录。")
+    }
+    results.append(("raw survives unfinished draft", reopened.history().first?.raw == spoken))
+    lex.saveDraft(draft, id: record)
+    lex.correct(id: record, original: draft, corrected: fixed, app: "mail", learn: true)
+    lex.correct(id: record, original: draft, corrected: fixed, app: "mail", learn: true)
+    let saved = Lexicon(at: db)
+    let entry = saved.history().first
+    results.append(
+      (
+        "raw, draft and correction survive restart",
+        entry?.raw == spoken && entry?.draft == draft && entry?.corrected == fixed
+      ))
+    let vocabulary = saved.snapshot(app: "other")
+    results.append(
+      (
+        "first spelling correction reaches next empty editor",
+        vocabulary.recognitionTerms(app: "other", context: "").contains("Spontra")
+          && saved.terms.first(where: { $0.word == "Spontra" })?.count == 1
+      ))
+    lex.observe(original: "Sponsra and Nutino", corrected: "Spontra and Nuteno", app: "mail")
+    results.append(
+      (
+        "two independent names",
+        lex.terms.contains { $0.word == "Nuteno" }
+          && lex.terms.first(where: { $0.word == "Spontra" })?.count == 2
+      ))
+    let fresh = Lexicon(
+      at: db.deletingLastPathComponent().appendingPathComponent(UUID().uuidString + ".sqlite"))
+    fresh.observe(original: "请打开 Sponsor 项目", corrected: "请打开 Spontra 项目", app: "chat")
+    results.append(
+      (
+        "mixed-language spelling correction",
+        fresh.snapshot(app: "chat").recognitionTerms(app: "chat", context: "").contains("Spontra")
+      ))
+    lex.deleteRecord(record)
+    results.append(("history deletion is persistent", reopened.history().isEmpty))
     if let id = lex.terms.first(where: { $0.word == "Plaid" })?.id { lex.delete(id) }
     results.append(("forget immediately", !Lexicon(at: db).terms.contains { $0.word == "Plaid" }))
     let csv = "word\n" + (0..<1000).map { "Product-\($0)" }.joined(separator: "\n")
