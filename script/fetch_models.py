@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Fetch build-time resources pinned in models.lock.json. End users receive them inside the app."""
+"""Prepare pinned development fixtures or the tokenizer sidecar for legacy update clients."""
 import argparse
 import concurrent.futures
 import hashlib
@@ -48,24 +48,31 @@ def speech_tokenizer(folder):
     merges = [s for s in (folder / "merges.txt").read_text().splitlines() if s and not s.startswith("#")]
     added = [dict(id=int(index), **token) for index, token in
              sorted(config["added_tokens_decoder"].items(), key=lambda item: int(item[0]))]
-    return {
-        "version": "1.0", "truncation": None, "padding": None, "added_tokens": added,
-        "normalizer": {"type": "NFC"},
-        "pre_tokenizer": {"type": "Sequence", "pretokenizers": [
-            {"type": "Split", "pattern": {"Regex": r"(?i:'s|'t|'re|'ve|'m|'ll|'d)|[^\r\n\p{L}\p{N}]?\p{L}+|\p{N}{1,3}| ?[^\s\p{L}\p{N}]+[\r\n]*|\s*[\r\n]+|\s+(?!\S)|\s+"},
-             "behavior": "Isolated", "invert": False},
-            {"type": "ByteLevel", "add_prefix_space": False, "trim_offsets": True, "use_regex": False}]},
-        "post_processor": None,
-        "decoder": {"type": "ByteLevel", "add_prefix_space": True, "trim_offsets": True, "use_regex": True},
-        "model": {"type": "BPE", "dropout": None, "unk_token": None, "continuing_subword_prefix": "",
-                  "end_of_word_suffix": "", "fuse_unk": False, "byte_fallback": False, "vocab": vocab, "merges": merges}}
+    template = json.loads((ROOT / "Support/SpeechBPETemplate.json").read_text())
+    template["added_tokens"] = added
+    template["model"].update(vocab=vocab, merges=merges)
+    return template
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--directory", type=Path, default=ROOT / "Models")
     parser.add_argument("--verify-only", action="store_true")
+    parser.add_argument("--legacy-tokenizer", type=Path,
+                        help="Generate only the small sidecar required by older updaters")
     args = parser.parse_args()
+    if args.legacy_tokenizer:
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            spec = LOCK["Speech"]
+            for name in ("vocab.json", "merges.txt", "tokenizer_config.json"):
+                fetch(spec, folder, name, spec["files"][name], False)
+            data = json.dumps(speech_tokenizer(folder), ensure_ascii=False, sort_keys=True,
+                              separators=(",", ":")).encode()
+            if hashlib.sha256(data).hexdigest() != spec["tokenizer_semantic_sha256"]:
+                raise RuntimeError("Unexpected legacy tokenizer")
+            args.legacy_tokenizer.write_bytes(data)
+        return
     with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
         tasks = []
         for kind, model in LOCK.items():

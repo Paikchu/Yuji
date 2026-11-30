@@ -9,17 +9,18 @@
 
 ## 从源码构建
 
-开发机需要 Xcode、对应的 Metal Toolchain 与 XcodeGen。发布后的 App 可直接使用。
+开发机需要 Xcode、对应的 Metal Toolchain 与 XcodeGen。首次使用可联网下载模型或导入已有模型。
 
 在仓库根目录运行：
 
 ~~~bash
-python3 script/fetch_models.py
 ./script/build_and_run.sh --package
 ./script/make_dmg.sh dist/语记.app dist/assets
 ~~~
 
-下载器按 Support/models.lock.json 锁定的 Hugging Face 提交和 SHA-256 获取两套模型，并生成、核对语音分词器。已有完整 App 时，也可从其 Contents/Resources/Models 复制 Speech 和 Writer 两个目录。用 --verify-only 可独立校验目录。终端用户直接使用 Release，安装后断网即可使用。
+App 只打包模型目录、旧版更新清单和语音分词器模板。默认候选在 Support/ModelCatalog.json。首次打开模型管理时会把目录复制到用户的 models.json，此后的应用更新保留用户编辑。远程条目使用 name、role（Speech 或 Writer）、repository 和 revision；本地条目用 folder 的绝对路径替代 repository 与 revision。用户导入的文件会复制到应用支持目录。修改本地权重后，使用新目录导入新版本。
+
+默认文件按发布时的清单校验，自定义仓库在固定提交上读取 Hugging Face 的文件元数据，验证 LFS SHA-256 或 Git blob ID。从仓库根目录读取配置，检查模型架构，再准备权重。缺少 tokenizer.json 的 Qwen3-ASR 可以使用 vocab.json、merges.txt 和 tokenizer_config.json 生成。模型在独立进程完成一次实际推理后才进入已安装目录。
 
 本地构建默认调用 XcodeGen。使用已提交的 Xcode 工程时设 YUJI_USE_CHECKED_PROJECT=1。直接运行 ./script/build_and_run.sh 会在构建后打开应用，--package 只打包，--verify 会检查进程。源码依赖版本见 Package.resolved。
 
@@ -44,17 +45,17 @@ python3 script/fetch_models.py
 
 ## 发布新版本
 
-将修改合并到 main 后，给对应提交创建并推送 vX.Y.Z 标签。GitHub Actions 会在 Apple Silicon 运行器上构建、打包、实际挂载镜像，检查签名、架构和模型文件，然后上传附件并核对 GitHub 返回的 SHA-256。所有附件齐备后 Release 才会公开。工作流也可手动对已有标签重跑；已公开版本使用新版本号更新。
+将修改合并到 main 后，给对应提交创建并推送 vX.Y.Z 标签。GitHub Actions 会在 Apple Silicon 运行器上构建、打包、实际挂载镜像，检查签名、架构、模型清单及安装包未包含权重，然后上传附件并核对 GitHub 返回的 SHA-256。所有附件齐备后 Release 才会公开。工作流也可手动对已有标签重跑；已公开版本使用新版本号更新。
 
-镜像小于 2 GiB 时发布单文件。超过限制时用 hdiutil 生成原生分卷，让每份文件都能从 GitHub Releases 直接下载。所有卷放在一起即可由 Finder 打开。公开 CI 默认使用临时签名。
+应用安装镜像为单个 DMG。公开 CI 默认使用临时签名。
 
 语记 1.0.5 使用本机钥匙串中的 Developer ID Application 证书签名，团队 ID 为 `QNQR296DT7`。使用相同的 Xcode 分发方式分别为完整 App 和去掉内置模型的更新 App 提交 Apple 公证，以保持两者的指定签名要求一致。拿到附有公证票据的 App 后，用 `make_dmg.sh` 打包完整 App，并把公证后的更新 App 作为 `make_update.py` 的第三个参数传入。发布前检查解包后的 App 仍带有公证票据。
 
 ## 应用内更新发布
 
-完整 DMG 内置两套模型。CI 同时归档一个独立签名的程序更新 ZIP，生成签名的 Sparkle appcast 与更新目录。菜单操作先验证目录、比较版本，准备与目标版本匹配的模型集，然后让 Sparkle 校验安装包并在原位置安装。首个可更新版本为 1.0.4。发布用的 CFBundleVersion 与三段数字版本标签一致。
+DMG 和程序更新 ZIP 均不包含模型权重。CI 生成签名的 Sparkle appcast 与更新目录，新客户端验签后更新程序，保留已选模型。为兼容旧客户端，发布物仍提供与旧版一致的 YujiModels.json 清单内容和语音分词器附件。旧客户端升级前会把默认模型准备到 ModelSets 目录，新客户端可直接使用。
 
-本地模型集以清单 SHA-256 命名，位于 ~/Library/Application Support/Yuji/ModelSets。准备时校验文件哈希，相同文件优先使用 APFS 克隆。模型变更时，只下载缺少或不匹配的文件，并在完整验证后以原子操作提交新目录。原有模型集保留以支持失败恢复。用户词典单独存储。Yuji-update.zip 供 App 内更新使用，首次安装请使用完整 DMG。
+用户选择的模型保存在 ~/Library/Application Support/Yuji/Models。下载失败或取消后，重试可复用已通过校验的完整文件。未完成的单个文件需要重新下载。
 
 Sparkle 固定版本及依赖见 Package.resolved。代码中只保留更新公钥 SUPublicEDKey。发布私钥由仓库的 YUJI_UPDATE_SIGNING_KEY Actions Secret 提供，本机备份保存在登录钥匙串的 Paikchu.Yuji.update-signing 条目。更新密钥与 Apple Developer ID 是两种不同的签名。维护同一更新渠道时应持续使用相同的私钥。仓库里不保存密钥导出或临时签名文件。
 

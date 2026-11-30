@@ -46,8 +46,6 @@ jobs:
           YUJI_DEVELOPER_ID_P12: ${{ secrets.YUJI_DEVELOPER_ID_P12 }}
           YUJI_DEVELOPER_ID_P12_PASSWORD: ${{ secrets.YUJI_DEVELOPER_ID_P12_PASSWORD }}
         run: ./script/prepare_release_signing.sh
-      - name: Fetch and verify both pinned offline models
-        run: python3 script/fetch_models.py
       - name: Build the native Release app
         env:
           YUJI_USE_CHECKED_PROJECT: '1'

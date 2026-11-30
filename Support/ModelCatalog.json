@@ -1,0 +1,14 @@
+[
+  {
+    "name": "Qwen3-ASR-0.6B-4bit",
+    "role": "Speech",
+    "repository": "mlx-community/Qwen3-ASR-0.6B-4bit",
+    "revision": "313d850181767edf09f00a9c289becca70e58cd0"
+  },
+  {
+    "name": "Qwen3-4B-Instruct-2507-4bit",
+    "role": "Writer",
+    "repository": "mlx-community/Qwen3-4B-Instruct-2507-4bit",
+    "revision": "50d427756c6b1b2fe0c0a10f67fbda1fc8e82c1b"
+  }
+]

@@ -8,29 +8,16 @@ assets="${2:?missing asset-directory}"
 notes="$(mktemp)"
 trap 'rm -f "$notes"' EXIT
 cat >"$notes" <<'BODY'
-适用于 Apple Silicon Mac，macOS 15 或以上。离线语音与文字模型均已内置。
+适用于 Apple Silicon Mac，macOS 15 或以上。首次打开后请选择并下载本地模型。
 
 BODY
 if [[ -n "${YUJI_RELEASE_SUMMARY:-}" ]]; then
   printf '%s\n\n' "$YUJI_RELEASE_SUMMARY" >>"$notes"
 fi
-parts=("$assets/Yuji-arm64.dmg")
-shopt -s nullglob
-for part in "$assets"/*.dmgpart; do parts+=("$part"); done
-if (( ${#parts[@]} > 1 )); then
-  echo "### 安装" >>"$notes"
-  printf '\n请把以下 %s 个镜像文件下载到**同一文件夹**，保留文件名。\n\n' "${#parts[@]}" >>"$notes"
-  for part in "${parts[@]}"; do
-    base="$(basename "$part")"
-    printf -- '- [%s](https://github.com/%s/releases/download/%s/%s)\n' "$base" "${GH_REPO:?missing GH_REPO}" "$tag" "$base" >>"$notes"
-  done
-  printf '\n双击 **Yuji-arm64.dmg**，Finder 会读取同目录的分卷。将「语记」拖到 Applications。\n' >>"$notes"
-else
-  printf '下载 **Yuji-arm64.dmg**，双击打开，将「语记」拖到 Applications。\n' >>"$notes"
-fi
+printf '下载 **Yuji-arm64.dmg**，双击打开，将「语记」拖到 Applications。\n' >>"$notes"
 cat >>"$notes" <<'BODY'
 
-已安装支持更新的版本时，点击菜单栏的「语记 → 检查更新…」，可直接安装并重新启动。磁盘镜像供首次离线安装。
+已安装支持更新的版本时，点击菜单栏的「语记 → 检查更新…」，可直接安装并重新启动。磁盘镜像供首次安装。
 
 首次打开时，按系统提示授予麦克风和辅助功能权限。在输入框按 Fn 开始听写，再按 Fn 写入。
 
@@ -49,7 +36,7 @@ if gh release view "$tag" --json isDraft >/dev/null 2>&1; then
 else
   gh release create "$tag" --verify-tag --draft --title "语记 $tag · Apple Silicon" --notes-file "$notes"
 fi
-gh release upload "$tag" "${parts[@]}" "$assets/Yuji-update.zip" "$assets/appcast.xml" "$assets/Yuji-update.json" "$assets/Yuji-speech-tokenizer.json" "$assets/SHA256SUMS.txt" --clobber
+gh release upload "$tag" "$assets/Yuji-arm64.dmg" "$assets/Yuji-update.zip" "$assets/appcast.xml" "$assets/Yuji-update.json" "$assets/Yuji-speech-tokenizer.json" "$assets/SHA256SUMS.txt" --clobber
 # Compare GitHub's asset digests to the local bytes before revealing the draft.
 python3 - "$tag" "$assets" <<'PY'
 import hashlib, json, pathlib, subprocess, sys

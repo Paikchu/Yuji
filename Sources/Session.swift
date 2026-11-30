@@ -22,6 +22,7 @@ private func traceControl(_ text: String) { if traceControls { fputs(text + "\n"
     mic = Microphone()
   lazy var overlay = VoiceOverlay()
   lazy var ui = Windows(owner: self)
+  let modelSettings = ModelSettings()
   lazy var updates = AppUpdates(owner: self)
   private var status: NSStatusItem!, meter: Timer?, sleepJob: Timer?, permissionTimer: Timer?
   private var active: Capture?, working: UUID?
@@ -32,7 +33,7 @@ private func traceControl(_ text: String) { if traceControls { fputs(text + "\n"
   @Published var permissionsReady = false
   @Published var lastResult = ""
   @Published var notice = ""
-  var busy: Bool { selectionTask != nil || active != nil || working != nil }
+  var busy: Bool { modelSettings.running || selectionTask != nil || active != nil || working != nil }
   func applicationDidFinishLaunching(_ notification: Notification) {
     let handoff =
       ProcessInfo.processInfo.environment["YUJI_UPGRADE_DRAFT_BOARD"]
@@ -66,6 +67,7 @@ private func traceControl(_ text: String) { if traceControls { fputs(text + "\n"
     }
     keys.bindingsChanged()
     menu.addItem(.separator())
+    item("模型管理…", #selector(models))
     item("快捷键…", #selector(shortcuts))
     item("个人词典…", #selector(dictionary))
     item("使用与权限…", #selector(help))
@@ -77,7 +79,7 @@ private func traceControl(_ text: String) { if traceControls { fputs(text + "\n"
     status.menu = menu
     keys.toggle = { [weak self] m in self?.toggle(m) }
     keys.cancel = { [weak self] in
-      guard let self, self.busy else { return false }
+      guard let self, self.busy, !self.modelSettings.running else { return false }
       self.cancel()
       return true
     }
@@ -95,6 +97,8 @@ private func traceControl(_ text: String) { if traceControls { fputs(text + "\n"
     }
     if CommandLine.arguments.contains("--check-for-updates") {
       DispatchQueue.main.async { self.checkForUpdates() }
+    } else if !ModelLibrary.ready {
+      models()
     } else if !permissionsReady {
       ui.help()
     }
@@ -117,7 +121,7 @@ private func traceControl(_ text: String) { if traceControls { fputs(text + "\n"
   }
   func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool
   {
-    if !flag { ui.help() }
+    if !flag { if ModelLibrary.ready { ui.help() } else { models() } }
     return true
   }
   func checkPermissions() {
@@ -148,7 +152,12 @@ private func traceControl(_ text: String) { if traceControls { fputs(text + "\n"
     NSWorkspace.shared.open(
       URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")!)
   }
+  func modelsDidChange() {
+    warm()
+    if !permissionsReady { ui.help() }
+  }
   private func warm() {
+    guard ModelLibrary.ready else { return }
     Task { try? await speech.warm() }
     Task { _ = try? await writer.container() }
     scheduleIdle()
@@ -166,6 +175,7 @@ private func traceControl(_ text: String) { if traceControls { fputs(text + "\n"
       }
     }
   }
+  @objc func models() { modelSettings.reload(); ui.models() }
   @objc func menuDictate() { toggle(.dictate) }
   @objc func menuTranslate() { toggle(.translate) }
   @objc func menuRewrite() { toggle(.rewrite) }
@@ -190,6 +200,7 @@ private func traceControl(_ text: String) { if traceControls { fputs(text + "\n"
       return
     }
     guard !busy else { return }
+    guard ModelLibrary.ready else { models(); return }
     guard AVCaptureDevice.authorizationStatus(for: .audio) == .authorized else {
       ui.help()
       allowMic()

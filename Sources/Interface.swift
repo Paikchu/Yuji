@@ -27,6 +27,9 @@ import UniformTypeIdentifiers
     win.makeKeyAndOrderFront(nil)
     NSApp.activate(ignoringOtherApps: true)
   }
+  func models() {
+    open("模型管理", CGSize(width: 560, height: 355)) { ModelSettingsView(settings: owner.modelSettings, owner: owner) }
+  }
   func shortcuts() {
     open("快捷键", CGSize(width: 470, height: 310)) { ShortcutSettings(keys: owner.keys) }
     windows["快捷键"]?.delegate = self

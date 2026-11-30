@@ -2,7 +2,7 @@
 
 <p align="center"><strong><a href="https://github.com/Paikchu/Yuji/releases/latest">下载 macOS 版 ↗</a></strong>　 ·　 <a href="#安装">安装</a>　 ·　 <a href="docs/performance.md">实测数据</a>　 ·　 <a href="docs/development.md">开发文档</a></p>
 
-**语记是一个住在 macOS 菜单栏里的语音输入工具。** 点进正在写的消息、邮件或文档，按一下 <kbd>Fn</kbd>，说完再按一下，成稿就写进光标处。说中文写中文，说英文写英文，句子里的英文产品名可以原样保留。两套模型随 App 一起安装，断网可用，无需账号。
+**语记是一个住在 macOS 菜单栏里的语音输入工具。** 点进正在写的消息、邮件或文档，按一下 <kbd>Fn</kbd>，说完再按一下，成稿就写进光标处。说中文写中文，说英文写英文，句子里的英文产品名可以原样保留。首次打开时选择模型，下载完成后即可断网使用，无需账号。
 
 ## 一次听写
 
@@ -24,19 +24,25 @@
 
 ## 安装
 
-**需要 Apple Silicon Mac 和 macOS 15 或以上。** 当前安装后的 App 约 3.03 GB，包含语音识别和文字模型。
+**需要 Apple Silicon Mac 和 macOS 15 或以上。**
 
-1. 下载 **[主镜像 Yuji-arm64.dmg](https://github.com/Paikchu/Yuji/releases/latest/download/Yuji-arm64.dmg)** 和 **[第二卷 Yuji-arm64.002.dmgpart](https://github.com/Paikchu/Yuji/releases/latest/download/Yuji-arm64.002.dmgpart)**。把两份文件放在同一文件夹，保留原名。GitHub 的单附件上限为 2 GiB，Finder 会自动读取分卷。
-2. 双击 **Yuji-arm64.dmg**，将「语记」拖到 **Applications**，从「应用程序」打开。
+1. 下载 [Yuji-arm64.dmg](https://github.com/Paikchu/Yuji/releases/latest/download/Yuji-arm64.dmg)，双击打开，将「语记」拖到「应用程序」。
+2. 首次启动会打开「模型管理」。默认选中 Qwen3-ASR-0.6B 和 Qwen3-4B-Instruct-2507 的 4-bit 版本，点「准备并启用所选模型」从 Hugging Face 下载，约 3 GB。已有本地文件时也可选择「添加模型 → 导入文件夹」。
 3. 按系统提示允许 **麦克风** 和 **辅助功能**。点进一个输入框，用 <kbd>Fn</kbd> 开始。
 
 当前公开构建使用临时签名，未经 Apple 公证。如果 Gatekeeper 拦截，先核对 Release 中的 SHA256SUMS.txt，再在「系统设置 → 隐私与安全性」为这份应用选择「仍要打开」。如果 Fn 弹出输入法面板，可在「系统设置 → 键盘」将单按地球仪键的动作设为「不执行任何操作」。也可以打开语记菜单栏的「快捷键…」，更改听写、翻译和语音改写的按键。点「更改」后按下想用的单键或组合键，松开即可；单用字母、数字或空格需要确认。「恢复默认」可找回默认按键。
+
+## 选择自己的模型
+
+在菜单栏打开「模型管理…」，分别选择语音识别和文字整理与翻译模型。「添加模型」支持公开 Hugging Face 仓库（仓库名和 40 位提交编号）以及已下载的本地文件夹。语音支持 MLX Qwen3-ASR，文字支持带对话模板的 MLX Qwen3 指令模型。文件夹根目录应包含配置、分词器和 safetensors 权重。语记会在本机试运行，两个模型都准备好后才切换。自选模型的中英识别和翻译质量取决于其训练内容。
+
+「编辑本地清单」会打开 `~/Library/Application Support/Yuji/models.json`。保存后点「重新读取」。已验证的模型保存在同目录下的 `Models/`，重新启动可继续离线使用。
 
 ## 在 App 内更新
 
 从 1.0.4 起，点菜单栏波形图标，选择 **检查更新…**，选择「安装更新」（Install Update），再选「安装并重新启动」（Install and Relaunch）。更新检查由你手动发起；日常听写和翻译继续在本机完成。已有 1.0.3 或更早版本的用户需要先安装一次带有此入口的版本。
 
-首次安装仍用完整 DMG，安装后可以直接断网。应用内更新会核对模型文件，复用本机已有的权重；常规更新仅下载程序包。新版需要不同模型时，会显示还需下载的大小并征得确认。更新使用 Ed25519 验签，程序通过 Sparkle 安装。macOS 的隐私授权另由系统管理，临时签名构建升级后可能需要再次确认权限。如果 App 放在受保护的「文稿」目录，系统也可能要求确认更新器对该目录的访问。
+程序和本地模型独立更新。应用升级保留当前模型选择。旧版通过应用内更新迁移时会复用已有权重。更新使用 Ed25519 验签，程序通过 Sparkle 安装。macOS 的隐私授权另由系统管理，临时签名构建升级后可能需要再次确认权限。如果 App 放在受保护的「文稿」目录，系统也可能要求确认更新器对该目录的访问。
 
 ## 在 M5 上有多快？
 
@@ -51,4 +57,4 @@ Apple M5、24 GB 内存。出字时间来自固定 5–10 秒录音的热态重�
 
 ## 本地运行
 
-原生界面由 AppKit 与 SwiftUI 实现。Core Audio 采集声音，MLX 在本机运行 Qwen3-ASR-0.6B 和 Qwen3-4B-Instruct-2507 的 4-bit 权重。识别历史与个人词典保存在本机 SQLite，只保存文本，不留录音。听写后 35 秒内，在同一个可读取的输入框改正专名，近期学到的拼写会提示给下一次听写。剪贴板交付、稍后修改或无法读取的编辑器，可在「识别历史 → 纠正文字」中补记。源码构建时的依赖和模型下载与安装后的离线使用分别进行。[构建与发布](docs/development.md) · [模型及第三方许可](Support/Notices/Models.txt)
+原生界面由 AppKit 与 SwiftUI 实现。Core Audio 采集声音，MLX 在本机运行 Qwen3-ASR-0.6B 和 Qwen3-4B-Instruct-2507 的 4-bit 权重。识别历史与个人词典保存在本机 SQLite，只保存文本，不留录音。听写后 35 秒内，在同一个可读取的输入框改正专名，近期学到的拼写会提示给下一次听写。剪贴板交付、稍后修改或无法读取的编辑器，可在「识别历史 → 纠正文字」中补记。[构建与发布](docs/development.md) · [模型及第三方许可](Support/Notices/Models.txt)

@@ -25,7 +25,7 @@ import Sparkle
       return
     }
     guard !owner.busy else {
-      inform("请先结束本次录音", "成稿完成后即可检查更新。")
+      inform("语记正在工作", "当前操作完成后即可检查更新。")
       return
     }
     showProgress("正在检查新版本…")
@@ -57,19 +57,6 @@ import Sparkle
         else {
           throw VoiceError("语记 \(record.version) 需要 macOS \(record.minimumSystemVersion) 或以上。")
         }
-        progressLabel?.stringValue = "发现 \(record.version)，正在核对本机模型…"
-        _ = try await UpdateModels.shared.prepare(
-          record.models, source: ModelLocation.active(), release: record.release,
-          approve: { [weak self] size in
-            guard self != nil else { return false }
-            let alert = NSAlert()
-            alert.messageText = "本次更新需要补充模型"
-            alert.informativeText =
-              "需要下载 \(ByteCountFormatter.string(fromByteCount:size,countStyle:.file))。完成后仍可离线使用。"
-            alert.addButton(withTitle: "下载并继续")
-            alert.addButton(withTitle: "稍后")
-            return alert.runModal() == .alertFirstButtonReturn
-          }, status: { [weak self] text in self?.progressLabel?.stringValue = text })
         try Task.checkCancellation()
         ready = record
         if sparkle == nil {

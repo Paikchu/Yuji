@@ -1225,8 +1225,8 @@ public class Qwen3ASRModel: Module {
         // Create model
         let model = Qwen3ASRModel(config)
 
-        // Generate tokenizer.json if missing (Qwen3 ASR models don't ship it)
-        guard FileManager.default.fileExists(atPath:modelDir.appendingPathComponent("tokenizer.json").path) else {throw VoiceError("应用内置的语音分词器不完整。")}
+        // The installer prepares tokenizer.json for repositories that only ship BPE files.
+        guard FileManager.default.fileExists(atPath:modelDir.appendingPathComponent("tokenizer.json").path) else {throw VoiceError("语音分词器不完整，请在模型管理中重新准备模型。")}
 
         // Load tokenizer
         model.tokenizer = try await AutoTokenizer.from(modelFolder: modelDir)

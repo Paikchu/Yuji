@@ -12,15 +12,17 @@ struct Transcript {
   var text: String
   var language: String
 }
-let resources = ModelLocation.active()
 let now = { ProcessInfo.processInfo.systemUptime }
 
 actor SpeechEngine {
+  private var loadedDirectory: URL?
   private var loading: Task<Qwen3ASRModel, Error>?
   private func model() async throws -> Qwen3ASRModel {
-    if let loading { return try await loading.value }
+    let directory = ModelLibrary.directory(.speech)
+    if loadedDirectory == directory, let loading { return try await loading.value }
+    loadedDirectory = directory
     let task = Task {
-      try await Qwen3ASRModel.fromModelDirectory(resources.appendingPathComponent("Speech"))
+      try await Qwen3ASRModel.fromModelDirectory(directory)
     }
     loading = task
     do { return try await task.value } catch {
@@ -48,12 +50,15 @@ actor SpeechEngine {
 }
 
 actor Writer {
+  private var loadedDirectory: URL?
   private var loading: Task<ModelContainer, Error>?
   func container() async throws -> ModelContainer {
-    if let loading { return try await loading.value }
+    let directory = ModelLibrary.directory(.writer)
+    if loadedDirectory == directory, let loading { return try await loading.value }
+    loadedDirectory = directory
     let task = Task {
       try await LLMModelFactory.shared.loadContainer(
-        configuration: ModelConfiguration(directory: resources.appendingPathComponent("Writer")))
+        configuration: ModelConfiguration(directory: directory))
     }
     loading = task
     do { return try await task.value } catch {

@@ -7,7 +7,6 @@ import os
 from pathlib import Path
 import plistlib
 import re
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -63,7 +62,7 @@ with tempfile.TemporaryDirectory(prefix='yuji-update-') as tmp:
         return subprocess.run(args,input=(key.strip()+"\n").encode(),
                               stdout=subprocess.PIPE,check=True).stdout.decode().strip()
 
-    thin = notarized_update or temp / app.name
+    thin = notarized_update or app
     if notarized_update:
         thin_info = plistlib.loads((thin / "Contents/Info.plist").read_bytes())
         for name in ("CFBundleShortVersionString", "CFBundleVersion", "CFBundleIdentifier", "SUPublicEDKey"):
@@ -71,9 +70,9 @@ with tempfile.TemporaryDirectory(prefix='yuji-update-') as tmp:
                 raise SystemExit(f"Installer and notarized update have different {name}")
         subprocess.run(["codesign", "--verify", "--deep", "--strict", str(thin)], check=True)
         subprocess.run(["xcrun", "stapler", "validate", str(thin)], check=True)
-    else:
-        subprocess.run(["rsync", "-a", "--exclude", "/Contents/Resources/Models/", str(app)+"/",str(thin)+"/"], check=True)
-        subprocess.run([str(Path(__file__).with_name("sign_app.sh")), str(thin)],check=True)
+    subprocess.run(["codesign", "--verify", "--deep", "--strict", str(thin)], check=True)
+    if any((thin/"Contents/Resources").rglob("*.safetensors")):
+        raise SystemExit("The updater must not bundle model weights")
     if os.getenv("YUJI_DEVELOPER_ID_TEAM_ID"):
         def requirement(bundle):
             entitlements = subprocess.check_output(
@@ -107,7 +106,9 @@ with tempfile.TemporaryDirectory(prefix='yuji-update-') as tmp:
     sign(feed)
     sign(feed, "")
     manifest = (thin/"Contents/Resources/YujiModels.json").read_bytes()
-    shutil.copyfile(app/"Contents/Resources/Models/Speech/tokenizer.json",assets/"Yuji-speech-tokenizer.json")
+    # Older installed clients still consume the signed inventory and tokenizer sidecar.
+    subprocess.run([sys.executable, str(Path(__file__).with_name("fetch_models.py")),
+                    "--legacy-tokenizer", str(assets/"Yuji-speech-tokenizer.json")], check=True)
     payload = temp/"catalog.payload"
     payload.write_bytes(json.dumps(dict(schema=1,version=version,minimumSystemVersion=info["LSMinimumSystemVersion"],
                             models=base64.b64encode(manifest).decode(),downloadBytes=package.stat().st_size),

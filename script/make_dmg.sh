@@ -3,7 +3,6 @@
 set -euo pipefail
 app="${1:?usage: make_dmg.sh /path/to/语记.app output-directory}"
 output="${2:?missing output directory}"
-root="$(cd "$(dirname "$0")/.." && pwd)"
 mkdir -p "$output"
 output="$(cd "$output" && pwd)"
 work="$(mktemp -d "$output/.image.XXXXXX")"
@@ -20,20 +19,18 @@ cp -cR "$app" "$work/payload/语记.app" 2>/dev/null || ditto "$app" "$work/payl
 ln -s /Applications "$work/payload/Applications"
 name=Yuji-arm64
 hdiutil create -fs HFS+ -volname '语记 Yuji' -srcfolder "$work/payload" -format UDZO \
-  -imagekey zlib-level=9 "$work/full.dmg"
-if (( $(stat -f %z "$work/full.dmg") >= 2147483648 )); then
-  hdiutil segment -segmentSize 1850m -o "$work/assets/$name.dmg" "$work/full.dmg"
-  rm "$work/full.dmg"
-else
-  mv "$work/full.dmg" "$work/assets/$name.dmg"
-fi
+  -imagekey zlib-level=9 "$work/assets/$name.dmg"
 hdiutil verify "$work/assets/$name.dmg"
 hdiutil attach -nobrowse -readonly -mountpoint "$mountpoint" "$work/assets/$name.dmg"
 mounted=1
 [[ "$(readlink "$mountpoint/Applications")" == /Applications ]]
 codesign --verify --deep --strict "$mountpoint/语记.app"
 /usr/bin/lipo "$mountpoint/语记.app/Contents/MacOS/Yuji" -verify_arch arm64
-python3 "$root/script/fetch_models.py" --verify-only --directory "$mountpoint/语记.app/Contents/Resources/Models"
+resources="$mountpoint/语记.app/Contents/Resources"
+test -s "$resources/ModelCatalog.json"
+test -s "$resources/YujiModels.json"
+[[ -z "$(find "$resources" -name '*.safetensors' -print -quit)" ]]
+
 hdiutil detach "$mountpoint"
 mounted=0
 (

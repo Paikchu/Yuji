@@ -3,11 +3,8 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 WORK="${YUJI_BUILD_DIR:-$ROOT/.build-local}"
 OUTPUT="${YUJI_OUTPUT_DIR:-$ROOT/dist}"
-SPEECH="${YUJI_SPEECH_MODEL:-$ROOT/Models/Speech}"
-WRITER="${YUJI_TEXT_MODEL:-$ROOT/Models/Writer}"
 cd "$ROOT"
 mkdir -p "$WORK" "$OUTPUT"
-test -r "$SPEECH/model.safetensors" && test -r "$SPEECH/tokenizer.json" && test -r "$WRITER/model.safetensors" || { echo "Build requires bundled speech and text model directories. See README."; exit 1; }
 if [[ "${YUJI_USE_CHECKED_PROJECT:-0}" != 1 ]]; then xcodegen generate; fi
 xcodebuild -project Yuji.xcodeproj -scheme Yuji -configuration Release -destination 'platform=macOS,arch=arm64' -derivedDataPath "$WORK/build" -clonedSourcePackagesDirPath "$WORK/packages" -onlyUsePackageVersionsFromResolvedFile -jobs "${YUJI_BUILD_JOBS:-6}" build
 APP="$OUTPUT/语记.app"
@@ -18,19 +15,9 @@ if [[ -n "${YUJI_RELEASE_VERSION:-}" ]]; then
   /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $YUJI_RELEASE_VERSION" "$APP/Contents/Info.plist"
 fi
 RES="$APP/Contents/Resources"
-mkdir -p "$RES/Models/Speech" "$RES/Models/Writer" "$RES/Licenses"
-clone_file(){ cp -cL "$1" "$2" 2>/dev/null || cp -L "$1" "$2"; }
-for kind in Speech Writer; do
-  src="$WRITER"
-  if [[ "$kind" == Speech ]]; then src="$SPEECH"; fi
-  for f in "$src"/*; do
-    if [[ -f "$f" ]]; then
-      dest="$RES/Models/$kind/$(basename "$f")"
-      if ! cmp -s "$f" "$dest"; then clone_file "$f" "$dest"; fi
-    fi
-  done
-done
-python3 script/model_inventory.py "$RES/Models" "$RES/YujiModels.json"
+# ditto merges into previous build outputs, including the old bundled weights.
+rm -rf "$RES/Models"
+mkdir -p "$RES/Licenses"
 cp Support/Yuji.icns "$RES/Yuji.icns"
 for d in "$WORK"/packages/checkouts/*; do
   for f in "$d"/LICENSE "$d"/LICENSE.txt "$d"/LICENSE.md; do

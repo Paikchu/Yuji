@@ -2,6 +2,13 @@ import AppKit
 import Darwin
 
 let arguments = Array(CommandLine.arguments.dropFirst())
+if arguments.count == 3, arguments[0] == "--probe-model", let role = ModelRole(rawValue: arguments[1]) {
+  Task {
+    do { try await ModelProbe.infer(role, folder: URL(fileURLWithPath: arguments[2])); exit(0) }
+    catch { fputs(error.localizedDescription, stderr); exit(1) }
+  }
+  dispatchMain()
+}
 if arguments.count == 3,
   ["--measure-microphone", "--check-placement", "--check-codex-placement"].contains(arguments[0])
 {
