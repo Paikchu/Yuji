@@ -7,6 +7,14 @@ struct VoiceError: LocalizedError {
   init(_ message: String) { self.message = message }
   var errorDescription: String? { message }
 }
+final class BrokenConnection: URLProtocol {
+  override class func canInit(with request: URLRequest) -> Bool { true }
+  override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+  override func startLoading() {
+    client?.urlProtocol(self, didFailWithError: URLError(.networkConnectionLost))
+  }
+  override func stopLoading() {}
+}
 @main struct UpdateChecks {
   static func require(_ pass: Bool, _ description: String) throws {
     if !pass { throw VoiceError(description) }
@@ -84,6 +92,25 @@ struct VoiceError: LocalizedError {
     try require(
       fm.fileExists(atPath: installed.appendingPathComponent(names[0]).path),
       "previous model survives cancellation")
+    let sessionConfig = URLSessionConfiguration.ephemeral
+    sessionConfig.protocolClasses = [BrokenConnection.self]
+    let broken = UpdateModels(directory: folder, network: URLSession(configuration: sessionConfig))
+    let changedData = try manifest(changed)
+    do {
+      _ = try await broken.prepare(
+        changedData, source: installed, release: valid.release, approve: { _ in true },
+        status: { _ in })
+      throw VoiceError("interrupted transfer installed")
+    } catch let error as URLError where error.code == .networkConnectionLost {
+      print("PASS interrupted download")
+    }
+    try require(
+      !fm.fileExists(atPath: ModelLocation.store(changedData, under: folder).path),
+      "unverified model set was never committed")
+    try require(
+      try Data(contentsOf: installed.appendingPathComponent(names[0]))
+        == Data(("fixture:" + names[0]).utf8),
+      "trusted model remains intact after network interruption")
     changed[0]["path"] = "Speech/../../bad"
     do {
       _ = try ModelInventory.read(manifest(changed))

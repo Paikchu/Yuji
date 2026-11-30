@@ -55,4 +55,4 @@ python3 script/fetch_models.py
 
 Sparkle 固定版本及依赖见 Package.resolved。代码中只保留更新公钥 SUPublicEDKey。发布私钥由仓库的 YUJI_UPDATE_SIGNING_KEY Actions Secret 提供，本机备份保存在登录钥匙串的 Paikchu.Yuji.update-signing 条目。更新密钥与 Apple Developer ID 是两种不同的签名。维护同一更新渠道时应持续使用相同的私钥。仓库里不保存密钥导出或临时签名文件。
 
-离线回归可用 swiftc -O -parse-as-library Sources/UpdateModels.swift Verification/UpdateChecks.swift -o /tmp/YujiUpdateChecks 编译并执行。检查覆盖目录签名、版本比较、模型迁移、取消和无效清单。签名校验和正式应用的升级测试应同时运行。
+离线回归可用 swiftc -O -parse-as-library Sources/UpdateModels.swift Verification/UpdateChecks.swift -o /tmp/YujiUpdateChecks 编译并执行。检查覆盖目录签名、版本比较、模型迁移、取消、下载中断与无效清单。签名校验和正式应用的升级测试应同时运行。
