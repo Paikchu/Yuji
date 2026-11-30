@@ -13,7 +13,7 @@ struct Transcript {
   var text: String
   var language: String
 }
-let resources = Bundle.main.resourceURL!.appendingPathComponent("Models")
+let resources = ModelLocation.active()
 let now = { ProcessInfo.processInfo.systemUptime }
 
 actor SpeechEngine {

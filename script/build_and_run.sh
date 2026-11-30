@@ -14,6 +14,7 @@ APP="$OUTPUT/语记.app"
 mkdir -p "$APP"
 ditto "$WORK/build/Build/Products/Release/Yuji.app" "$APP"
 if [[ -n "${YUJI_RELEASE_VERSION:-}" ]]; then
+  /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $YUJI_RELEASE_VERSION" "$APP/Contents/Info.plist"
   /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $YUJI_RELEASE_VERSION" "$APP/Contents/Info.plist"
 fi
 RES="$APP/Contents/Resources"
@@ -29,6 +30,7 @@ for kind in Speech Writer; do
     fi
   done
 done
+python3 script/model_inventory.py "$RES/Models" "$RES/YujiModels.json"
 cp Support/Yuji.icns "$RES/Yuji.icns"
 for d in "$WORK"/packages/checkouts/*; do
   for f in "$d"/LICENSE "$d"/LICENSE.txt "$d"/LICENSE.md; do

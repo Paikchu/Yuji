@@ -116,6 +116,7 @@ private final class Capture {
     mic = Microphone()
   lazy var overlay = VoiceOverlay()
   lazy var ui = Windows(owner: self)
+  lazy var updates = AppUpdates(owner: self)
   private var status: NSStatusItem!, meter: Timer?, sleepJob: Timer?, permissionTimer: Timer?,
     editTimer: Timer?
   private var active: Capture?, working: UUID?
@@ -126,7 +127,11 @@ private final class Capture {
   @Published var notice = ""
   var busy: Bool { active != nil || working != nil }
   func applicationDidFinishLaunching(_ notification: Notification) {
-    if let name = ProcessInfo.processInfo.environment["YUJI_UPGRADE_DRAFT_BOARD"],
+    let handoff =
+      ProcessInfo.processInfo.environment["YUJI_UPGRADE_DRAFT_BOARD"]
+      ?? UserDefaults.standard.string(forKey: "updateDraftHandoff")
+    UserDefaults.standard.removeObject(forKey: "updateDraftHandoff")
+    if let name = handoff,
       name.hasPrefix("local.yuji.upgrade.")
     {
       let transfer = NSPasteboard(name: .init(name))
@@ -149,6 +154,7 @@ private final class Capture {
     item("使用与权限…", #selector(help))
     item("上次成稿…", #selector(result))
     menu.addItem(.separator())
+    item("检查更新…", #selector(checkForUpdates))
     item("退出语记", #selector(quit))
     status.menu = menu
     keys.onDiscardEdit = { [weak self] in self?.editTimer?.invalidate() }
@@ -171,7 +177,11 @@ private final class Capture {
       DispatchQueue.main.asyncAfter(deadline: .now() + 0.025) { NSApp.terminate(nil) }
       return
     }
-    if !permissionsReady { ui.help() }
+    if CommandLine.arguments.contains("--check-for-updates") {
+      DispatchQueue.main.async { self.checkForUpdates() }
+    } else if !permissionsReady {
+      ui.help()
+    }
     if AVCaptureDevice.authorizationStatus(for: .audio) == .authorized { mic.prepare() }
     permissionTimer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in
       MainActor.assumeIsolated { self?.checkPermissions() }
@@ -226,6 +236,7 @@ private final class Capture {
     scheduleIdle()
   }
   private func scheduleIdle() {
+    updates.resumeIfIdle()
     sleepJob?.invalidate()
     sleepJob = Timer.scheduledTimer(withTimeInterval: 600, repeats: false) { [weak self] _ in
       MainActor.assumeIsolated {
@@ -242,8 +253,10 @@ private final class Capture {
   @objc func dictionary() { ui.dictionary() }
   @objc func help() { ui.help() }
   @objc func result() { ui.result() }
+  @objc func checkForUpdates() { updates.check() }
   @objc func quit() { NSApp.terminate(nil) }
   func toggle(_ mode: VoiceMode) {
+    guard !updates.relaunching else { return }
     traceControl("toggle " + mode.rawValue)
     if active != nil {
       finish()

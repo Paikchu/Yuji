@@ -27,6 +27,8 @@ else
 fi
 cat >>"$notes" <<'BODY'
 
+已安装支持更新的版本时，点击菜单栏的「语记 → 检查更新…」，可直接安装并重新启动。两个磁盘镜像文件供首次离线安装。
+
 首次打开时，按系统提示授予麦克风和辅助功能权限。在输入框按 Fn 开始听写，再按 Fn 写入。
 
 此构建使用临时签名，未经 Apple 公证。若 macOS 拦截，确认下载来自本仓库并核对 SHA256SUMS.txt 后，可在「系统设置 → 隐私与安全性」中为此 App 选择「仍要打开」。
@@ -37,7 +39,7 @@ if gh release view "$tag" --json isDraft >/dev/null 2>&1; then
 else
   gh release create "$tag" --verify-tag --draft --title "语记 $tag · Apple Silicon" --notes-file "$notes"
 fi
-gh release upload "$tag" "${parts[@]}" "$assets/SHA256SUMS.txt" --clobber
+gh release upload "$tag" "${parts[@]}" "$assets/Yuji-update.zip" "$assets/appcast.xml" "$assets/Yuji-update.json" "$assets/Yuji-speech-tokenizer.json" "$assets/SHA256SUMS.txt" --clobber
 # Compare GitHub's asset digests to the local bytes before revealing the draft.
 python3 - "$tag" "$assets" <<'PY'
 import hashlib, json, pathlib, subprocess, sys

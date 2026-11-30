@@ -46,3 +46,13 @@ python3 script/fetch_models.py
 将修改合并到 main 后，给对应提交创建并推送 vX.Y.Z 标签。GitHub Actions 会在 Apple Silicon 运行器上构建、打包、实际挂载镜像，检查签名、架构和模型文件，然后上传附件并核对 GitHub 返回的 SHA-256。所有附件齐备后 Release 才会公开。工作流也可手动对已有标签重跑；已公开版本使用新版本号更新。
 
 镜像小于 2 GiB 时发布单文件。超过限制时用 hdiutil 生成原生分卷，让每份文件都能从 GitHub Releases 直接下载。所有卷放在一起即可由 Finder 打开。公开 CI 默认为本机临时签名；发布未经过 Apple 公证。
+
+## 应用内更新发布
+
+完整 DMG 内置两套模型。CI 同时归档一个独立签名的程序更新 ZIP，生成签名的 Sparkle appcast 与更新目录。菜单操作先验证目录、比较版本，准备与目标版本匹配的模型集，然后让 Sparkle 校验安装包并在原位置安装。首个可更新版本为 1.0.4。发布用的 CFBundleVersion 与三段数字版本标签一致。
+
+本地模型集以清单 SHA-256 命名，位于 ~/Library/Application Support/Yuji/ModelSets。准备时校验文件哈希，相同文件优先使用 APFS 克隆。模型变更时，只下载缺少或不匹配的文件，并在完整验证后以原子操作提交新目录。原有模型集保留以支持失败恢复。用户词典单独存储。Yuji-update.zip 供 App 内更新使用，首次安装请使用完整 DMG。
+
+Sparkle 固定版本及依赖见 Package.resolved。代码中只保留更新公钥 SUPublicEDKey。发布私钥由仓库的 YUJI_UPDATE_SIGNING_KEY Actions Secret 提供，本机备份保存在登录钥匙串的 Paikchu.Yuji.update-signing 条目。更新密钥与 Apple Developer ID 是两种不同的签名。维护同一更新渠道时应持续使用相同的私钥。仓库里不保存密钥导出或临时签名文件。
+
+离线回归可用 swiftc -O -parse-as-library Sources/UpdateModels.swift Verification/UpdateChecks.swift -o /tmp/YujiUpdateChecks 编译并执行。检查覆盖目录签名、版本比较、模型迁移、取消和无效清单。签名校验和正式应用的升级测试应同时运行。

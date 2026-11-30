@@ -7,26 +7,30 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		0693D0E06C3006CDFEF83C5B /* AppUpdates.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0EEF01F90D19E32C08A30052 /* AppUpdates.swift */; };
 		23B83F681F0353E5E802D846 /* Interface.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00FDD5B5E05A590349E9E936 /* Interface.swift */; };
 		2E436B28BAB86EA606800533 /* Audio.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7F49E2534695424C9DD2E53C /* Audio.swift */; };
 		2E53A0D0A6089B4D28E03476 /* Evaluation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8CBC9A9F1423D842B79BF9A5 /* Evaluation.swift */; };
 		3A6F8D288B64A6C68D2B1FBF /* Engine.swift in Sources */ = {isa = PBXBuildFile; fileRef = C95E80CB217E2D7272C4236A /* Engine.swift */; };
-		3EE51DE64B19498474C68BFF /* MLXLMCommon in Frameworks */ = {isa = PBXBuildFile; productRef = AADD5B21A271E7A84DABD9E8 /* MLXLMCommon */; };
+		3EE51DE64B19498474C68BFF /* MLXLLM in Frameworks */ = {isa = PBXBuildFile; productRef = 1B5F6A6DB7BC27A117EB0B46 /* MLXLLM */; };
 		4BF5184C71405F3A0E5E146B /* Qwen3ASRConfig.swift in Sources */ = {isa = PBXBuildFile; fileRef = C4D159A595BEA0FC7CCAA4D5 /* Qwen3ASRConfig.swift */; };
 		5536A37905AFD553942F4611 /* Spectrogram.swift in Sources */ = {isa = PBXBuildFile; fileRef = FB29F401142755B99AD7AF75 /* Spectrogram.swift */; };
 		588E6F3BE0826DA424568D28 /* main.swift in Sources */ = {isa = PBXBuildFile; fileRef = C25746B5584146C3EE799257 /* main.swift */; };
-		612D88E719A98BAB40356E4A /* MLXLLM in Frameworks */ = {isa = PBXBuildFile; productRef = 1B5F6A6DB7BC27A117EB0B46 /* MLXLLM */; };
+		612D88E719A98BAB40356E4A /* Sparkle in Frameworks */ = {isa = PBXBuildFile; productRef = DC6FCFFFE1A5022AC0DFAA59 /* Sparkle */; };
 		73E34699F67EC29D73AF63F4 /* Target.swift in Sources */ = {isa = PBXBuildFile; fileRef = B870921350D8DB7865091875 /* Target.swift */; };
+		889373591EEF2532BE1AD0E2 /* UpdateModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = DEE5E14A254E6FB2C9B115E0 /* UpdateModels.swift */; };
 		8989333002C001EBC045B7C5 /* Language.swift in Sources */ = {isa = PBXBuildFile; fileRef = 024EA02D0C8212E19258A91B /* Language.swift */; };
 		AC662A0DBF8DD7D58EFBE44D /* Personalization.swift in Sources */ = {isa = PBXBuildFile; fileRef = FED27649669A1E5E9412B3B1 /* Personalization.swift */; };
 		AFAA4E8EF17D9F771A4F3C39 /* Session.swift in Sources */ = {isa = PBXBuildFile; fileRef = E76CCFDA19AEC8951D554B96 /* Session.swift */; };
 		C0FCD8F6C0179CADAC2BFEAE /* Overlay.swift in Sources */ = {isa = PBXBuildFile; fileRef = 787892D3D275114D5876300B /* Overlay.swift */; };
+		EB0397CD65BAAB364665C066 /* MLXLMCommon in Frameworks */ = {isa = PBXBuildFile; productRef = AADD5B21A271E7A84DABD9E8 /* MLXLMCommon */; };
 		FE4E3A3731419123DDEF207D /* Qwen3ASR.swift in Sources */ = {isa = PBXBuildFile; fileRef = BC3383CB55A80721CF89355D /* Qwen3ASR.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
 		00FDD5B5E05A590349E9E936 /* Interface.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Interface.swift; sourceTree = "<group>"; };
 		024EA02D0C8212E19258A91B /* Language.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Language.swift; sourceTree = "<group>"; };
+		0EEF01F90D19E32C08A30052 /* AppUpdates.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppUpdates.swift; sourceTree = "<group>"; };
 		146AA8392338B2AD10F3F3DA /* Yuji.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Yuji.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		787892D3D275114D5876300B /* Overlay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Overlay.swift; sourceTree = "<group>"; };
 		7F49E2534695424C9DD2E53C /* Audio.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Audio.swift; sourceTree = "<group>"; };
@@ -36,6 +40,7 @@
 		C25746B5584146C3EE799257 /* main.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = main.swift; sourceTree = "<group>"; };
 		C4D159A595BEA0FC7CCAA4D5 /* Qwen3ASRConfig.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Qwen3ASRConfig.swift; sourceTree = "<group>"; };
 		C95E80CB217E2D7272C4236A /* Engine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Engine.swift; sourceTree = "<group>"; };
+		DEE5E14A254E6FB2C9B115E0 /* UpdateModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UpdateModels.swift; sourceTree = "<group>"; };
 		E76CCFDA19AEC8951D554B96 /* Session.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Session.swift; sourceTree = "<group>"; };
 		FB29F401142755B99AD7AF75 /* Spectrogram.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Spectrogram.swift; sourceTree = "<group>"; };
 		FED27649669A1E5E9412B3B1 /* Personalization.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Personalization.swift; sourceTree = "<group>"; };
@@ -46,8 +51,9 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				612D88E719A98BAB40356E4A /* MLXLLM in Frameworks */,
-				3EE51DE64B19498474C68BFF /* MLXLMCommon in Frameworks */,
+				612D88E719A98BAB40356E4A /* Sparkle in Frameworks */,
+				3EE51DE64B19498474C68BFF /* MLXLLM in Frameworks */,
+				EB0397CD65BAAB364665C066 /* MLXLMCommon in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -65,6 +71,7 @@
 		58BFEAD68FAC005C16A5F2B3 /* Sources */ = {
 			isa = PBXGroup;
 			children = (
+				0EEF01F90D19E32C08A30052 /* AppUpdates.swift */,
 				7F49E2534695424C9DD2E53C /* Audio.swift */,
 				C95E80CB217E2D7272C4236A /* Engine.swift */,
 				8CBC9A9F1423D842B79BF9A5 /* Evaluation.swift */,
@@ -75,6 +82,7 @@
 				FED27649669A1E5E9412B3B1 /* Personalization.swift */,
 				E76CCFDA19AEC8951D554B96 /* Session.swift */,
 				B870921350D8DB7865091875 /* Target.swift */,
+				DEE5E14A254E6FB2C9B115E0 /* UpdateModels.swift */,
 				678A16954E63D43AB47792E4 /* ASR */,
 			);
 			path = Sources;
@@ -114,6 +122,7 @@
 			);
 			name = Yuji;
 			packageProductDependencies = (
+				DC6FCFFFE1A5022AC0DFAA59 /* Sparkle */,
 				1B5F6A6DB7BC27A117EB0B46 /* MLXLLM */,
 				AADD5B21A271E7A84DABD9E8 /* MLXLMCommon */,
 			);
@@ -145,6 +154,7 @@
 			mainGroup = 4A6305D41A49BA01E41349D8;
 			minimizedProjectReferenceProxies = 1;
 			packageReferences = (
+				60070927A95B0E2BB977FCA6 /* XCRemoteSwiftPackageReference "Sparkle" */,
 				F50AC1580090EEE8E5CB16D5 /* XCRemoteSwiftPackageReference "mlx-swift-lm" */,
 			);
 			preferredProjectObjectVersion = 77;
@@ -162,6 +172,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				0693D0E06C3006CDFEF83C5B /* AppUpdates.swift in Sources */,
 				2E436B28BAB86EA606800533 /* Audio.swift in Sources */,
 				3A6F8D288B64A6C68D2B1FBF /* Engine.swift in Sources */,
 				2E53A0D0A6089B4D28E03476 /* Evaluation.swift in Sources */,
@@ -174,6 +185,7 @@
 				AFAA4E8EF17D9F771A4F3C39 /* Session.swift in Sources */,
 				5536A37905AFD553942F4611 /* Spectrogram.swift in Sources */,
 				73E34699F67EC29D73AF63F4 /* Target.swift in Sources */,
+				889373591EEF2532BE1AD0E2 /* UpdateModels.swift in Sources */,
 				588E6F3BE0826DA424568D28 /* main.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -366,6 +378,14 @@
 /* End XCConfigurationList section */
 
 /* Begin XCRemoteSwiftPackageReference section */
+		60070927A95B0E2BB977FCA6 /* XCRemoteSwiftPackageReference "Sparkle" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/sparkle-project/Sparkle.git";
+			requirement = {
+				kind = exactVersion;
+				version = 2.10.1;
+			};
+		};
 		F50AC1580090EEE8E5CB16D5 /* XCRemoteSwiftPackageReference "mlx-swift-lm" */ = {
 			isa = XCRemoteSwiftPackageReference;
 			repositoryURL = "https://github.com/ml-explore/mlx-swift-lm.git";
@@ -386,6 +406,11 @@
 			isa = XCSwiftPackageProductDependency;
 			package = F50AC1580090EEE8E5CB16D5 /* XCRemoteSwiftPackageReference "mlx-swift-lm" */;
 			productName = MLXLMCommon;
+		};
+		DC6FCFFFE1A5022AC0DFAA59 /* Sparkle */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 60070927A95B0E2BB977FCA6 /* XCRemoteSwiftPackageReference "Sparkle" */;
+			productName = Sparkle;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

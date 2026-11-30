@@ -50,6 +50,10 @@ jobs:
           ./script/build_and_run.sh --package
       - name: Build, mount, and validate the disk image
         run: ./script/make_dmg.sh dist/语记.app dist/assets
+      - name: Sign the in-app update and feed
+        env:
+          YUJI_UPDATE_SIGNING_KEY: ${{ secrets.YUJI_UPDATE_SIGNING_KEY }}
+        run: python3 script/make_update.py dist/语记.app dist/assets
       - name: Upload verified assets and publish the release
         env:
           GH_TOKEN: ${{ github.token }}
