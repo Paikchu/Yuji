@@ -24,11 +24,9 @@ struct ShortcutSettings: View {
           } else if case .confirm(let target, let shortcut) = keys.editor, target == mode,
             let action = shortcut.typingAction
           {
-            Text(
-              "设为" + mode.title + "键后，单按「" + shortcut.title + "」会启动" + mode.title + "，无法用它" + action
-                + "。"
-            )
-            .font(.callout).fixedSize(horizontal: false, vertical: true)
+            let explanation: String = "设为\(mode.title)键后，单按「\(shortcut.title)」会启动\(mode.title)，无法用它\(action)。"
+            Text(verbatim: explanation)
+              .font(.callout).fixedSize(horizontal: false, vertical: true)
             HStack {
               Button("使用 " + shortcut.title) { keys.confirm() }
               Button("取消") { keys.endEditing() }
