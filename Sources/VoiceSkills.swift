@@ -74,6 +74,8 @@ enum SkillRoute: Equatable {
       | (?:删掉|删除|去掉) (?:第[一二三四五六七八九十0-9]+[句段行]|标题|小标题|开头|结尾)
       | (?:把|将) .{1,30} (?:缩短|精简|压缩) (?:到|至|为) [一二三四五六七八九十百千两0-9]
       | (?:把|将) 这(?:封|段|篇) .{0,10} 写得 (?:更|再)? (?:客气|礼貌|自然|口语|简洁|正式)
+      | (?:change|set|rename|replace) (?:the|this)? (?:title|heading|subject)
+        (?:to|with|as)
       | make (?:this|the) (?:email|text|paragraph|sentence) (?:more|less)
     )
     """#)

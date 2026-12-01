@@ -101,7 +101,9 @@ actor Writer {
       Candidate(id: index + 1, name: skill.name, phrases: skill.phrases,
         purpose: String(skill.instruction.prefix(280)))
     }
-    let payload = try JSONEncoder().encode(MatchInput(request: request, skills: candidates))
+    let encoder = JSONEncoder()
+    encoder.outputFormatting = .sortedKeys
+    let payload = try encoder.encode(MatchInput(request: request, skills: candidates))
     let result = try await complete(
       String(decoding: payload, as: UTF8.self),
       """
