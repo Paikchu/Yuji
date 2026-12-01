@@ -56,21 +56,19 @@ import UniformTypeIdentifiers
       return
     }
     let win = NSWindow(
-      contentRect: NSRect(x: 0, y: 0, width: 1040, height: 680),
+      contentRect: NSRect(origin: .zero, size: OnboardingView.windowSize),
       styleMask: [.titled, .closable, .fullSizeContentView], backing: .buffered, defer: false)
     win.title = "欢迎使用语记"
     win.titlebarAppearsTransparent = true
     win.titleVisibility = .hidden
     win.isMovableByWindowBackground = true
     win.isReleasedWhenClosed = false
-    win.appearance = NSAppearance(named: .aqua)
     win.contentView = NSHostingView(
-      rootView: OnboardingView(owner: owner, settings: owner.modelSettings) { [weak win] in
+      rootView: OnboardingView(owner: owner, settings: owner.modelSettings, keys: owner.keys) { [weak win] in
         UserDefaults.standard.set(true, forKey: OnboardingView.completionKey)
         DispatchQueue.main.async { win?.close() }
       })
-    win.setContentSize(NSSize(width: 1040, height: 680))
-    win.minSize = NSSize(width: 900, height: 640)
+    win.setContentSize(OnboardingView.windowSize)
     win.center()
     windows["欢迎使用语记"] = win
     win.delegate = self

@@ -7,6 +7,7 @@ import SwiftUI
   @Published var message = ""
   @Published private(set) var progress: Double?
   @Published private(set) var running = false
+  private(set) var defaultModels: [LibraryModel] = []
   private let installer = ModelInstaller()
   private var job: Task<Void, Never>?
 
@@ -14,11 +15,11 @@ import SwiftUI
     guard !running else { return }
     do {
       entries = try ModelLibrary.entries()
-      let defaults = try ModelLibrary.defaults()
+      defaultModels = try ModelLibrary.defaults()
       for role in ModelRole.allCases {
         let group = entries.filter { $0.role == role }
         let ids = [
-          choices[role], ModelLibrary.selectedID(role), defaults.first { $0.role == role }?.id,
+          choices[role], ModelLibrary.selectedID(role), defaultModels.first { $0.role == role }?.id,
         ]
         choices[role] =
           ids.compactMap { $0 }.first { id in group.contains { $0.id == id } } ?? group.first?.id
@@ -70,6 +71,8 @@ import SwiftUI
         await owner.writer.releaseModels()
         for model in pair {
           try Task.checkCancellation()
+          message = "正在准备 \(model.name)…"
+          progress = nil
           while true {
             do {
               try await installer.install(model) { text, fraction in
@@ -78,13 +81,19 @@ import SwiftUI
               }
               break
             } catch {
-              guard NetworkInterruption.matches(error) else { throw error }
               try Task.checkCancellation()
-              recovery.noteFailure()
-              message = "网络中断，等待连接恢复后继续下载 \(model.name)…"
+              if let rateLimit = error as? DownloadRateLimit {
+                recovery.noteRateLimit(rateLimit)
+                message = "服务器暂时限流，稍后继续下载 \(model.name)…"
+              } else if NetworkInterruption.matches(error) {
+                recovery.noteFailure()
+                message = "网络中断，等待连接恢复后继续下载 \(model.name)…"
+              } else {
+                throw error
+              }
               progress = nil
               try await recovery.waitForConnection()
-              message = "连接已恢复，正在继续下载 \(model.name)…"
+              message = "正在继续下载 \(model.name)…"
             }
           }
         }

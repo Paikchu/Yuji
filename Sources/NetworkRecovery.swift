@@ -23,6 +23,7 @@ final class NetworkRecovery {
   private var observer: NSObjectProtocol?
   private var online = false
   private var earliestRetry = Date.distantPast
+  private var serverRetry = Date.distantPast
 
   init() {
     monitor.pathUpdateHandler = { [weak self] path in
@@ -39,10 +40,14 @@ final class NetworkRecovery {
 
   func noteFailure() { earliestRetry = Date().addingTimeInterval(2) }
 
+  func noteRateLimit(_ error: DownloadRateLimit) {
+    serverRetry = max(Date().addingTimeInterval(2), error.retryAt ?? .distantPast)
+  }
+
   func waitForConnection() async throws {
     while true {
       try Task.checkCancellation()
-      if online, Date() >= earliestRetry { return }
+      if online, Date() >= max(earliestRetry, serverRetry) { return }
       try await Task.sleep(for: .milliseconds(500))
     }
   }

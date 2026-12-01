@@ -13,6 +13,8 @@ final class FixtureConnection: URLProtocol {
   static var cutoff: Int?
   static var acceptsRanges = true
   static var statusCode: Int?
+  static var nextStatusCodes: [Int] = []
+  static var retryAfter: String?
   static var chunked = false
   static var chunkSize = 512
   static var onData: ((Int) -> Void)?
@@ -27,9 +29,10 @@ final class FixtureConnection: URLProtocol {
     Self.requests.append(request)
     let url = request.url!
     let size = Self.payload.count
-    if let code = Self.statusCode {
+    if let code = Self.nextStatusCodes.isEmpty ? Self.statusCode : Self.nextStatusCodes.removeFirst() {
+      let headers = Self.retryAfter.map { ["Retry-After": $0] }
       client?.urlProtocol(
-        self, didReceive: HTTPURLResponse(url: url, statusCode: code, httpVersion: nil, headerFields: nil)!,
+        self, didReceive: HTTPURLResponse(url: url, statusCode: code, httpVersion: nil, headerFields: headers)!,
         cacheStoragePolicy: .notAllowed)
       client?.urlProtocolDidFinishLoading(self)
       return
@@ -195,6 +198,47 @@ final class FixtureConnection: URLProtocol {
     FixtureConnection.statusCode = nil
     try await download().start()
     try require(try Data(contentsOf: partial) == payload, "download recovers after server error")
+
+    let prefix = Data(payload.prefix(1500))
+    try prefix.write(to: partial)
+    FixtureConnection.statusCode = 429
+    FixtureConnection.retryAfter = "30"
+    let beforeLimit = Date()
+    do {
+      try await download().start()
+      throw VoiceError("rate limit accepted")
+    } catch let error as DownloadRateLimit {
+      try require(error.retryAt.map { $0 >= beforeLimit.addingTimeInterval(30) } == true,
+        "rate limit honors the Retry-After delay")
+    }
+    try require(try Data(contentsOf: partial) == prefix, "rate limit keeps partial bytes")
+    let datedLimit = HTTPURLResponse(
+      url: url, statusCode: 429, httpVersion: nil,
+      headerFields: ["Retry-After": "Wed, 02 Dec 2026 07:00:00 GMT"])!
+    let retryDate = ISO8601DateFormatter().date(from: "2026-12-02T07:00:00Z")
+    try require(DownloadRateLimit(datedLimit).retryAt == retryDate, "rate limit accepts an HTTP date")
+    FixtureConnection.statusCode = nil
+    FixtureConnection.retryAfter = nil
+    try await download().start()
+    try require(
+      FixtureConnection.requests.last?.value(forHTTPHeaderField: "Range") == "bytes=1500-"
+        && (try Data(contentsOf: partial)) == payload,
+      "download resumes from the saved offset after rate limiting")
+
+    try prefix.write(to: partial)
+    FixtureConnection.requests = []
+    FixtureConnection.nextStatusCodes = [416, 416]
+    do {
+      try await download().start()
+      throw VoiceError("repeated 416 accepted")
+    } catch let error as VoiceError where error.message.contains("服务器拒绝下载") {
+      try require(FixtureConnection.requests.map { $0.value(forHTTPHeaderField: "Range") } == ["bytes=1500-", nil],
+        "HTTP 416 retries without Range once and stops after a second refusal")
+    }
+    try require(try Data(contentsOf: partial) == prefix, "rejected full request keeps partial bytes")
+    FixtureConnection.nextStatusCodes = [416]
+    try await download().start()
+    try require(try Data(contentsOf: partial) == payload, "HTTP 416 can fall back to a full response")
 
     let recovery = NetworkRecovery()
     let waiting = Task { try await recovery.waitForConnection() }

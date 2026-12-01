@@ -5,6 +5,28 @@ struct DownloadUpdate {
   let fraction: Double?
 }
 
+struct DownloadRateLimit: Error {
+  let retryAt: Date?
+
+  init(_ response: HTTPURLResponse, now: Date = Date()) {
+    guard let value = response.value(forHTTPHeaderField: "Retry-After")?
+      .trimmingCharacters(in: .whitespaces)
+    else {
+      retryAt = nil
+      return
+    }
+    if let seconds = Int(value), seconds >= 0 {
+      retryAt = now.addingTimeInterval(TimeInterval(seconds))
+    } else {
+      let formatter = DateFormatter()
+      formatter.locale = Locale(identifier: "en_US_POSIX")
+      formatter.timeZone = TimeZone(secondsFromGMT: 0)
+      formatter.dateFormat = "EEE, dd MMM yyyy HH:mm:ss 'GMT'"
+      retryAt = formatter.date(from: value)
+    }
+  }
+}
+
 /// Downloads into a stable `.part` file. Bytes received before an interruption
 /// (including a force quit or a crash) stay on disk, and the next attempt asks
 /// the server only for the remainder using an HTTP Range request.
@@ -176,10 +198,18 @@ final class ResumableDownload: NSObject, URLSessionDataDelegate, @unchecked Send
       fail(URLError(.resourceUnavailable))
       return
     }
+    if http.statusCode == 429 {
+      completionHandler(.cancel)
+      fail(DownloadRateLimit(http))
+      return
+    }
     if http.statusCode == 416 {
       completionHandler(.cancel)
-      restart()
-      launch(rangeFrom: 0)
+      if dataTask.originalRequest?.value(forHTTPHeaderField: "Range") != nil {
+        launch(rangeFrom: 0)
+      } else {
+        fail(VoiceError("服务器拒绝下载文件：\(name)。请稍后重试。"))
+      }
       return
     }
     if http.statusCode == 206 {

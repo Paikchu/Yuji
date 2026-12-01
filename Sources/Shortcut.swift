@@ -65,11 +65,13 @@ struct Shortcut: Codable, Hashable {
   var modifiers: Set<ShortcutModifier>
   var key: CGKeyCode? = nil
 
-  var title: String {
+  var keyTitles: [String] {
     var parts = ShortcutModifier.allCases.filter(modifiers.contains).map(\.title)
     if let key { parts.append(Self.keyName(key)) }
-    return parts.joined(separator: " + ")
+    return parts
   }
+
+  var title: String { keyTitles.joined(separator: " + ") }
 
   var typingAction: String? {
     guard modifiers.isEmpty, let key else { return nil }

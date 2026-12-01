@@ -5,16 +5,31 @@ import SwiftUI
 // MARK: - 视觉基调
 
 private enum OnboardingInk {
-  static let paperTop = Color(red: 0.945, green: 0.925, blue: 0.874)
-  static let paperBottom = Color(red: 0.878, green: 0.851, blue: 0.788)
-  static let card = Color(red: 0.988, green: 0.980, blue: 0.961)
-  static let ink = Color(red: 0.086, green: 0.118, blue: 0.102)
-  static let inkSoft = Color(red: 0.337, green: 0.376, blue: 0.353)
-  static let inkFaint = Color(red: 0.529, green: 0.553, blue: 0.529)
-  static let green = Color(red: 0.192, green: 0.369, blue: 0.310)
-  static let highlight = Color(red: 0.898, green: 0.855, blue: 0.702)
-  static let warn = Color(red: 0.933, green: 0.858, blue: 0.816)
-  static let line = Color(red: 0.086, green: 0.118, blue: 0.102).opacity(0.10)
+  static let paperTop = adaptive(0xf1ecdf, 0x242a27)
+  static let paperBottom = adaptive(0xe0d9c9, 0x171c1a)
+  static let card = adaptive(0xfcfaf5, 0x2c3430)
+  static let panel = adaptive(0xfefdfa, 0x343e38)
+  static let panelEdge = adaptive(0xffffff, 0x47534b)
+  static let glow = adaptive(0xffffff, 0x46534a)
+  static let ink = adaptive(0x161e1a, 0xf0eee5)
+  static let inkSoft = adaptive(0x56605a, 0xc7cec4)
+  static let inkFaint = adaptive(0x626d64, 0xa5b0a6)
+  static let green = adaptive(0x315e4f, 0x9cd1b8)
+  static let onGreen = adaptive(0xffffff, 0x16251d)
+  static let highlight = adaptive(0xe5dbb3, 0x5b5236)
+  static let warn = adaptive(0xeedbd0, 0x65483c)
+  static let line = ink.opacity(0.14)
+
+  private static func adaptive(_ light: UInt32, _ dark: UInt32) -> Color {
+    Color(nsColor: NSColor(name: nil) { appearance in
+      let rgb = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? dark : light
+      return NSColor(
+        srgbRed: CGFloat((rgb >> 16) & 0xff) / 255,
+        green: CGFloat((rgb >> 8) & 0xff) / 255,
+        blue: CGFloat(rgb & 0xff) / 255,
+        alpha: 1)
+    })
+  }
 }
 
 private enum OnboardingStep: Int, CaseIterable, Identifiable {
@@ -38,9 +53,11 @@ private enum OnboardingStep: Int, CaseIterable, Identifiable {
 
 struct OnboardingView: View {
   static let completionKey = "onboardingCompleted"
+  static let windowSize = NSSize(width: 820, height: 550)
 
   @ObservedObject var owner: VoiceApp
   @ObservedObject var settings: ModelSettings
+  @ObservedObject var keys: Hotkeys
   let onFinish: () -> Void
 
   @State private var step: OnboardingStep = .welcome
@@ -62,11 +79,11 @@ struct OnboardingView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         footer
       }
-      .padding(.top, 46)
-      .padding(.horizontal, 64)
-      .padding(.bottom, 32)
+      .padding(.top, 36)
+      .padding(.horizontal, 44)
+      .padding(.bottom, 24)
     }
-    .frame(minWidth: 900, minHeight: 640)
+    .frame(minWidth: Self.windowSize.width, minHeight: Self.windowSize.height)
     .task(id: step) {
       guard step == .models else { return }
       modelsReady = ModelLibrary.ready
@@ -85,8 +102,8 @@ struct OnboardingView: View {
         colors: [OnboardingInk.paperTop, OnboardingInk.paperBottom],
         startPoint: .top, endPoint: .bottom)
       RadialGradient(
-        colors: [Color.white.opacity(0.5), Color.white.opacity(0)],
-        center: UnitPoint(x: 0.5, y: 0.06), startRadius: 8, endRadius: 640)
+        colors: [OnboardingInk.glow.opacity(0.48), OnboardingInk.glow.opacity(0)],
+        center: UnitPoint(x: 0.5, y: 0.06), startRadius: 8, endRadius: 510)
     }
     .ignoresSafeArea()
   }
@@ -145,7 +162,7 @@ struct OnboardingView: View {
         .keyboardShortcut(.defaultAction)
         .disabled(primaryDisabled)
     }
-    .padding(.top, 24)
+    .padding(.top, 16)
   }
 
   private var primaryLabel: String {
@@ -191,11 +208,11 @@ struct OnboardingView: View {
     case .welcome:
       welcome
     case .dictate:
-      lesson { DictateDemo() }
+      lesson { DictateDemo(shortcut: keys.bindings.dictate) }
     case .translate:
-      lesson { TranslateDemo() }
+      lesson { TranslateDemo(shortcut: keys.bindings.translate) }
     case .rewrite:
-      lesson { RewriteDemo() }
+      lesson { RewriteDemo(shortcut: keys.bindings.rewrite) }
     case .dictionary:
       lesson { DictionaryDemo() }
     case .permissions:
@@ -210,17 +227,17 @@ struct OnboardingView: View {
   }
 
   private var welcome: some View {
-    VStack(spacing: 26) {
+    VStack(spacing: 20) {
       YujiMark()
         .stroke(
           OnboardingInk.green,
-          style: StrokeStyle(lineWidth: 8.4, lineCap: .round, lineJoin: .round))
-        .frame(width: 86, height: 86)
+          style: StrokeStyle(lineWidth: 6.8, lineCap: .round, lineJoin: .round))
+        .frame(width: 72, height: 72)
       Text("语记")
-        .font(.system(size: 46, weight: .semibold))
+        .font(.system(size: 42, weight: .semibold))
         .tracking(3)
         .foregroundStyle(OnboardingInk.ink)
-      Text("按下 Fn，在光标处听写。")
+      Text("按下 \(keys.bindings.dictate.title)，在光标处听写。")
         .font(.system(size: 16))
         .foregroundStyle(OnboardingInk.inkSoft)
     }
@@ -230,7 +247,7 @@ struct OnboardingView: View {
   private var finished: some View {
     VStack(spacing: 28) {
       ZStack {
-        Circle().fill(OnboardingInk.green.opacity(0.12)).frame(width: 86, height: 86)
+        Circle().fill(OnboardingInk.green.opacity(0.12)).frame(width: 72, height: 72)
         Image(systemName: "checkmark")
           .font(.system(size: 30, weight: .semibold))
           .foregroundStyle(OnboardingInk.green)
@@ -239,10 +256,10 @@ struct OnboardingView: View {
         .font(.system(size: 32, weight: .semibold))
         .foregroundStyle(OnboardingInk.ink)
       HStack(spacing: 24) {
-        ShortcutNote(keys: shortcutParts(owner.keys.bindings.dictate), title: "听写")
-        ShortcutNote(keys: shortcutParts(owner.keys.bindings.translate), title: "翻译")
-        if let rewrite = owner.keys.bindings.rewrite {
-          ShortcutNote(keys: shortcutParts(rewrite), title: "改写")
+        ShortcutNote(keys: keys.bindings.dictate.keyTitles, title: "听写")
+        ShortcutNote(keys: keys.bindings.translate.keyTitles, title: "翻译")
+        if let rewrite = keys.bindings.rewrite {
+          ShortcutNote(keys: rewrite.keyTitles, title: "改写")
         }
       }
       Text("菜单栏图标里可以随时重看引导。")
@@ -252,18 +269,14 @@ struct OnboardingView: View {
     .padding(.bottom, 12)
   }
 
-  private func shortcutParts(_ shortcut: Shortcut) -> [String] {
-    shortcut.title.components(separatedBy: " + ")
-  }
-
   private func lesson<Demo: View>(
     @ViewBuilder demo: () -> Demo
   ) -> some View {
-    VStack(spacing: 24) {
+    VStack(spacing: 18) {
       titleBlock(nil)
       DemoStage { demo().frame(maxWidth: 690) }
     }
-    .frame(maxWidth: 780)
+    .frame(maxWidth: 720)
   }
 
   private func setup<Content: View>(
@@ -273,7 +286,7 @@ struct OnboardingView: View {
       titleBlock(caption)
       content().frame(maxWidth: 580)
     }
-    .frame(maxWidth: 780)
+    .frame(maxWidth: 720)
   }
 
   private func titleBlock(_ caption: String?) -> some View {
@@ -298,6 +311,7 @@ struct OnboardingView: View {
 // MARK: - 功能演示
 
 private struct DictateDemo: View {
+  let shortcut: Shortcut
   @State private var phase = 0
   private let first = "嗯，会议定在周四下午三点，"
   private let second = "不对，改到周五下午三点。请带上第二版预算。"
@@ -329,7 +343,7 @@ private struct DictateDemo: View {
         .lineSpacing(5)
         .frame(maxWidth: .infinity, alignment: .leading)
       }
-      KeyHint(keys: ["fn"], active: listening)
+      KeyHint(keys: shortcut.keyTitles, active: listening)
         .padding(.top, 18)
         .padding(.trailing, 18)
     }
@@ -360,6 +374,7 @@ private struct DictateDemo: View {
 }
 
 private struct TranslateDemo: View {
+  let shortcut: Shortcut
   @State private var phase = 0
   private let chinese = "这周四之前，把第二版预算发给我。"
   private let english = "Send me the second draft of the budget before Thursday."
@@ -367,14 +382,14 @@ private struct TranslateDemo: View {
 
   var body: some View {
     VStack(spacing: 16) {
-      KeyHint(keys: ["fn", "⇧"], active: phase >= 1)
+      KeyHint(keys: shortcut.keyTitles, active: phase >= 1)
       HStack(spacing: 18) {
         panel("中文", chinese, muted: false)
         ZStack {
           Circle().fill(OnboardingInk.green).frame(width: 34, height: 34)
           Image(systemName: "arrow.right")
             .font(.system(size: 12, weight: .semibold))
-            .foregroundStyle(.white)
+            .foregroundStyle(OnboardingInk.onGreen)
         }
         .opacity(phase >= 2 ? 1 : 0.3)
         .animation(.easeInOut(duration: 0.3), value: phase)
@@ -410,10 +425,10 @@ private struct TranslateDemo: View {
     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     .background(
       RoundedRectangle(cornerRadius: 16, style: .continuous)
-        .fill(Color.white.opacity(0.62)))
+        .fill(OnboardingInk.panel))
     .overlay(
       RoundedRectangle(cornerRadius: 16, style: .continuous)
-        .strokeBorder(muted ? Color.clear : Color.white.opacity(0.9), lineWidth: 1))
+        .strokeBorder(muted ? Color.clear : OnboardingInk.panelEdge, lineWidth: 1))
   }
 
   @MainActor private func loop() async {
@@ -431,6 +446,7 @@ private struct TranslateDemo: View {
 }
 
 private struct RewriteDemo: View {
+  let shortcut: Shortcut?
   @State private var phase = 0
   private let original = "本周我们完成了接口联调、文档更新，并通知了同事。"
   private let rewritten = "本周完成接口联调与文档更新，已通知同事。"
@@ -464,7 +480,15 @@ private struct RewriteDemo: View {
             .transition(.opacity.combined(with: .offset(y: 6)))
         }
       }
-      KeyHint(keys: ["fn", "space"], active: phase == 1)
+      Group {
+        if let shortcut {
+          KeyHint(keys: shortcut.keyTitles, active: phase == 1)
+        } else {
+          Text("未设置快捷键")
+            .font(.system(size: 11))
+            .foregroundStyle(OnboardingInk.inkSoft)
+        }
+      }
         .padding(.top, 18)
         .padding(.trailing, 18)
     }
@@ -527,10 +551,10 @@ private struct DictionaryDemo: View {
     .frame(maxHeight: .infinity, alignment: .top)
     .background(
       RoundedRectangle(cornerRadius: 16, style: .continuous)
-        .fill(Color.white.opacity(0.62)))
+        .fill(OnboardingInk.panel))
     .overlay(
       RoundedRectangle(cornerRadius: 16, style: .continuous)
-        .strokeBorder(Color.white.opacity(0.9), lineWidth: 1))
+        .strokeBorder(OnboardingInk.panelEdge, lineWidth: 1))
   }
 
   private func chip(_ word: String, fresh: Bool = false) -> some View {
@@ -541,7 +565,7 @@ private struct DictionaryDemo: View {
       .frame(height: 26)
       .background(
         Capsule(style: .continuous)
-          .fill(fresh ? OnboardingInk.green.opacity(0.12) : Color.white.opacity(0.8)))
+          .fill(fresh ? OnboardingInk.green.opacity(0.12) : OnboardingInk.card))
       .overlay(
         Capsule(style: .continuous)
           .strokeBorder(fresh ? OnboardingInk.green.opacity(0.25) : OnboardingInk.line, lineWidth: 1))
@@ -645,21 +669,23 @@ private struct ModelSetup: View {
   var body: some View {
     VStack(spacing: 16) {
       HStack(spacing: 12) {
-        modelCard(.speech, name: name(.speech))
-        modelCard(.writer, name: name(.writer))
+        modelCard(.speech)
+        modelCard(.writer)
       }
       status
     }
     .onAppear { if settings.entries.isEmpty { settings.reload() } }
   }
 
-  private func name(_ role: ModelRole) -> String {
-    settings.entries.first { $0.role == role && $0.id == settings.choices[role] }?.name
-      ?? (role == .speech ? "Qwen3-ASR-0.6B" : "Qwen3-4B-Instruct")
-  }
-
-  private func modelCard(_ role: ModelRole, name: String) -> some View {
-    let installed = ModelLibrary.installed(ModelLibrary.directory(role))
+  private func modelCard(_ role: ModelRole) -> some View {
+    let model = settings.entries.first { $0.role == role && $0.id == settings.choices[role] }
+    let name = model?.name ?? (role == .speech ? "Qwen3-ASR-0.6B" : "Qwen3-4B-Instruct")
+    let downloaded = model.map { entry in
+      ModelLibrary.installed(entry.location)
+        || (settings.defaultModels.contains { $0.id == entry.id }
+          && ModelLibrary.selectedID(role) == nil
+          && ModelLibrary.installed(ModelLibrary.directory(role)))
+    } ?? false
     return VStack(alignment: .leading, spacing: 9) {
       Text(role.title)
         .font(.system(size: 10, weight: .medium))
@@ -670,11 +696,11 @@ private struct ModelSetup: View {
         .lineLimit(2)
         .fixedSize(horizontal: false, vertical: true)
       HStack(spacing: 5) {
-        Image(systemName: installed ? "checkmark.circle.fill" : "arrow.down.circle")
-        Text(installed ? "已下载" : "待下载")
+        Image(systemName: downloaded ? "checkmark.circle.fill" : "arrow.down.circle")
+        Text(downloaded ? "已下载" : "待下载")
       }
       .font(.system(size: 10, weight: .medium))
-      .foregroundStyle(installed ? OnboardingInk.green : OnboardingInk.inkFaint)
+      .foregroundStyle(downloaded ? OnboardingInk.green : OnboardingInk.inkFaint)
     }
     .padding(15)
     .frame(maxWidth: .infinity, alignment: .leading)
@@ -696,12 +722,14 @@ private struct ModelSetup: View {
             .foregroundStyle(OnboardingInk.inkFaint)
             .frame(width: 34, alignment: .leading)
         }
+      } else if settings.running {
+        ProgressView().controlSize(.small)
+      }
+      if settings.running {
         Button("取消下载") { settings.cancel() }
           .buttonStyle(.plain)
           .font(.system(size: 11))
           .foregroundStyle(OnboardingInk.inkFaint)
-      } else if settings.running {
-        ProgressView().controlSize(.small)
       }
       if !settings.message.isEmpty {
         Text(settings.message)
@@ -736,11 +764,11 @@ private struct DemoStage<Content: View>: View {
       RoundedRectangle(cornerRadius: 28, style: .continuous)
         .fill(OnboardingInk.card)
       RoundedRectangle(cornerRadius: 28, style: .continuous)
-        .strokeBorder(Color.white.opacity(0.65), lineWidth: 1)
+        .strokeBorder(OnboardingInk.panelEdge.opacity(0.65), lineWidth: 1)
       content
-        .padding(26)
+        .padding(20)
     }
-    .frame(height: 380)
+    .frame(height: 300)
     .shadow(color: Color.black.opacity(0.07), radius: 26, y: 14)
   }
 }
@@ -768,10 +796,10 @@ private struct MockEditor<Content: View>: View {
     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     .background(
       RoundedRectangle(cornerRadius: 16, style: .continuous)
-        .fill(Color.white.opacity(0.64)))
+        .fill(OnboardingInk.panel))
     .overlay(
       RoundedRectangle(cornerRadius: 16, style: .continuous)
-        .strokeBorder(Color.white.opacity(0.9), lineWidth: 1))
+        .strokeBorder(OnboardingInk.panelEdge, lineWidth: 1))
   }
 }
 
@@ -779,15 +807,15 @@ private struct VoicePill: View {
   var body: some View {
     HStack(spacing: 9) {
       Circle()
-        .fill(Color.white.opacity(0.16))
+        .fill(OnboardingInk.paperTop.opacity(0.16))
         .frame(width: 20, height: 20)
         .overlay(
           Image(systemName: "xmark")
             .font(.system(size: 8, weight: .bold))
-            .foregroundStyle(.white.opacity(0.9)))
-      WaveformView()
+            .foregroundStyle(OnboardingInk.paperTop.opacity(0.9)))
+      WaveformView(tint: OnboardingInk.paperTop)
       Circle()
-        .fill(Color.white)
+        .fill(OnboardingInk.paperTop)
         .frame(width: 20, height: 20)
         .overlay(
           Image(systemName: "checkmark")
@@ -803,7 +831,7 @@ private struct VoicePill: View {
 }
 
 private struct WaveformView: View {
-  var tint: Color = .white
+  let tint: Color
   var count = 9
   var amplitude: CGFloat = 13
 
@@ -863,23 +891,19 @@ private struct KeyCap: View {
   }
 
   var body: some View {
-    Text(display)
+    Text(text)
       .font(.system(size: 11, weight: .semibold, design: .rounded))
-      .foregroundStyle(active ? OnboardingInk.card : OnboardingInk.inkSoft)
+      .foregroundStyle(active ? OnboardingInk.onGreen : OnboardingInk.inkSoft)
       .padding(.horizontal, 9)
       .frame(height: 26)
       .background(
         RoundedRectangle(cornerRadius: 7, style: .continuous)
-          .fill(active ? OnboardingInk.green : Color.white.opacity(0.9)))
+          .fill(active ? OnboardingInk.green : OnboardingInk.card))
       .overlay(
         RoundedRectangle(cornerRadius: 7, style: .continuous)
           .strokeBorder(active ? Color.clear : OnboardingInk.line, lineWidth: 1))
       .shadow(color: Color.black.opacity(active ? 0.10 : 0.06), radius: 2, y: 1)
       .animation(.easeOut(duration: 0.2), value: active)
-  }
-
-  private var display: String {
-    text == "space" ? "空格" : text
   }
 }
 
@@ -902,10 +926,10 @@ private struct CommandBubble: View {
 
   var body: some View {
     HStack(spacing: 8) {
-      WaveformView(count: 5, amplitude: 7)
+      WaveformView(tint: OnboardingInk.onGreen, count: 5, amplitude: 7)
       Text(text).font(.system(size: 12, weight: .medium))
     }
-    .foregroundStyle(.white)
+    .foregroundStyle(OnboardingInk.onGreen)
     .padding(.horizontal, 12)
     .frame(height: 30)
     .background(Capsule(style: .continuous).fill(OnboardingInk.green))
@@ -936,7 +960,7 @@ private struct OnboardingPrimaryButton: ButtonStyle {
   func makeBody(configuration: Configuration) -> some View {
     configuration.label
       .font(.system(size: 13, weight: .semibold))
-      .foregroundStyle(enabled ? OnboardingInk.card : OnboardingInk.inkFaint)
+      .foregroundStyle(enabled ? OnboardingInk.onGreen : OnboardingInk.inkFaint)
       .padding(.horizontal, 22)
       .frame(height: 42)
       .background(

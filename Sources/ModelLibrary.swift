@@ -156,7 +156,9 @@ actor ModelInstaller {
   private let fm = FileManager.default
   private let network = UpdateNetwork.session
   private func checkDownload(_ response: URLResponse) throws {
-    let code = (response as? HTTPURLResponse)?.statusCode
+    let http = response as? HTTPURLResponse
+    if let http, http.statusCode == 429 { throw DownloadRateLimit(http) }
+    let code = http?.statusCode
     if let code, (500..<600).contains(code) { throw URLError(.resourceUnavailable) }
     if [401, 403, 404, 410].contains(code) {
       throw VoiceError("Hugging Face 无法提供这个文件。请检查仓库是否公开、提交编号是否正确，或导入本地模型文件夹。")
