@@ -70,6 +70,20 @@ let now = { ProcessInfo.processInfo.systemUptime }
       "The previous toast interrupted the next recording")
     overlay.hide()
 
+    overlay.show(.rewriting)
+    var chosen: String?
+    overlay.choose([
+      ("会议纪要", { chosen = "会议纪要" }),
+      ("提取待办", { chosen = "提取待办" }),
+    ])
+    let choices = overlay.panel.contentView?.subviews.compactMap { $0 as? NSButton } ?? []
+    try require(choices.map(\.title) == ["会议纪要", "提取待办"], "Missing skill candidates")
+    choices.last?.performClick(nil)
+    try require(chosen == "提取待办" && !overlay.panel.isKeyWindow, "Choice took focus or ran the wrong skill")
+    overlay.show(.listening(.dictate, prompt: "提取待办 · 请说内容"))
+    try require(overlay.panel.contentView === overlay.bar, "Selection did not restore the recording bar")
+    overlay.hide()
+
     let cancelled = Task { @MainActor in
       try await DraftDelivery.deliver("cancelled", to: nil, clipboard: board)
     }

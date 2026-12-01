@@ -19,6 +19,7 @@ struct RecognitionEntry: Identifiable {
   let date: Date
   let app: String
   let mode: String
+  let skill: String?
   let raw: String
   let draft: String?
   let corrected: String?
@@ -104,8 +105,13 @@ final class Lexicon: ObservableObject {
         """
         CREATE TABLE IF NOT EXISTS recognition(
           id INTEGER PRIMARY KEY AUTOINCREMENT, created REAL NOT NULL, app TEXT NOT NULL,
-          mode TEXT NOT NULL, raw TEXT NOT NULL, draft TEXT, corrected TEXT)
+          mode TEXT NOT NULL, raw TEXT NOT NULL, draft TEXT, corrected TEXT, skill TEXT)
         """)
+      var hasSkill = false
+      try query("PRAGMA table_info(recognition)") { row in
+        if String(cString: sqlite3_column_text(row, 1)) == "skill" { hasSkill = true }
+      }
+      if !hasSkill { try execute("ALTER TABLE recognition ADD COLUMN skill TEXT") }
       reload()
     } catch { storageError = error.localizedDescription }
   }
@@ -128,11 +134,11 @@ final class Lexicon: ObservableObject {
     }
   }
   private func execute(_ sql: String, _ values: [String] = []) throws { try query(sql, values) }
-  func record(raw: String, mode: VoiceMode, app: String) -> Int64? {
+  func record(raw: String, mode: VoiceMode, app: String, skill: String = "") -> Int64? {
     do {
       try execute(
-        "INSERT INTO recognition(created,app,mode,raw) VALUES(?,?,?,?)",
-        [String(Date().timeIntervalSince1970), app, mode.rawValue, raw])
+        "INSERT INTO recognition(created,app,mode,raw,skill) VALUES(?,?,?,?,NULLIF(?,''))",
+        [String(Date().timeIntervalSince1970), app, mode.rawValue, raw, skill])
       let id = sqlite3_last_insert_rowid(db)
       historyRevision += 1
       return id
@@ -151,7 +157,7 @@ final class Lexicon: ObservableObject {
     var rows: [RecognitionEntry] = []
     do {
       try query(
-        "SELECT id,created,app,mode,raw,draft,corrected FROM recognition WHERE id<? ORDER BY id DESC LIMIT 51",
+        "SELECT id,created,app,mode,raw,draft,corrected,skill FROM recognition WHERE id<? ORDER BY id DESC LIMIT 51",
         [String(before)]
       ) { s in
         func value(_ i: Int32) -> String? { sqlite3_column_text(s, i).map { String(cString: $0) } }
@@ -159,7 +165,7 @@ final class Lexicon: ObservableObject {
           RecognitionEntry(
             id: sqlite3_column_int64(s, 0),
             date: Date(timeIntervalSince1970: sqlite3_column_double(s, 1)), app: value(2)!,
-            mode: value(3)!,
+            mode: value(3)!, skill: value(7),
             raw: value(4)!, draft: value(5), corrected: value(6)))
       }
     } catch { storageError = error.localizedDescription }

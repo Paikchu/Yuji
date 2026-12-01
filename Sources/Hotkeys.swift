@@ -1,16 +1,23 @@
 import AppKit
+import Combine
 
 @MainActor final class Hotkeys: ObservableObject {
   enum Editor: Equatable {
     case idle
-    case recording(VoiceMode)
-    case confirm(VoiceMode, Shortcut)
-    case conflict(VoiceMode, with: VoiceMode)
+    case recording(ShortcutAction)
+    case confirm(ShortcutAction, Shortcut)
+    case conflict(ShortcutAction, with: ShortcutAction)
   }
 
   @Published private(set) var bindings: ShortcutBindings
   @Published private(set) var editor = Editor.idle
-  var toggle: (VoiceMode) -> Void = { _ in }
+  let skills: SkillStore
+  var toggle: (ShortcutAction) -> Void = { _ in }
+
+  private var routes: [Shortcut: ShortcutAction] = [:]
+  private var registeredKeys: Set<CGKeyCode> = []
+  private var usesFn = false
+  private var skillChanges: AnyCancellable?
   var cancel: () -> Bool = { false }
   var bindingsChanged: () -> Void = {}
 
@@ -26,13 +33,42 @@ import AppKit
 
   init(defaults: UserDefaults = .standard) {
     self.defaults = defaults
+    skills = SkillStore(defaults: defaults)
     bindings =
       defaults.data(forKey: preference).flatMap {
         try? JSONDecoder().decode(ShortcutBindings.self, from: $0)
       } ?? ShortcutBindings()
+    skillChanges = skills.$skills.sink { [weak self] in self?.register(skills: $0) }
   }
 
-  func record(_ mode: VoiceMode) {
+  private func register(skills: [VoiceSkill]) {
+    routes = [:]
+    for skill in skills {
+      if let shortcut = skill.shortcut { routes[shortcut] = .skill(skill.id) }
+    }
+    for mode in VoiceMode.allCases {
+      if let shortcut = bindings[mode] { routes[shortcut] = .voice(mode) }
+    }
+    registeredKeys = Set(routes.keys.compactMap(\.key))
+    usesFn = routes.keys.contains { $0.modifiers.contains(.fn) }
+  }
+
+  func title(_ action: ShortcutAction) -> String {
+    switch action {
+    case .voice(let mode): mode.title
+    case .skill(let id): skills[id]?.name ?? "技能"
+    }
+  }
+
+  func clearSkillShortcut(_ id: UUID) {
+    endEditing()
+    if var skill = skills[id] {
+      skill.shortcut = nil
+      skills.save(skill)
+    }
+  }
+
+  func record(_ mode: ShortcutAction) {
     endEditing()
     editor = .recording(mode)
     if tap == nil {
@@ -63,26 +99,42 @@ import AppKit
     save(shortcut, for: mode)
   }
 
-  func restoreDefaults() {
+  @discardableResult func restoreDefaults() -> String? {
     endEditing()
-    update(ShortcutBindings())
+    let presets = ShortcutBindings()
+    for mode in VoiceMode.allCases {
+      if let key = presets[mode], let skill = skills.skills.first(where: { $0.shortcut == key }) {
+        return skill.name
+      }
+    }
+    update(presets)
+    return nil
   }
 
-  private func save(_ shortcut: Shortcut, for mode: VoiceMode) {
-    var next = bindings
-    next.set(shortcut, for: mode)
-    update(next)
+  private func save(_ shortcut: Shortcut, for action: ShortcutAction) {
+    switch action {
+    case .voice(let mode):
+      var next = bindings
+      next.set(shortcut, for: mode)
+      update(next)
+    case .skill(let id):
+      if var skill = skills[id] {
+        skill.shortcut = shortcut
+        skills.save(skill)
+      }
+    }
   }
 
   private func update(_ next: ShortcutBindings) {
     bindings = next
+    register(skills: skills.skills)
     defaults.set(try! JSONEncoder().encode(next), forKey: preference)
     bindingsChanged()
   }
 
-  private func accept(_ shortcut: Shortcut, for mode: VoiceMode) {
+  private func accept(_ shortcut: Shortcut, for mode: ShortcutAction) {
     endEditing()
-    if let other = VoiceMode.allCases.first(where: { $0 != mode && bindings[$0] == shortcut }) {
+    if let other = routes[shortcut], other != mode {
       editor = .conflict(mode, with: other)
     } else if shortcut.typingAction != nil {
       editor = .confirm(mode, shortcut)
@@ -97,7 +149,7 @@ import AppKit
       return true
     }
     if case .confirm = editor { return false }
-    guard let mode = VoiceMode.allCases.first(where: { bindings[$0] == shortcut }) else {
+    guard let mode = routes[shortcut] else {
       return false
     }
     DispatchQueue.main.async { self.toggle(mode) }
@@ -131,11 +183,7 @@ import AppKit
       }
     }
     // Command, Option, Shift and Control must still reach the foreground app.
-    return modifier == .fn
-      && (capture
-        || VoiceMode.allCases.contains {
-          bindings[$0]?.modifiers.contains(.fn) == true
-        })
+    return modifier == .fn && (capture || usesFn)
   }
 
   private func keyDown(_ key: CGKeyCode, flags: CGEventFlags, repeated: Bool) -> Bool {
@@ -150,7 +198,7 @@ import AppKit
         consume = cancel()
       }
     } else {
-      guard recording || VoiceMode.allCases.contains(where: { bindings[$0]?.key == key }) else {
+      guard recording || registeredKeys.contains(key) else {
         return false
       }
       var modifiers = held

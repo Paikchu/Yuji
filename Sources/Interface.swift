@@ -34,6 +34,12 @@ import UniformTypeIdentifiers
     open("快捷键", CGSize(width: 470, height: 310)) { ShortcutSettings(keys: owner.keys) }
     windows["快捷键"]?.delegate = self
   }
+  func skills() {
+    open("我的技能", CGSize(width: 595, height: 365)) {
+      SkillSettings(store: owner.keys.skills, keys: owner.keys)
+    }
+    windows["我的技能"]?.delegate = self
+  }
   func windowDidResignKey(_ notification: Notification) { owner.keys.endEditing() }
   func windowWillClose(_ notification: Notification) { owner.keys.endEditing() }
   func help() { open("语记", CGSize(width: 470, height: 340)) { HelpView(owner: owner, keys: owner.keys) } }
@@ -66,7 +72,7 @@ struct HelpView: View {
         }
         GridRow {
           Text(keys.bindings.rewrite?.title ?? "菜单栏").font(.body.monospaced().bold())
-          Text("选中文字，开始语音改写")
+          Text("语音改写或调用我的技能")
         }
         GridRow {
           Text("Esc").font(.body.monospaced().bold())
@@ -140,10 +146,10 @@ struct HistoryView: View {
       }.frame(minWidth: 165, idealWidth: 220)
       if let entry = rows.first(where: { $0.id == selected }) {
         VStack(alignment: .leading, spacing: 12) {
-          Text((VoiceMode(rawValue: entry.mode) ?? .dictate).title).font(.headline)
+          Text(entry.skill ?? (VoiceMode(rawValue: entry.mode) ?? .dictate).title).font(.headline)
           ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-              passage(entry.mode == "rewrite" ? "语音指令" : "识别原文", entry.raw)
+              passage(entry.skill != nil ? "输入" : entry.mode == "rewrite" ? "语音指令" : "识别原文", entry.raw)
               if let draft = entry.draft { passage("成稿", draft) }
               if let corrected = entry.corrected { passage("修改后", corrected) }
             }.frame(maxWidth: .infinity, alignment: .leading)

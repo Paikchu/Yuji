@@ -2,9 +2,10 @@ import AppKit
 import QuartzCore
 
 enum BarPhase {
-  case listening(VoiceMode)
+  case listening(VoiceMode, prompt: String? = nil)
   case thinking
   case rewriting
+  case processing(String)
   case notice(String)
 }
 final class VoiceBar: NSView {
@@ -53,13 +54,13 @@ final class VoiceBar: NSView {
     let label: String
     let w: CGFloat
     switch p {
-    case .listening(.rewrite):
+    case .listening(.rewrite, nil):
       listening = true
       label = "正在录音改写，左侧取消，右侧完成"
       w = 79
-    case .listening:
+    case .listening(_, let prompt):
       listening = true
-      label = "正在录音，左侧取消，右侧完成"
+      label = (prompt ?? "正在录音") + "，左侧取消，右侧完成"
       w = 79
     case .thinking:
       listening = false
@@ -69,7 +70,7 @@ final class VoiceBar: NSView {
       listening = false
       label = "改写中"
       w = 70
-    case .notice(let message):
+    case .notice(let message), .processing(let message):
       listening = false
       label = message
       let width = (message as NSString).size(withAttributes: [
@@ -121,11 +122,17 @@ final class VoiceBar: NSView {
     state.frame = CGRect(x: 0, y: 5, width: w, height: 14)
     if case .notice = p { state.fontSize = 11 } else { state.fontSize = 10 }
     state.string = label
+    state.truncationMode = .end
     state.isHidden = listening
     badge.isHidden = true
-    if case .listening(let mode) = p, mode != .dictate {
-      badge.string = mode == .rewrite ? "改写" : "自动翻译"
-      badge.frame = CGRect(x: rx - 30, y: 31, width: 60, height: 18)
+    if case .listening(let mode, let prompt) = p, mode != .dictate || prompt != nil {
+      let title = prompt ?? (mode == .rewrite ? "改写" : "自动翻译")
+      let width = min(bounds.width - 4, max(60, ceil((title as NSString).size(withAttributes: [
+        .font: NSFont.systemFont(ofSize: 10, weight: .medium)
+      ]).width) + 16))
+      badge.string = title
+      badge.truncationMode = .end
+      badge.frame = CGRect(x: rx - width / 2, y: 31, width: width, height: 18)
       badge.isHidden = false
     }
     setAccessibilityLabel(label)
@@ -139,7 +146,7 @@ final class VoiceBar: NSView {
       pill.add(a, forKey: "width")
     }
     switch p {
-    case .thinking, .rewriting:
+    case .thinking, .rewriting, .processing:
       let pulse = CABasicAnimation(keyPath: "opacity")
       pulse.fromValue = 0.55
       pulse.toValue = 1
@@ -197,8 +204,46 @@ final class VoiceOverlay {
     ]
     panel.isReleasedWhenClosed = false
   }
+  private func restoreBar() {
+    guard panel.contentView !== bar else { return }
+    let x = panel.frame.midX
+    panel.contentView = bar
+    panel.setFrame(NSRect(x: x - 90, y: panel.frame.minY, width: 180, height: 56), display: false)
+  }
+
+  func choose(_ options: [(String, () -> Void)]) {
+    generation += 1
+    let width: CGFloat = 245
+    let height = CGFloat(44 + options.count * 32)
+    let frame = NSRect(x: 0, y: 0, width: width, height: height)
+    let content = NSView(frame: frame)
+    content.wantsLayer = true
+    content.layer?.backgroundColor = NSColor.windowBackgroundColor.cgColor
+    content.layer?.cornerRadius = 10
+    let title = NSTextField(labelWithString: "选择要运行的技能")
+    title.font = .systemFont(ofSize: 13, weight: .semibold)
+    title.frame = NSRect(x: 12, y: height - 29, width: width - 24, height: 18)
+    content.addSubview(title)
+    for (i, option) in options.enumerated() {
+      let button = ChoiceButton(frame: NSRect(
+        x: 12, y: height - 62 - CGFloat(i * 32), width: width - 24, height: 28))
+      button.title = option.0
+      button.bezelStyle = .rounded
+      button.performChoice = option.1
+      button.target = button
+      button.action = #selector(ChoiceButton.choose)
+      content.addSubview(button)
+    }
+    let center = panel.frame.midX
+    let bottom = panel.frame.minY
+    panel.contentView = content
+    panel.setFrame(NSRect(x: center - width / 2, y: bottom, width: width, height: height),
+      display: true)
+  }
+
   func show(_ p: BarPhase, on screen: NSScreen? = nil) {
     generation += 1
+    restoreBar()
     if case .notice = p {
       panel.ignoresMouseEvents = true
     } else {
@@ -246,7 +291,14 @@ final class VoiceOverlay {
     } completionHandler: { [weak self] in
       guard let self, self.generation == token else { return }
       self.panel.orderOut(nil)
+      self.restoreBar()
       self.panel.alphaValue = 1
     }
   }
+}
+
+private final class ChoiceButton: NSButton {
+  var performChoice: () -> Void = {}
+  override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+  @objc func choose() { performChoice() }
 }

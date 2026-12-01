@@ -40,6 +40,18 @@ if arguments.first == "--evaluate", arguments.count == 2 {
   }
   dispatchMain()
 }
+if arguments.first == "--check-skill-matching", arguments.count == 2 {
+  Task {
+    do {
+      try await SkillMatchingCheck.run(arguments[1])
+      exit(0)
+    } catch {
+      fputs(error.localizedDescription + "\n", stderr)
+      exit(1)
+    }
+  }
+  dispatchMain()
+}
 if arguments.first == "--check-learning", arguments.count == 2 {
   do {
     try PersonalizationCheck.run(arguments[1])

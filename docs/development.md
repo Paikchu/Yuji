@@ -33,6 +33,7 @@ App 只打包模型目录、旧版更新清单和语音分词器模板。默认�
 | 参数 | 用途 |
 |---|---|
 | --evaluate 清单.json | 本地音频转写、整理、翻译或改写，记录识别时间和模型总时间 |
+| --check-skill-matching Verification/SkillMatching.json | 用本地模型核对点名、语义匹配、候选选择和普通改写，并抽查生成的文字。清单可用 file 指定本地音频。 |
 | --check-learning 临时目录 | 在独立的临时 SQLite 库验证词典、上下文、按应用学习和删除 |
 | --overlay-replay 音频文件 输出目录 | 只用文件驱动录音条，保存状态截图和动画回调时间 |
 | --measure-microphone 输出.json 次数 | 已授权时测量开始操作到第一帧有效音频。只输出时间 |

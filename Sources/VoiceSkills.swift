@@ -1,0 +1,96 @@
+import Foundation
+import Combine
+
+struct VoiceSkill: Codable, Equatable, Identifiable {
+  var id = UUID()
+  var name = ""
+  var instruction = ""
+  var phrases: [String] = []
+  var shortcut: Shortcut?
+}
+
+@MainActor final class SkillStore: ObservableObject {
+  @Published private(set) var skills: [VoiceSkill]
+  private let defaults: UserDefaults
+  private let key = "voiceSkills"
+
+  init(defaults: UserDefaults) {
+    self.defaults = defaults
+    skills = defaults.data(forKey: key).flatMap {
+      try? JSONDecoder().decode([VoiceSkill].self, from: $0)
+    } ?? []
+  }
+
+  subscript(id: UUID) -> VoiceSkill? { skills.first { $0.id == id } }
+
+  func save(_ skill: VoiceSkill) {
+    var next = skills
+    if let index = next.firstIndex(where: { $0.id == skill.id }) {
+      next[index] = skill
+    } else {
+      next.append(skill)
+    }
+    update(next)
+  }
+
+  func delete(_ id: UUID) { update(skills.filter { $0.id != id }) }
+
+  private func update(_ next: [VoiceSkill]) {
+    defaults.set(try! JSONEncoder().encode(next), forKey: key)
+    skills = next
+  }
+}
+
+enum SkillRoute: Equatable {
+  case rewrite
+  case missing
+  case skills([VoiceSkill])
+
+  static func normalized(_ text: String) -> String {
+    text.folding(options: [.caseInsensitive, .widthInsensitive], locale: nil)
+      .split(whereSeparator: { $0.isWhitespace || $0.isPunctuation }).joined()
+  }
+
+  static func exact(_ request: String, in skills: [VoiceSkill]) -> Self? {
+    let value = normalized(request)
+    let prefixes = ["", "请", "用", "请用", "使用", "请使用", "调用", "请调用", "运行", "执行",
+      "启动", "打开", "用技能", "使用技能", "调用技能", "运行技能", "use", "run", "start"]
+    let matches = skills.filter { skill in
+      ([skill.name] + skill.phrases).contains { phrase in
+        let name = normalized(phrase)
+        return !name.isEmpty && prefixes.contains { prefix in
+          value == prefix + name || value == prefix + name + "技能"
+            || value == prefix + name + "skill"
+        }
+      }
+    }
+    return matches.isEmpty ? nil : .skills(matches)
+  }
+
+  private static let localEdit = try! NSRegularExpression(pattern: #"""
+    (?x) ^ (?:请|帮我)* (?:
+      (?:把|将)? (?:第[一二三四五六七八九十0-9]+[句段行]|标题|小标题|开头|结尾|截止日期)
+        (?:删掉|删除|去掉|换成|改成|改为|改到|修改为|替换成|替换为)
+      | (?:删掉|删除|去掉) (?:第[一二三四五六七八九十0-9]+[句段行]|标题|小标题|开头|结尾)
+      | (?:把|将) .{1,30} (?:缩短|精简|压缩) (?:到|至|为) [一二三四五六七八九十百千两0-9]
+      | (?:把|将) 这(?:封|段|篇) .{0,10} 写得 (?:更|再)? (?:客气|礼貌|自然|口语|简洁|正式)
+      | make (?:this|the) (?:email|text|paragraph|sentence) (?:more|less)
+    )
+    """#)
+
+  static func isLocalEdit(_ request: String) -> Bool {
+    let value = normalized(request)
+    return localEdit.firstMatch(in: value, range: NSRange(value.startIndex..., in: value)) != nil
+  }
+
+  static func classify(_ response: String, in skills: [VoiceSkill]) -> Self {
+    let answer = response.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+    if answer == "missing" { return .missing }
+    let fields = answer.split(separator: ",", omittingEmptySubsequences: false)
+    let numbers = fields.compactMap { Int($0.trimmingCharacters(in: .whitespaces)) }
+    guard !numbers.isEmpty, numbers.count <= 3, numbers.count == fields.count,
+      Set(numbers).count == numbers.count, numbers.allSatisfy({ $0 > 0 && $0 <= skills.count })
+    else { return .rewrite }
+    return .skills(numbers.map { skills[$0 - 1] })
+  }
+}

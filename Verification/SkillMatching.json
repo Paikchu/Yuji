@@ -1,0 +1,40 @@
+{
+  "skills": [
+    {"name": "项目周报", "instruction": "把项目进展按已完成、风险、下一步整理成每周汇报。保留原有事实。", "phrases": ["写周报", "整理本周进展"]},
+    {"name": "会议纪要", "instruction": "把会议讨论整理为议题、决议和待办。", "phrases": ["整理会议记录"]},
+    {"name": "提取待办", "instruction": "只提取待办事项、负责人和截止日期，用 Markdown 清单输出。", "phrases": ["列行动项"]},
+    {"name": "礼貌回信", "instruction": "根据素材写一封可以直接发送的礼貌邮件回复。", "phrases": ["帮我回邮件"]}
+  ],
+  "cases": [
+    {"request": "项目周报", "expected": ["项目周报"]},
+    {"request": "请用「项目周报」！", "expected": ["项目周报"], "source": "已经完成订单接口，风险是支付测试环境尚未开通，下一步由李明在周五验证订单流程。", "outputContains": ["已完成", "风险", "下一步", "李明", "周五"]},
+    {"request": "写周报", "expected": ["项目周报"]},
+    {"request": "按我每周汇报进展的格式整理", "expected": ["项目周报"]},
+    {"request": "把进度汇总成这周给团队的汇报", "expected": ["项目周报"]},
+    {"request": "summarize this as a weekly project status update", "expected": ["项目周报"]},
+    {"request": "把开会讨论的事和定下来的结论记下来", "expected": ["会议纪要"]},
+    {"request": "找出每件要做的事是谁负责、什么时候完成", "expected": ["提取待办"]},
+    {"request": "只列行动项，保留截止日期", "expected": ["提取待办"]},
+    {"request": "以这段为要点写一封客气的邮件回复", "expected": ["礼貌回信"]},
+    {"request": "把会议内容和行动项整理一下", "expected": ["会议纪要", "提取待办"]},
+    {"request": "把会议内容整理成会议纪要或待办清单", "expected": ["会议纪要", "提取待办"]},
+    {"request": "删掉第二句", "expected": ["rewrite"], "source": "接口已经上线。预算还没确认。下周安排回访。", "outputContains": ["接口已经上线", "下周安排回访"], "outputOmits": ["预算"]},
+    {"request": "把这段写得更自然", "expected": ["rewrite"]},
+    {"request": "把这段译成英文", "expected": ["rewrite"]},
+    {"request": "把标题改成项目周报", "expected": ["rewrite"]},
+    {"request": "把项目周报四个字删掉", "expected": ["rewrite"]},
+    {"request": "把这封邮件写得客气一点", "expected": ["rewrite"]},
+    {"request": "把会议纪要缩短到两百字", "expected": ["rewrite"]},
+    {"request": "整理一下", "expected": ["rewrite"]},
+    {"request": "把截止日期改到周五", "expected": ["rewrite"]},
+    {"request": "用旅行计划技能", "expected": ["missing"]},
+    {"request": "运行发票核对技能", "expected": ["missing"]},
+    {"request": "Use the invoice reconciliation skill", "expected": ["missing"]},
+    {"request": "把这篇工作记录改写成我给同事看的周度总结", "expected": ["项目周报"]},
+    {"request": "从笔记里列出接下来由谁做哪些事", "expected": ["提取待办"]},
+    {"request": "把第一段改成会议纪要四个字", "expected": ["rewrite"]},
+    {"request": "Change the title to “Weekly Project Report”", "expected": ["rewrite"]},
+    {"request": "Make this email more polite", "expected": ["rewrite"]},
+    {"request": "把第二段去掉", "expected": ["rewrite"]}
+  ]
+}

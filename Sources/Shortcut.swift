@@ -56,7 +56,12 @@ enum ShortcutModifier: UInt16, Codable, CaseIterable {
   }
 }
 
-struct Shortcut: Codable, Equatable {
+enum ShortcutAction: Equatable {
+  case voice(VoiceMode)
+  case skill(UUID)
+}
+
+struct Shortcut: Codable, Hashable {
   var modifiers: Set<ShortcutModifier>
   var key: CGKeyCode? = nil
 

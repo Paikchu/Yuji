@@ -117,6 +117,77 @@ struct Evaluation {
     RunLoop.main.add(t, forMode: .common)
   }
 }
+enum SkillMatchingCheck {
+  struct Fixture: Decodable {
+    struct Skill: Decodable {
+      let name: String
+      let instruction: String
+      let phrases: [String]
+    }
+    struct Scenario: Decodable {
+      let request: String
+      let expected: [String]
+      let file: String?
+      let source: String?
+      let outputContains: [String]?
+      let outputOmits: [String]?
+    }
+    let skills: [Skill]
+    let cases: [Scenario]
+  }
+
+  static func run(_ path: String) async throws {
+    let data = try Data(contentsOf: URL(fileURLWithPath: path))
+    let fixture = try JSONDecoder().decode(Fixture.self, from: data)
+    let skills = fixture.skills.map {
+      VoiceSkill(name: $0.name, instruction: $0.instruction, phrases: $0.phrases)
+    }
+    let writer = Writer()
+    let speech = SpeechEngine()
+    _ = try await writer.container()
+    var failures = 0
+    for scenario in fixture.cases {
+      let request: String
+      if let file = scenario.file {
+        request = try await speech.read(Microphone.file(URL(fileURLWithPath: file)),
+          terms: Array(skills.prefix(12).map(\.name))).text
+      } else {
+        request = scenario.request
+      }
+      let start = now()
+      let route = try await writer.matchSkill(request, in: skills)
+      let actual: [String]
+      switch route {
+      case .rewrite: actual = ["rewrite"]
+      case .missing: actual = ["missing"]
+      case .skills(let matches): actual = matches.map(\.name)
+      }
+      let routingTime = (now() - start) * 1000
+      var passed = Set(actual) == Set(scenario.expected)
+      var row: [String: Any] = [
+        "request": scenario.request, "transcript": request, "actual": actual,
+        "expected": scenario.expected, "routing_ms": routingTime,
+      ]
+      if passed, let source = scenario.source {
+        let output: String
+        switch route {
+        case .rewrite: output = try await writer.rewrite(source, instruction: request)
+        case .skills(let matches): output = try await writer.runSkill(matches[0], on: source)
+        case .missing: throw VoiceError("没有匹配的技能或改写指令。")
+        }
+        row["output"] = output
+        passed = (scenario.outputContains ?? []).allSatisfy { output.contains($0) }
+          && (scenario.outputOmits ?? []).allSatisfy { !output.contains($0) }
+      }
+      row["passed"] = passed
+      if !passed { failures += 1 }
+      let encoded = try JSONSerialization.data(withJSONObject: row, options: [.sortedKeys])
+      FileHandle.standardOutput.write(encoded + Data([10]))
+    }
+    if failures > 0 { throw VoiceError("\(failures) 个技能匹配用例未通过。") }
+  }
+}
+
 enum PersonalizationCheck {
   static func run(_ directory: String) throws {
     let db = URL(fileURLWithPath: directory).appendingPathComponent(UUID().uuidString + ".sqlite")

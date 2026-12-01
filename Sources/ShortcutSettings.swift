@@ -2,47 +2,65 @@ import SwiftUI
 
 struct ShortcutSettings: View {
   @ObservedObject var keys: Hotkeys
+  @State private var restoreConflict: String?
 
   var body: some View {
     VStack(alignment: .leading, spacing: 14) {
       ForEach(VoiceMode.allCases, id: \.self) { mode in
-        VStack(alignment: .leading, spacing: 8) {
-          HStack {
-            Text(mode.title).font(.headline)
-            Spacer()
-            if keys.editor == .recording(mode) {
-              Text("请按下新的快捷键").foregroundStyle(.secondary)
-              Button("取消") { keys.endEditing() }
-            } else {
-              Text(keys.bindings[mode]?.title ?? "待设置").font(.body.monospaced())
-              Button("更改") { keys.record(mode) }
-                .accessibilityLabel("更改" + mode.title + "快捷键")
-            }
-          }
-          if case .conflict(let target, let other) = keys.editor, target == mode {
-            Text("这个快捷键已用于" + other.title).font(.callout).foregroundStyle(.red)
-          } else if case .confirm(let target, let shortcut) = keys.editor, target == mode,
-            let action = shortcut.typingAction
-          {
-            let explanation: String = "设为\(mode.title)键后，单按「\(shortcut.title)」会启动\(mode.title)，无法用它\(action)。"
-            Text(verbatim: explanation)
-              .font(.callout).fixedSize(horizontal: false, vertical: true)
-            HStack {
-              Button("使用 " + shortcut.title) { keys.confirm() }
-              Button("取消") { keys.endEditing() }
-            }
-          }
-        }
+        ShortcutRow(keys: keys, action: .voice(mode), shortcut: keys.bindings[mode])
         Divider()
       }
       HStack {
-        if case .recording = keys.editor {
-          Text("松开按键完成录入，Esc 取消。").font(.caption).foregroundStyle(.secondary)
+        if let restoreConflict {
+          Text("请先移除「\(restoreConflict)」占用的快捷键。").font(.caption).foregroundStyle(.red)
         }
         Spacer()
-        Button("恢复默认") { keys.restoreDefaults() }
+        Button("恢复默认") { restoreConflict = keys.restoreDefaults() }
       }
       Spacer(minLength: 0)
     }.padding(20)
+  }
+}
+
+struct ShortcutRow: View {
+  @ObservedObject var keys: Hotkeys
+  let action: ShortcutAction
+  let shortcut: Shortcut?
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 8) {
+      HStack {
+        switch action {
+        case .voice(let mode): Text(mode.title).font(.headline)
+        case .skill: Text("快捷键")
+        }
+        Spacer()
+        if keys.editor == .recording(action) {
+          Text("按下并松开快捷键").foregroundStyle(.secondary)
+          Button("取消") { keys.endEditing() }
+        } else {
+          Text(shortcut?.title ?? "未设置").font(.body.monospaced())
+          Button(shortcut == nil ? "设置" : "更改") { keys.record(action) }
+            .accessibilityLabel("更改" + keys.title(action) + "快捷键")
+          if case .skill(let id) = action, shortcut != nil {
+            Button("移除") { keys.clearSkillShortcut(id) }
+          }
+        }
+      }
+      if case .conflict(let target, let other) = keys.editor, target == action {
+        Text("这个快捷键已用于" + keys.title(other)).font(.callout).foregroundStyle(.red)
+      } else if case .confirm(let target, let shortcut) = keys.editor, target == action,
+        let typing = shortcut.typingAction
+      {
+        let title = keys.title(action)
+        let explanation: String = "单按「\(shortcut.title)」会启动\(title)，无法用它\(typing)。"
+        Text(verbatim: explanation)
+          .font(.callout).fixedSize(horizontal: false, vertical: true)
+        HStack {
+          Button("使用 " + shortcut.title) { keys.confirm() }
+          Button("取消") { keys.endEditing() }
+        }
+      }
+    }
   }
 }

@@ -16,6 +16,7 @@
 		2E436B28BAB86EA606800533 /* Audio.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7F49E2534695424C9DD2E53C /* Audio.swift */; };
 		2E53A0D0A6089B4D28E03476 /* Evaluation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8CBC9A9F1423D842B79BF9A5 /* Evaluation.swift */; };
 		3A6F8D288B64A6C68D2B1FBF /* Engine.swift in Sources */ = {isa = PBXBuildFile; fileRef = C95E80CB217E2D7272C4236A /* Engine.swift */; };
+		3DA1C5881E3E9EDC5E7D8818 /* VoiceSkills.swift in Sources */ = {isa = PBXBuildFile; fileRef = 39AC8678B8A523AC15A27BC2 /* VoiceSkills.swift */; };
 		3EE51DE64B19498474C68BFF /* MLXLLM in Frameworks */ = {isa = PBXBuildFile; productRef = 1B5F6A6DB7BC27A117EB0B46 /* MLXLLM */; };
 		4BF5184C71405F3A0E5E146B /* Qwen3ASRConfig.swift in Sources */ = {isa = PBXBuildFile; fileRef = C4D159A595BEA0FC7CCAA4D5 /* Qwen3ASRConfig.swift */; };
 		5536A37905AFD553942F4611 /* Spectrogram.swift in Sources */ = {isa = PBXBuildFile; fileRef = FB29F401142755B99AD7AF75 /* Spectrogram.swift */; };
@@ -31,6 +32,7 @@
 		AFFB198F94D54C0BB5AC8BE3 /* ModelLibrary.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4A620D0631D3D4FB522222B0 /* ModelLibrary.swift */; };
 		C0FCD8F6C0179CADAC2BFEAE /* Overlay.swift in Sources */ = {isa = PBXBuildFile; fileRef = 787892D3D275114D5876300B /* Overlay.swift */; };
 		C98E08338DE56B277FEDCF76 /* ModelCatalog.json in Resources */ = {isa = PBXBuildFile; fileRef = 9484475002FB832E9069FA50 /* ModelCatalog.json */; };
+		CC74BDA149B69CC83A6F2E88 /* SkillSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 115B5080718171FAE9E8D9BF /* SkillSettings.swift */; };
 		CDBEC252F54504F8CC68909D /* Yuji.icns in Resources */ = {isa = PBXBuildFile; fileRef = 3F5146DA4F4FF81EE8BC6E94 /* Yuji.icns */; };
 		E1C6DB091B4C4DC0A156022C /* ModelProbe.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1F3EAE65F9981EA385C75AB /* ModelProbe.swift */; };
 		EB0397CD65BAAB364665C066 /* MLXLMCommon in Frameworks */ = {isa = PBXBuildFile; productRef = AADD5B21A271E7A84DABD9E8 /* MLXLMCommon */; };
@@ -45,8 +47,10 @@
 		054A467E5C3B984ED0CD8B80 /* Shortcut.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Shortcut.swift; sourceTree = "<group>"; };
 		0DAE73B163C08380EF1443C2 /* YujiModels.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = YujiModels.json; sourceTree = "<group>"; };
 		0EEF01F90D19E32C08A30052 /* AppUpdates.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppUpdates.swift; sourceTree = "<group>"; };
+		115B5080718171FAE9E8D9BF /* SkillSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SkillSettings.swift; sourceTree = "<group>"; };
 		146AA8392338B2AD10F3F3DA /* Yuji.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Yuji.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		29FA7A985EC8A07EC3ADDF2E /* SpeechBPETemplate.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = SpeechBPETemplate.json; sourceTree = "<group>"; };
+		39AC8678B8A523AC15A27BC2 /* VoiceSkills.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VoiceSkills.swift; sourceTree = "<group>"; };
 		3F5146DA4F4FF81EE8BC6E94 /* Yuji.icns */ = {isa = PBXFileReference; lastKnownFileType = image.icns; path = Yuji.icns; sourceTree = "<group>"; };
 		4A620D0631D3D4FB522222B0 /* ModelLibrary.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ModelLibrary.swift; sourceTree = "<group>"; };
 		4E619776FC8A2806EB4AEB63 /* Hotkeys.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Hotkeys.swift; sourceTree = "<group>"; };
@@ -122,8 +126,10 @@
 				E76CCFDA19AEC8951D554B96 /* Session.swift */,
 				054A467E5C3B984ED0CD8B80 /* Shortcut.swift */,
 				75639647BE87ADA08115CBD0 /* ShortcutSettings.swift */,
+				115B5080718171FAE9E8D9BF /* SkillSettings.swift */,
 				B870921350D8DB7865091875 /* Target.swift */,
 				DEE5E14A254E6FB2C9B115E0 /* UpdateModels.swift */,
+				39AC8678B8A523AC15A27BC2 /* VoiceSkills.swift */,
 				678A16954E63D43AB47792E4 /* ASR */,
 			);
 			path = Sources;
@@ -246,9 +252,11 @@
 				AFAA4E8EF17D9F771A4F3C39 /* Session.swift in Sources */,
 				1C044CF7D62D054240D81074 /* Shortcut.swift in Sources */,
 				FF386ECBA167C36B7BF22165 /* ShortcutSettings.swift in Sources */,
+				CC74BDA149B69CC83A6F2E88 /* SkillSettings.swift in Sources */,
 				5536A37905AFD553942F4611 /* Spectrogram.swift in Sources */,
 				73E34699F67EC29D73AF63F4 /* Target.swift in Sources */,
 				889373591EEF2532BE1AD0E2 /* UpdateModels.swift in Sources */,
+				3DA1C5881E3E9EDC5E7D8818 /* VoiceSkills.swift in Sources */,
 				588E6F3BE0826DA424568D28 /* main.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
