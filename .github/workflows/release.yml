@@ -81,6 +81,8 @@ jobs:
           YUJI_NOTARY_ISSUER_ID: ${{ secrets.YUJI_NOTARY_ISSUER_ID }}
         run: ./script/notarize_app.sh dist/语记.app
       - name: Build, mount, and validate the disk image
+        env:
+          YUJI_REQUIRE_STAPLED_APP: "1"
         run: ./script/make_dmg.sh dist/语记.app dist/assets
       - name: Sign the in-app update and feed
         env:

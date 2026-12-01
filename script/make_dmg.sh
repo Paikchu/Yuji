@@ -25,6 +25,9 @@ hdiutil attach -nobrowse -readonly -mountpoint "$mountpoint" "$work/assets/$name
 mounted=1
 [[ "$(readlink "$mountpoint/Applications")" == /Applications ]]
 codesign --verify --deep --strict "$mountpoint/语记.app"
+if [[ "${YUJI_REQUIRE_STAPLED_APP:-0}" == 1 ]]; then
+  xcrun stapler validate "$mountpoint/语记.app"
+fi
 /usr/bin/lipo "$mountpoint/语记.app/Contents/MacOS/Yuji" -verify_arch arm64
 resources="$mountpoint/语记.app/Contents/Resources"
 test -s "$resources/ModelCatalog.json"
