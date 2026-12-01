@@ -28,7 +28,7 @@ import UniformTypeIdentifiers
     NSApp.activate(ignoringOtherApps: true)
   }
   func models() {
-    open("模型管理", CGSize(width: 560, height: 355)) { ModelSettingsView(settings: owner.modelSettings, owner: owner) }
+    open("模型管理", CGSize(width: 560, height: 470)) { ModelSettingsView(settings: owner.modelSettings, owner: owner) }
   }
   func shortcuts() {
     open("快捷键", CGSize(width: 470, height: 310)) { ShortcutSettings(keys: owner.keys) }
@@ -41,8 +41,42 @@ import UniformTypeIdentifiers
     windows["我的技能"]?.delegate = self
   }
   func windowDidResignKey(_ notification: Notification) { owner.keys.endEditing() }
-  func windowWillClose(_ notification: Notification) { owner.keys.endEditing() }
+  func windowWillClose(_ notification: Notification) {
+    owner.keys.endEditing()
+    guard let win = notification.object as? NSWindow,
+      windows["欢迎使用语记"] === win
+    else { return }
+    windows.removeValue(forKey: "欢迎使用语记")
+  }
   func help() { open("语记", CGSize(width: 470, height: 340)) { HelpView(owner: owner, keys: owner.keys) } }
+  func onboarding() {
+    if let win = windows["欢迎使用语记"] {
+      win.makeKeyAndOrderFront(nil)
+      NSApp.activate(ignoringOtherApps: true)
+      return
+    }
+    let win = NSWindow(
+      contentRect: NSRect(x: 0, y: 0, width: 1040, height: 680),
+      styleMask: [.titled, .closable, .fullSizeContentView], backing: .buffered, defer: false)
+    win.title = "欢迎使用语记"
+    win.titlebarAppearsTransparent = true
+    win.titleVisibility = .hidden
+    win.isMovableByWindowBackground = true
+    win.isReleasedWhenClosed = false
+    win.appearance = NSAppearance(named: .aqua)
+    win.contentView = NSHostingView(
+      rootView: OnboardingView(owner: owner, settings: owner.modelSettings) { [weak win] in
+        UserDefaults.standard.set(true, forKey: OnboardingView.completionKey)
+        DispatchQueue.main.async { win?.close() }
+      })
+    win.setContentSize(NSSize(width: 1040, height: 680))
+    win.minSize = NSSize(width: 900, height: 640)
+    win.center()
+    windows["欢迎使用语记"] = win
+    win.delegate = self
+    win.makeKeyAndOrderFront(nil)
+    NSApp.activate(ignoringOtherApps: true)
+  }
   func dictionary() {
     open("个人词典", CGSize(width: 500, height: 458)) { DictionaryView(store: owner.lexicon) }
   }

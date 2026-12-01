@@ -1,0 +1,266 @@
+import Foundation
+
+struct DownloadUpdate {
+  let message: String
+  let fraction: Double?
+}
+
+/// Downloads into a stable `.part` file. Bytes received before an interruption
+/// (including a force quit or a crash) stay on disk, and the next attempt asks
+/// the server only for the remainder using an HTTP Range request.
+final class ResumableDownload: NSObject, URLSessionDataDelegate, @unchecked Sendable {
+  private let name: String
+  private let label: String
+  private let url: URL
+  private let expected: Int64
+  private let partial: URL
+  private let verify: (URL) throws -> Bool
+  private let report: @MainActor (DownloadUpdate) -> Void
+  private let configuration: URLSessionConfiguration
+  private let fm: FileManager
+  private let lock = NSLock()
+
+  private var session: URLSession?
+  private var task: URLSessionTask?
+  private var handle: FileHandle?
+  private var continuation: CheckedContinuation<Void, Error>?
+  private var written: Int64 = 0
+  private var lastSync: Int64 = 0
+  private var percent = -1
+  private var cancelled = false
+  private var responded = false
+
+  init(
+    name: String, label: String, url: URL, expected: Int64, partial: URL,
+    verify: @escaping (URL) throws -> Bool,
+    report: @escaping @MainActor (DownloadUpdate) -> Void,
+    configuration: URLSessionConfiguration? = nil, fm: FileManager = .default
+  ) {
+    self.name = name
+    self.label = label
+    self.url = url
+    self.expected = expected
+    self.partial = partial
+    self.verify = verify
+    self.report = report
+    self.fm = fm
+    if let configuration {
+      self.configuration = configuration
+    } else {
+      let config = URLSessionConfiguration.ephemeral
+      config.requestCachePolicy = .reloadIgnoringLocalCacheData
+      config.httpShouldSetCookies = false
+      config.timeoutIntervalForRequest = 30
+      self.configuration = config
+    }
+  }
+
+  func start() async throws {
+    guard expected > 0 else { throw VoiceError("模型文件信息不完整，请重试。") }
+    try Task.checkCancellation()
+    // Read the size from the file handle: URL resource values can be cached and
+    // would otherwise resume from a stale offset after an interruption.
+    if !fm.fileExists(atPath: partial.path) { fm.createFile(atPath: partial.path, contents: nil) }
+    let file = try FileHandle(forUpdating: partial)
+    let size = Int64(try file.seekToEnd())
+    if size == expected {
+      let complete: Bool
+      do { complete = try verify(partial) } catch { try? file.close(); throw error }
+      if complete {
+        try? file.close()
+        return
+      }
+    }
+    if size >= expected {
+      file.truncateFile(atOffset: 0)
+      try file.seek(toOffset: 0)
+    }
+    written = size >= expected ? 0 : size
+    handle = file
+    session = URLSession(configuration: configuration, delegate: self, delegateQueue: nil)
+    let progress = min(1, Double(written) / Double(expected))
+    Task { @MainActor in
+      report(DownloadUpdate(message: "\(label) · \(Int(progress * 100))%", fraction: progress))
+    }
+    try await withTaskCancellationHandler {
+      try await withCheckedThrowingContinuation { continuation in
+        lock.lock()
+        self.continuation = continuation
+        let active = !cancelled
+        lock.unlock()
+        guard active else {
+          finish(.failure(CancellationError()))
+          return
+        }
+        launch(rangeFrom: written)
+      }
+    } onCancel: {
+      abort()
+    }
+  }
+
+  private func launch(rangeFrom offset: Int64) {
+    var request = URLRequest(url: url)
+    if offset > 0 { request.setValue("bytes=\(offset)-", forHTTPHeaderField: "Range") }
+    guard let session else { return }
+    let task = session.dataTask(with: request)
+    lock.lock()
+    self.task = task
+    let active = !cancelled
+    lock.unlock()
+    guard active else { task.cancel(); return }
+    task.resume()
+  }
+
+  private func abort() {
+    lock.lock()
+    cancelled = true
+    let task = self.task
+    lock.unlock()
+    task?.cancel()
+    finish(.failure(CancellationError()))
+  }
+
+  private func finish(_ result: Result<Void, Error>) {
+    lock.lock()
+    guard let continuation else { lock.unlock(); return }
+    self.continuation = nil
+    lock.unlock()
+    switch result {
+    case .success: continuation.resume()
+    case .failure(let error): continuation.resume(throwing: error)
+    }
+  }
+
+  private func restart() {
+    handle?.truncateFile(atOffset: 0)
+    try? handle?.seek(toOffset: 0)
+    written = 0
+    lastSync = 0
+    percent = -1
+    responded = false
+  }
+
+  private func fail(_ error: Error, clearPartial: Bool = false) {
+    if clearPartial { try? fm.removeItem(at: partial) }
+    finish(.failure(error))
+  }
+
+  private static func contentRange(_ value: String?) -> (start: Int64, total: Int64)? {
+    guard let value, value.hasPrefix("bytes ") else { return nil }
+    let parts = value.dropFirst(6).split(separator: "/")
+    guard parts.count == 2, let total = Int64(parts[1]),
+      let first = parts[0].split(separator: "-").first, let start = Int64(first)
+    else { return nil }
+    return (start, total)
+  }
+
+  func urlSession(
+    _ session: URLSession, dataTask: URLSessionDataTask, didReceive response: URLResponse,
+    completionHandler: @escaping (URLSession.ResponseDisposition) -> Void
+  ) {
+    guard let http = response as? HTTPURLResponse, http.url?.scheme == "https" else {
+      completionHandler(.cancel)
+      fail(VoiceError("模型下载失败，请检查网络后重试。"), clearPartial: true)
+      return
+    }
+    if [401, 403, 404, 410].contains(http.statusCode) {
+      completionHandler(.cancel)
+      fail(
+        VoiceError("Hugging Face 无法提供这个文件。请检查仓库是否公开、提交编号是否正确，或导入本地模型文件夹。"),
+        clearPartial: true)
+      return
+    }
+    if (500..<600).contains(http.statusCode) {
+      completionHandler(.cancel)
+      fail(URLError(.resourceUnavailable))
+      return
+    }
+    if http.statusCode == 416 {
+      completionHandler(.cancel)
+      restart()
+      launch(rangeFrom: 0)
+      return
+    }
+    if http.statusCode == 206 {
+      guard let range = Self.contentRange(http.value(forHTTPHeaderField: "Content-Range")),
+        range.total == expected
+      else {
+        completionHandler(.cancel)
+        fail(VoiceError("模型下载失败，服务器返回的文件大小不一致。"), clearPartial: true)
+        return
+      }
+      if range.start != written { restart() }
+    } else if http.statusCode == 200 {
+      restart()
+    } else {
+      completionHandler(.cancel)
+      fail(VoiceError("模型下载失败，请检查网络后重试。"), clearPartial: true)
+      return
+    }
+    responded = true
+    completionHandler(.allow)
+  }
+
+  func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive data: Data) {
+    lock.lock()
+    let current = self.task
+    let active = dataTask === current && !cancelled && responded && continuation != nil
+    lock.unlock()
+    guard active, let handle else { return }
+    do {
+      try handle.write(contentsOf: data)
+      written += Int64(data.count)
+      if written - lastSync >= 8 << 20 {
+        try handle.synchronize()
+        lastSync = written
+      }
+      let next = min(100, Int(100 * Double(written) / Double(expected)))
+      guard next != percent else { return }
+      percent = next
+      let fraction = min(1, Double(written) / Double(expected))
+      Task { @MainActor in
+        report(DownloadUpdate(message: "\(label) · \(next)%", fraction: fraction))
+      }
+    } catch {
+      lock.lock()
+      let continuation = self.continuation
+      self.continuation = nil
+      lock.unlock()
+      task?.cancel()
+      continuation?.resume(throwing: error)
+    }
+  }
+
+  func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
+    lock.lock()
+    let current = self.task
+    let wasCancelled = cancelled
+    lock.unlock()
+    guard task === current else { return }
+    try? handle?.synchronize()
+    try? handle?.close()
+    handle = nil
+    session.finishTasksAndInvalidate()
+    if let error {
+      fail(
+        wasCancelled || (error as? URLError)?.code == .cancelled
+          ? CancellationError() : error)
+      return
+    }
+    if wasCancelled {
+      fail(CancellationError())
+      return
+    }
+    guard written == expected else {
+      fail(VoiceError("模型下载不完整：\(name)。请重试。"))
+      return
+    }
+    do {
+      guard try verify(partial) else { throw VoiceError("文件校验失败：\(name)。请重试。") }
+      finish(.success(()))
+    } catch {
+      fail(error, clearPartial: true)
+    }
+  }
+}

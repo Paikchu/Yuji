@@ -88,6 +88,7 @@ private enum CapturePurpose {
     }
     keys.bindingsChanged()
     menu.addItem(.separator())
+    item("使用引导…", #selector(showOnboarding))
     item("模型管理…", #selector(models))
     item("快捷键…", #selector(shortcuts))
     item("我的技能…", #selector(mySkills))
@@ -120,6 +121,8 @@ private enum CapturePurpose {
     }
     if CommandLine.arguments.contains("--check-for-updates") {
       DispatchQueue.main.async { self.checkForUpdates() }
+    } else if !UserDefaults.standard.bool(forKey: OnboardingView.completionKey) {
+      onboarding()
     } else if !ModelLibrary.ready {
       models()
     } else if !permissionsReady {
@@ -144,7 +147,10 @@ private enum CapturePurpose {
   }
   func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool
   {
-    if !flag { if ModelLibrary.ready { ui.help() } else { models() } }
+    if !flag {
+      if !UserDefaults.standard.bool(forKey: OnboardingView.completionKey) { onboarding() }
+      else if ModelLibrary.ready { ui.help() } else { models() }
+    }
     return true
   }
   func checkPermissions() {
@@ -199,6 +205,8 @@ private enum CapturePurpose {
     }
   }
   @objc func models() { modelSettings.reload(); ui.models() }
+  func onboarding() { ui.onboarding() }
+  @objc func showOnboarding() { ui.onboarding() }
   @objc func menuDictate() { toggle(.dictate) }
   @objc func menuTranslate() { toggle(.translate) }
   @objc func menuRewrite() { toggle(.rewrite) }

@@ -89,6 +89,18 @@ enum ModelLibrary {
     let ids = Dictionary(uniqueKeysWithValues: models.map { ($0.role.rawValue, $0.id) })
     try JSONEncoder().encode(ids).write(to: selection, options: .atomic)
   }
+  static func remove(_ model: LibraryModel) throws {
+    let folder = model.location
+    if FileManager.default.fileExists(atPath: folder.path) {
+      try FileManager.default.removeItem(at: folder)
+    }
+    guard let data = try? Data(contentsOf: selection),
+      var ids = try? JSONDecoder().decode([String: String].self, from: data),
+      ids[model.role.rawValue] == model.id
+    else { return }
+    ids.removeValue(forKey: model.role.rawValue)
+    try JSONEncoder().encode(ids).write(to: selection, options: .atomic)
+  }
   static func directory(_ role: ModelRole) -> URL {
     if let key = selectedID(role) { return root.appendingPathComponent(key) }
     return ModelLocation.active().appendingPathComponent(role.rawValue)
@@ -140,39 +152,12 @@ struct ModelAsset {
   }
 }
 
-private final class ModelTransfer: NSObject, URLSessionDownloadDelegate, @unchecked Sendable {
-  let report: @MainActor (String) -> Void
-  let label: String
-  let size: Int64
-  // URLSession serializes delegate callbacks.
-  private var percent = -1
-  init(_ model: LibraryModel, _ file: ModelAsset, _ report: @escaping @MainActor (String) -> Void) {
-    label =
-      "\(model.name) · \(file.name)（\(ByteCountFormatter.string(fromByteCount: file.bytes, countStyle: .file))）"
-    self.report = report
-    size = file.bytes
-  }
-  func urlSession(
-    _ session: URLSession, downloadTask: URLSessionDownloadTask, didWriteData: Int64,
-    totalBytesWritten: Int64, totalBytesExpectedToWrite: Int64
-  ) {
-    guard size > 1_000_000 else { return }
-    let next = min(100, Int(100 * Double(totalBytesWritten) / Double(size)))
-    guard next != percent else { return }
-    percent = next
-    Task { @MainActor in report("\(label) · \(next)%") }
-  }
-  func urlSession(
-    _ session: URLSession, downloadTask: URLSessionDownloadTask,
-    didFinishDownloadingTo location: URL
-  ) {}
-}
-
 actor ModelInstaller {
   private let fm = FileManager.default
   private let network = UpdateNetwork.session
   private func checkDownload(_ response: URLResponse) throws {
     let code = (response as? HTTPURLResponse)?.statusCode
+    if let code, (500..<600).contains(code) { throw URLError(.resourceUnavailable) }
     if [401, 403, 404, 410].contains(code) {
       throw VoiceError("Hugging Face 无法提供这个文件。请检查仓库是否公开、提交编号是否正确，或导入本地模型文件夹。")
     }
@@ -231,7 +216,9 @@ actor ModelInstaller {
     }
   }
 
-  func install(_ model: LibraryModel, status: @escaping @MainActor (String) -> Void) async throws {
+  func install(
+    _ model: LibraryModel, status: @escaping @MainActor (String, Double?) -> Void
+  ) async throws {
     try model.validate()
     if ModelLibrary.installed(model.location) { return }
     let root = ModelLibrary.root
@@ -266,14 +253,16 @@ actor ModelInstaller {
           try copy(old, to: destination)
         } else {
           if try !file.matches(saved) {
-            let progress = ModelTransfer(model, file, status)
-            await status(progress.label)
-            let (temp, response) = try await network.download(from: file.url, delegate: progress)
-            defer { try? fm.removeItem(at: temp) }
-            try checkDownload(response)
-            guard try file.matches(temp) else { throw VoiceError("文件校验失败：\(file.name)。请重试。") }
+            let label =
+              "\(model.name) · \(file.name)（\(ByteCountFormatter.string(fromByteCount: file.bytes, countStyle: .file))）"
+            let partial = parts.appendingPathComponent(file.digest + ".part")
+            let download = ResumableDownload(
+              name: file.name, label: label, url: file.url, expected: file.bytes,
+              partial: partial, verify: { try file.matches($0) },
+              report: { status($0.message, $0.fraction) })
+            try await download.start()
             // Publish complete files only. Other app instances may finish the same file first.
-            if rename(temp.path, saved.path) != 0 {
+            if rename(partial.path, saved.path) != 0 {
               throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
             }
           }
@@ -285,7 +274,7 @@ actor ModelInstaller {
     try model.role.checkConfig(in: stage)
     if model.role == .speech { try SpeechTokenizer.prepare(in: stage) }
     guard ModelLibrary.installed(stage) else { throw VoiceError("模型缺少分词器或权重文件。") }
-    await status("正在试运行 " + model.name)
+    await status("正在试运行 " + model.name, nil)
     try await ModelProbe.run(model.role, folder: stage)
     try Task.checkCancellation()
     do { try fm.moveItem(at: stage, to: model.location) } catch {

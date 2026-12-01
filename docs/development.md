@@ -56,8 +56,10 @@ App 只打包模型目录、旧版更新清单和语音分词器模板。默认�
 
 DMG 和程序更新 ZIP 均不包含模型权重。CI 生成签名的 Sparkle appcast 与更新目录，新客户端验签后更新程序，保留已选模型。为兼容旧客户端，发布物仍提供与旧版一致的 YujiModels.json 清单内容和语音分词器附件。旧客户端升级前会把默认模型准备到 ModelSets 目录，新客户端可直接使用。
 
-用户选择的模型保存在 ~/Library/Application Support/Yuji/Models。下载失败或取消后，重试可复用已通过校验的完整文件。未完成的单个文件需要重新下载。
+用户选择的模型保存在 ~/Library/Application Support/Yuji/Models。未完成的文件以 `<校验值>.part` 保存在 Models/.downloads；网络中断、取消或意外退出后，重试会从已收到的字节继续（服务器支持 Range 时），不支持 Range 时改为完整重下。下载任务在断网或系统休眠后会等待网络恢复并自动继续，期间可在模型管理窗口取消；服务器临时错误同样会重试。文件完成后按 SHA-256 或 Git blob ID 校验，通过后才会发布；已通过校验的完整文件直接复用。模型管理窗口可移除已下载模型（删除安装目录并清理其选择记录），下载缓存仍保留以便再次下载时复用。
 
 Sparkle 固定版本及依赖见 Package.resolved。代码中只保留更新公钥 SUPublicEDKey。发布私钥由仓库的 YUJI_UPDATE_SIGNING_KEY Actions Secret 提供，本机备份保存在登录钥匙串的 Paikchu.Yuji.update-signing 条目。更新密钥与 Apple Developer ID 是两种不同的签名。维护同一更新渠道时应持续使用相同的私钥。仓库里不保存密钥导出或临时签名文件。
 
 离线回归可用 swiftc -O -parse-as-library Sources/UpdateModels.swift Verification/UpdateChecks.swift -o /tmp/YujiUpdateChecks 编译并执行。检查覆盖目录签名、版本比较、模型迁移、取消、下载中断与无效清单。签名校验和正式应用的升级测试应同时运行。
+
+模型下载续传可用 swiftc -parse-as-library Sources/ModelDownload.swift Sources/NetworkRecovery.swift Verification/ModelDownloadChecks.swift -o /tmp/YujiDownloadChecks 编译并执行。检查覆盖中断字节保留、Range 续传、不支持 Range 的服务器、完整部分文件复用、进度上报、校验失败丢弃、网络错误分类、服务端临时错误恢复和等待取消。

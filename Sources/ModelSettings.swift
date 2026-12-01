@@ -5,6 +5,7 @@ import SwiftUI
   @Published private(set) var entries: [LibraryModel] = []
   @Published var choices: [ModelRole: String] = [:]
   @Published var message = ""
+  @Published private(set) var progress: Double?
   @Published private(set) var running = false
   private let installer = ModelInstaller()
   private var job: Task<Void, Never>?
@@ -23,8 +24,10 @@ import SwiftUI
           ids.compactMap { $0 }.first { id in group.contains { $0.id == id } } ?? group.first?.id
       }
       message = ""
+      progress = nil
     } catch {
       entries = []
+      progress = nil
       message = "无法读取模型清单。\n" + error.localizedDescription
     }
   }
@@ -50,11 +53,15 @@ import SwiftUI
       message = "请分别选择语音和文字模型。"
       return
     }
+    let recovery = NetworkRecovery()
     running = true
     message = "正在准备模型…"
+    progress = nil
     job = Task {
       defer {
+        recovery.close()
         running = false
+        progress = nil
         job = nil
         owner.updates.resumeIfIdle()
       }
@@ -63,13 +70,63 @@ import SwiftUI
         await owner.writer.releaseModels()
         for model in pair {
           try Task.checkCancellation()
-          try await installer.install(model) { self.message = $0 }
+          while true {
+            do {
+              try await installer.install(model) { text, fraction in
+                self.message = text
+                self.progress = fraction
+              }
+              break
+            } catch {
+              guard NetworkInterruption.matches(error) else { throw error }
+              try Task.checkCancellation()
+              recovery.noteFailure()
+              message = "网络中断，等待连接恢复后继续下载 \(model.name)…"
+              progress = nil
+              try await recovery.waitForConnection()
+              message = "连接已恢复，正在继续下载 \(model.name)…"
+            }
+          }
         }
         try Task.checkCancellation()
         try ModelLibrary.select(pair)
         message = "模型已启用，可以离线使用。"
         owner.modelsDidChange()
-      } catch { message = Task.isCancelled ? "已取消。再次下载会复用已完成的文件。" : error.localizedDescription }
+      } catch {
+        message =
+          Task.isCancelled
+          ? "已取消。已完成的文件会复用，未完成的下载可从中断处继续。"
+          : error.localizedDescription
+      }
+    }
+  }
+  func remove(_ model: LibraryModel, owner: VoiceApp) {
+    guard !running, !owner.busy, !owner.updates.relaunching else {
+      message = "请先结束当前操作。"
+      return
+    }
+    running = true
+    message = "正在移除 \(model.name)…"
+    job = Task {
+      defer {
+        running = false
+        progress = nil
+        job = nil
+        owner.updates.resumeIfIdle()
+      }
+      do {
+        if model.role == .speech {
+          await owner.speech.releaseModels()
+        } else {
+          await owner.writer.releaseModels()
+        }
+        try ModelLibrary.remove(model)
+        if choices[model.role] == model.id { choices[model.role] = nil }
+        running = false
+        reload()
+        message = "已移除「\(model.name)」。可随时重新下载。"
+        owner.modelsDidChange()
+      } catch { message = error.localizedDescription }
     }
   }
   func cancel() { job?.cancel() }
@@ -83,6 +140,11 @@ struct ModelSettingsView: View {
   @State private var name = ""
   @State private var repo = ""
   @State private var revision = ""
+  @State private var removing: LibraryModel?
+
+  private var installedModels: [LibraryModel] {
+    settings.entries.filter { ModelLibrary.installed($0.location) }
+  }
 
   var body: some View {
     VStack(alignment: .leading, spacing: 14) {
@@ -116,14 +178,38 @@ struct ModelSettingsView: View {
         }
         Button("重新读取") { settings.reload() }
       }.disabled(settings.running)
+      if !installedModels.isEmpty {
+        Divider()
+        Text("已下载模型").font(.headline)
+        ScrollView {
+          VStack(alignment: .leading, spacing: 6) {
+            ForEach(installedModels) { model in
+              HStack(spacing: 8) {
+                Text(model.name)
+                Text(sizeText(model)).font(.caption).foregroundStyle(.secondary)
+                Spacer()
+                Button("移除") { removing = model }.disabled(settings.running)
+              }
+            }
+          }.padding(.trailing, 2)
+        }.frame(maxHeight: 132)
+      }
       Text("语音支持 MLX Qwen3-ASR，文字支持 MLX Qwen3 指令模型。").font(.caption).foregroundStyle(.secondary)
       Divider()
       if !settings.message.isEmpty { Text(settings.message).textSelection(.enabled).font(.callout) }
-      HStack {
-        if settings.running {
-          ProgressView().controlSize(.small)
-          Button("取消") { settings.cancel() }
+      if settings.running {
+        HStack(spacing: 8) {
+          if let value = settings.progress {
+            ProgressView(value: value)
+            Text("\(Int((value * 100).rounded()))%")
+              .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+          } else {
+            ProgressView().controlSize(.small)
+          }
         }
+      }
+      HStack {
+        if settings.running { Button("取消") { settings.cancel() } }
         Spacer()
         Button("准备并启用所选模型") { settings.apply(owner) }.disabled(
           settings.running || settings.entries.isEmpty)
@@ -149,6 +235,27 @@ struct ModelSettingsView: View {
           }
         }.padding(20).frame(width: 410)
       }
+      .alert(
+        "移除模型？",
+        isPresented: Binding(
+          get: { removing != nil }, set: { if !$0 { removing = nil } }), presenting: removing
+      ) { model in
+        Button("移除", role: .destructive) { settings.remove(model, owner: owner) }
+        Button("取消", role: .cancel) {}
+      } message: { model in
+        Text("将删除「\(model.name)」已下载的模型文件，之后可随时重新下载。")
+      }
+  }
+
+  private func sizeText(_ model: LibraryModel) -> String {
+    guard let files = FileManager.default.enumerator(
+      at: model.location, includingPropertiesForKeys: [.fileSizeKey])
+    else { return "" }
+    var total: Int64 = 0
+    for case let url as URL in files {
+      total += Int64((try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0)
+    }
+    return total > 0 ? ByteCountFormatter.string(fromByteCount: total, countStyle: .file) : ""
   }
 
   private func state(_ model: LibraryModel) -> String {
