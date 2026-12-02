@@ -3,6 +3,8 @@ options:
   deploymentTarget:
     macOS: "15.0"
 packages:
+  libfvad:
+    path: Vendor/libfvad
   Sparkle:
     url: https://github.com/sparkle-project/Sparkle.git
     exactVersion: 2.10.1
@@ -26,6 +28,8 @@ targets:
       - path: Support/YujiModels.json
         buildPhase: resources
     dependencies:
+      - package: libfvad
+        product: CFVAD
       - package: Sparkle
         product: Sparkle
       - package: mlx-swift-lm

@@ -1,6 +1,7 @@
 import AVFoundation
 import Accelerate
 import AudioToolbox
+import CFVAD
 import SoundAnalysis
 
 final class SpeechActivity: NSObject, SNResultsObserving {
@@ -58,11 +59,30 @@ final class SpeechActivity: NSObject, SNResultsObserving {
 }
 
 final class AudioStream {
+  static let sampleRate = 16_000
+  private static let frameSize = sampleRate / 50
+  private static let pauseSize = sampleRate * 4 / 10
+  private static let minimumSpeechSize = sampleRate * 4
+  private static let paddingSize = pauseSize / 2
+
+  private let detector = fvad_new()!
+  private var pcm = [Int16](repeating: 0, count: frameSize)
+  private var analyzed = 0
+  private var voiced = 0
+  private var speechEnd = 0
+
   private let lock = NSLock()
   private var samples: [Float] = []
   private var peak: Float = 0
   private var enabled = true
   private(set) var firstBuffer: Double?
+  init() {
+    fvad_set_sample_rate(detector, Int32(Self.sampleRate))
+    fvad_set_mode(detector, 1)
+  }
+
+  deinit { fvad_free(detector) }
+
   func append(_ values: UnsafeBufferPointer<Float>) {
     var rms: Float = 0
     if let ptr = values.baseAddress { vDSP_rmsqv(ptr, 1, &rms, vDSP_Length(values.count)) }
@@ -86,31 +106,42 @@ final class AudioStream {
   func chunk(final: Bool) -> [Float]? {
     lock.lock()
     defer { lock.unlock() }
-    if final {
-      enabled = false
-      let result = samples
-      samples = []
-      return result
-    }
-    let n = samples.count
-    guard n >= 16_000 * 12 else { return nil }
-    // Cut at the quietest 160 ms in the latest 2.5 s; keep the following syllable for the next pass.
-    var best = n
-    var quiet: Float = 1
-    samples.withUnsafeBufferPointer { b in
-      for i in stride(from: n - 40000, through: n - 2560, by: 800) {
-        var rms: Float = 0
-        vDSP_rmsqv(b.baseAddress! + i, 1, &rms, 2560)
-        if rms < quiet {
-          quiet = rms
-          best = i + 1280
-        }
+    while analyzed + Self.frameSize <= samples.count || (final && analyzed < samples.count) {
+      let count = min(Self.frameSize, samples.count - analyzed)
+      for i in 0..<count {
+        pcm[i] = Int16(clamping: Int(samples[analyzed + i] * Float(Int16.max)))
+      }
+      for i in count..<Self.frameSize { pcm[i] = 0 }
+      let speaking = pcm.withUnsafeBufferPointer {
+        fvad_process(detector, $0.baseAddress, $0.count) == 1
+      }
+      analyzed += count
+      if speaking {
+        voiced += count
+        speechEnd = analyzed
+      } else if !final, voiced >= Self.minimumSpeechSize, analyzed - speechEnd >= Self.pauseSize {
+        let cut = speechEnd + Self.paddingSize
+        let chunk = Array(samples.prefix(cut))
+        samples.removeFirst(cut)
+        // The processed portion following the cut is already known to be quiet.
+        analyzed -= cut
+        voiced = 0
+        speechEnd = 0
+        return chunk
       }
     }
-    guard quiet < 0.007 || n >= 16_000 * 26 else { return nil }
-    let prefix = Array(samples[..<best])
-    samples.removeFirst(best)
-    return prefix
+    if final {
+      enabled = false
+      let tail = voiced > 0 ? Array(samples.prefix(speechEnd + Self.paddingSize)) : nil
+      samples = []
+      return tail
+    }
+    if voiced == 0 {
+      let silence = max(0, analyzed - Self.paddingSize)
+      samples.removeFirst(silence)
+      analyzed -= silence
+    }
+    return nil
   }
 }
 final class Microphone {
@@ -119,12 +150,11 @@ final class Microphone {
   private var target: AudioStream?
   private var queue: AudioQueueRef?
   private var buffers: [AudioQueueBufferRef] = []
-  private var rate: Double = 16000
   func prepare() { deviceQueue.async { try? self.prepareDevice() } }
   private func prepareDevice() throws {
     if queue != nil { return }
     var format = AudioStreamBasicDescription(
-      mSampleRate: rate, mFormatID: kAudioFormatLinearPCM,
+      mSampleRate: Double(AudioStream.sampleRate), mFormatID: kAudioFormatLinearPCM,
       mFormatFlags: kAudioFormatFlagIsFloat | kAudioFormatFlagIsPacked, mBytesPerPacket: 4,
       mFramesPerPacket: 1, mBytesPerFrame: 4, mChannelsPerFrame: 1, mBitsPerChannel: 32,
       mReserved: 0)
@@ -198,13 +228,13 @@ final class Microphone {
     let file = try AVAudioFile(forReading: url)
     let input = file.processingFormat
     let dest = AVAudioFormat(
-      commonFormat: .pcmFormatFloat32, sampleRate: 16000, channels: 1, interleaved: false)!
+      commonFormat: .pcmFormatFloat32, sampleRate: Double(AudioStream.sampleRate), channels: 1, interleaved: false)!
     guard let converter = AVAudioConverter(from: input, to: dest),
       let buffer = AVAudioPCMBuffer(
         pcmFormat: input, frameCapacity: AVAudioFrameCount(file.length)),
       let out = AVAudioPCMBuffer(
         pcmFormat: dest,
-        frameCapacity: AVAudioFrameCount(Double(file.length) * 16000 / input.sampleRate) + 128)
+        frameCapacity: AVAudioFrameCount(Double(file.length) * Double(AudioStream.sampleRate) / input.sampleRate) + 128)
     else { throw VoiceError("音频格式不受支持。") }
     try file.read(into: buffer)
     var fed = false

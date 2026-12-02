@@ -3,12 +3,19 @@ import SwiftUI
 
 @MainActor final class ModelSettings: ObservableObject {
   @Published private(set) var entries: [LibraryModel] = []
-  @Published var choices: [ModelRole: String] = [:]
+  @Published var choices: [ModelRole: String] = [:] {
+    didSet { if choices != oldValue { operationMessage = "" } }
+  }
   @Published private var operationMessage = ""
   @Published private var catalogError: String?
   var message: String { catalogError ?? operationMessage }
   @Published private(set) var progress: Double?
-  @Published private(set) var running = false
+  enum Operation { case preparing, removing }
+  @Published private(set) var operation: Operation?
+  var running: Bool { operation != nil }
+
+  private(set) var activeIDs: [ModelRole: String] = [:]
+  private(set) var installedSizes: [String: String] = [:]
   private(set) var defaultModels: [LibraryModel] = []
   private let installer = ModelInstaller()
   private var job: Task<Void, Never>?
@@ -26,11 +33,38 @@ import SwiftUI
         choices[role] =
           ids.compactMap { $0 }.first { id in group.contains { $0.id == id } } ?? group.first?.id
       }
+      refreshInstallations()
       catalogError = nil
     } catch {
       entries = []
       catalogError = "无法读取模型清单。\n" + error.localizedDescription
     }
+  }
+
+  private func refreshInstallations() {
+    installedSizes = [:]
+    activeIDs = [:]
+    for model in entries where ModelLibrary.installed(model.location) {
+      installedSizes[model.id] = Self.sizeText(at: model.location)
+    }
+    for role in ModelRole.allCases {
+      if let id = ModelLibrary.selectedID(role) {
+        if installedSizes[id] != nil { activeIDs[role] = id }
+      } else if ModelLibrary.installed(ModelLibrary.directory(role)) {
+        activeIDs[role] = defaultModels.first { $0.role == role }?.id
+      }
+    }
+  }
+
+  private static func sizeText(at directory: URL) -> String {
+    guard let files = FileManager.default.enumerator(
+      at: directory, includingPropertiesForKeys: [.fileSizeKey])
+    else { return "" }
+    var total: Int64 = 0
+    for case let url as URL in files {
+      total += Int64((try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0)
+    }
+    return ByteCountFormatter.string(fromByteCount: total, countStyle: .file)
   }
 
   func add(_ model: LibraryModel) {
@@ -56,13 +90,14 @@ import SwiftUI
       return
     }
     let recovery = NetworkRecovery()
-    running = true
+    operation = .preparing
     operationMessage = "正在准备模型…"
     progress = nil
     job = Task {
       defer {
         recovery.close()
-        running = false
+        refreshInstallations()
+        operation = nil
         progress = nil
         job = nil
         owner.updates.resumeIfIdle()
@@ -115,11 +150,11 @@ import SwiftUI
       operationMessage = "请先结束当前操作。"
       return
     }
-    running = true
+    operation = .removing
     operationMessage = "正在移除 \(model.name)…"
     job = Task {
       defer {
-        running = false
+        operation = nil
         progress = nil
         job = nil
         owner.updates.resumeIfIdle()
@@ -132,7 +167,7 @@ import SwiftUI
         }
         try ModelLibrary.remove(model)
         if choices[model.role] == model.id { choices[model.role] = nil }
-        running = false
+        operation = nil
         reload()
         operationMessage = "已移除「\(model.name)」。可随时重新下载。"
         owner.modelsDidChange()
@@ -152,79 +187,63 @@ struct ModelSettingsView: View {
   @State private var revision = ""
   @State private var removing: LibraryModel?
 
-  private var installedModels: [LibraryModel] {
-    settings.entries.filter { ModelLibrary.installed($0.location) }
+  private var selectedModels: [LibraryModel] {
+    settings.entries.filter { settings.choices[$0.role] == $0.id }
+  }
+
+  private var allActive: Bool {
+    selectedModels.count == ModelRole.allCases.count
+      && selectedModels.allSatisfy { settings.activeIDs[$0.role] == $0.id }
+  }
+
+  private func statusIcon(for model: LibraryModel) -> some View {
+    let active = settings.activeIDs[model.role] == model.id
+    let status: (symbol: String, label: String)
+    if active {
+      status = ("checkmark.circle.fill", "使用中")
+    } else if settings.installedSizes[model.id] != nil {
+      status = ("internaldrive", "已安装")
+    } else if model.folder != nil {
+      status = ("folder.badge.plus", "待导入")
+    } else {
+      status = ("icloud.and.arrow.down", "待下载")
+    }
+    return Image(systemName: status.symbol)
+      .foregroundStyle(active ? Color.green : Color.secondary)
+      .frame(width: 20)
+      .accessibilityLabel(status.label)
+  }
+
+  private var applyTitle: String {
+    if allActive { return "已启用" }
+    if selectedModels.contains(where: { $0.repository != nil && settings.installedSizes[$0.id] == nil }) {
+      return "下载并启用"
+    }
+    return "启用所选模型"
   }
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 14) {
-      Text("本地模型").font(.title2.bold())
-      Text("首次使用请选择语音和文字模型。默认模型约需下载 3 GB，下载后可离线使用。")
-        .foregroundStyle(.secondary)
-      ForEach(ModelRole.allCases, id: \.self) { role in
-        Picker(
-          role.title,
-          selection: Binding(
-            get: { settings.choices[role] ?? "" }, set: { settings.choices[role] = $0 })
-        ) {
-          ForEach(settings.entries.filter { $0.role == role }) { model in
-            Text(model.name + state(model)).tag(model.id)
-          }
-        }
-      }
-      .disabled(settings.running)
-      HStack {
-        Menu("添加模型") {
-          Button("从 Hugging Face 添加") { adding = true }
-          ForEach(ModelRole.allCases, id: \.self) { role in
-            Button("导入\(role.title)文件夹") { pickFolder(role) }
-          }
-        }.fixedSize()
-        Button("编辑本地清单") {
-          NSWorkspace.shared.open(
-            [ModelLibrary.catalog],
-            withApplicationAt: URL(fileURLWithPath: "/System/Applications/TextEdit.app"),
-            configuration: .init())
-        }
-        Button("重新读取") { settings.reload() }
-      }.disabled(settings.running)
-      if !installedModels.isEmpty {
-        Divider()
-        Text("已下载模型").font(.headline)
-        ScrollView {
-          VStack(alignment: .leading, spacing: 6) {
-            ForEach(installedModels) { model in
-              HStack(spacing: 8) {
-                Text(model.name)
-                Text(sizeText(model)).font(.caption).foregroundStyle(.secondary)
-                Spacer()
-                Button("移除") { removing = model }.disabled(settings.running)
+    ScrollView {
+      VStack(alignment: .leading, spacing: 24) {
+        Text("模型管理").font(.title.bold())
+        VStack(alignment: .leading, spacing: 9) {
+          Text("模型选择").font(.headline)
+          GroupBox {
+            VStack(alignment: .leading, spacing: 0) {
+              ForEach(ModelRole.allCases, id: \.self) { role in
+                modelRow(role)
+                Divider()
               }
-            }
-          }.padding(.trailing, 2)
-        }.frame(maxHeight: 132)
-      }
-      Text("语音支持 MLX Qwen3-ASR，文字支持 MLX Qwen3 指令模型。").font(.caption).foregroundStyle(.secondary)
-      Divider()
-      if !settings.message.isEmpty { Text(settings.message).textSelection(.enabled).font(.callout) }
-      if settings.running {
-        HStack(spacing: 8) {
-          if let value = settings.progress {
-            ProgressView(value: value)
-            Text("\(Int((value * 100).rounded()))%")
-              .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
-          } else {
-            ProgressView().controlSize(.small)
+              preparation
+                .padding(.vertical, 12)
+            }.padding(.horizontal, 10)
           }
         }
+        library
       }
-      HStack {
-        if settings.running { Button("取消") { settings.cancel() } }
-        Spacer()
-        Button("准备并启用所选模型") { settings.apply(owner) }.disabled(
-          settings.running || settings.entries.isEmpty)
-      }
-    }.padding(22).frame(minWidth: 470)
+      .padding(24)
+      .frame(maxWidth: .infinity, alignment: .leading)
+    }
       .sheet(isPresented: $adding) {
         VStack(alignment: .leading, spacing: 12) {
           Text("添加 Hugging Face 模型").font(.headline)
@@ -257,24 +276,104 @@ struct ModelSettingsView: View {
       }
   }
 
-  private func sizeText(_ model: LibraryModel) -> String {
-    guard let files = FileManager.default.enumerator(
-      at: model.location, includingPropertiesForKeys: [.fileSizeKey])
-    else { return "" }
-    var total: Int64 = 0
-    for case let url as URL in files {
-      total += Int64((try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0)
-    }
-    return total > 0 ? ByteCountFormatter.string(fromByteCount: total, countStyle: .file) : ""
+  private func modelRow(_ role: ModelRole) -> some View {
+    let models = settings.entries.filter { $0.role == role }
+    return HStack(spacing: 12) {
+      Image(systemName: role == .speech ? "waveform" : "text.alignleft")
+        .font(.title3.weight(.medium))
+        .foregroundStyle(Color.accentColor)
+        .frame(width: 32, height: 32)
+        .background(Color.accentColor.opacity(0.09), in: RoundedRectangle(cornerRadius: 8))
+        .accessibilityHidden(true)
+      Text(role.title).fontWeight(.medium).fixedSize()
+      Spacer(minLength: 0)
+      if models.isEmpty {
+        Text("暂无可选模型").foregroundStyle(.secondary)
+      } else {
+        Picker(role.title, selection: Binding(
+          get: { settings.choices[role] ?? "" }, set: { settings.choices[role] = $0 })
+        ) {
+          ForEach(models) { model in Text(model.name).tag(model.id) }
+        }
+        .labelsHidden()
+        .disabled(settings.running)
+        if let model = selectedModels.first(where: { $0.role == role }) {
+          statusIcon(for: model)
+        }
+      }
+    }.padding(.vertical, 12)
   }
 
-  private func state(_ model: LibraryModel) -> String {
-    if ModelLibrary.selectedID(model.role) == model.id && ModelLibrary.installed(model.location) {
-      return " · 使用中"
+  private var preparation: some View {
+    VStack(alignment: .leading, spacing: 8) {
+      HStack {
+        if settings.running && settings.progress == nil {
+          ProgressView().controlSize(.small)
+        }
+        if !settings.message.isEmpty {
+          Text(settings.message).font(.callout).foregroundStyle(.secondary)
+            .textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+        }
+        Spacer(minLength: 8)
+        if settings.operation == .preparing {
+          Button("取消准备") { settings.cancel() }.fixedSize()
+        } else {
+          Button(applyTitle) { settings.apply(owner) }
+            .buttonStyle(.borderedProminent)
+            .disabled(settings.running || allActive || selectedModels.count != ModelRole.allCases.count)
+        }
+      }
+      if let value = settings.progress {
+        HStack {
+          ProgressView(value: value)
+          Text(value, format: .percent.precision(.fractionLength(0)))
+            .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+        }
+      }
     }
-    if ModelLibrary.installed(model.location) { return " · 已下载" }
-    return ""
   }
+
+  private var library: some View {
+    VStack(alignment: .leading, spacing: 9) {
+      HStack {
+        Text("模型库").font(.headline)
+        Spacer()
+        Menu("添加模型") {
+          Button("从 Hugging Face 添加…") { adding = true }
+          ForEach(ModelRole.allCases, id: \.self) { role in
+            Button("导入\(role.title)文件夹…") { pickFolder(role) }
+          }
+        }.fixedSize()
+        Menu("清单") {
+          Button("编辑本地清单…") {
+            NSWorkspace.shared.open(
+              [ModelLibrary.catalog],
+              withApplicationAt: URL(fileURLWithPath: "/System/Applications/TextEdit.app"),
+              configuration: .init())
+          }
+          Button("重新读取") { settings.reload() }
+        }.fixedSize()
+      }.disabled(settings.running)
+      let installed = settings.entries.filter { settings.installedSizes[$0.id] != nil }
+      if !installed.isEmpty {
+        GroupBox {
+          VStack(alignment: .leading, spacing: 0) {
+            ForEach(installed) { model in
+              if model.id != installed.first?.id { Divider() }
+              HStack {
+                Text(model.name).lineLimit(1).truncationMode(.middle).help(model.name)
+                Spacer()
+                Text(settings.installedSizes[model.id] ?? "")
+                  .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                Button("移除…") { removing = model }
+              }.padding(.vertical, 8)
+            }
+          }.padding(.horizontal, 10)
+        }.disabled(settings.running)
+      }
+    }
+  }
+
   private func pickFolder(_ role: ModelRole) {
     let panel = NSOpenPanel()
     panel.canChooseFiles = false

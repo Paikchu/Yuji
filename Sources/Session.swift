@@ -46,20 +46,12 @@ private enum CapturePurpose {
   private let edits = CorrectionTracker()
   private var keysInstalled = false
   @Published var permissionsReady = false
-  @Published var lastResult = ""
-  @Published var notice = ""
   var busy: Bool { modelSettings.running || selectionTask != nil || active != nil || working != nil }
   func applicationDidFinishLaunching(_ notification: Notification) {
-    let handoff =
-      ProcessInfo.processInfo.environment["YUJI_UPGRADE_DRAFT_BOARD"]
-      ?? UserDefaults.standard.string(forKey: "updateDraftHandoff")
-    UserDefaults.standard.removeObject(forKey: "updateDraftHandoff")
-    if let name = handoff,
-      name.hasPrefix("local.yuji.upgrade.")
-    {
-      let transfer = NSPasteboard(name: .init(name))
-      lastResult = transfer.string(forType: .string) ?? ""
-      transfer.releaseGlobally()
+    // An update from an older version can leave a temporary draft pasteboard.
+    if let name = UserDefaults.standard.string(forKey: "updateDraftHandoff") {
+      if name.hasPrefix("local.yuji.upgrade.") { NSPasteboard(name: .init(name)).releaseGlobally() }
+      UserDefaults.standard.removeObject(forKey: "updateDraftHandoff")
     }
     status = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
     let menuIcon = Bundle.main.url(forResource: "MenuBarIcon", withExtension: "svg")
@@ -317,13 +309,12 @@ private enum CapturePurpose {
         guard let self, let s else { return }
         self.overlay.bar.meter(s.stream.level())
         ticks += 1
-        if ticks % 24 == 0, let audio = s.stream.chunk(final: false) { self.enqueue(audio, s) }
+        if ticks % 6 == 0, let audio = s.stream.chunk(final: false) { self.enqueue(audio, s) }
       }
     }
     RunLoop.main.add(meter!, forMode: .common)
   }
   private func enqueue(_ audio: [Float], _ s: Capture) {
-    guard !audio.isEmpty else { return }
     let previous = s.pipeline
     let engine = speech
     var words = s.vocab.recognitionTerms(app: s.app, context: s.recognitionContext)
@@ -354,13 +345,8 @@ private enum CapturePurpose {
       if let tail = s.stream.chunk(final: true) { self.enqueue(tail, s) }
       let parts = try await s.pipeline?.value ?? []
       try Task.checkCancellation()
-      guard let primary = parts.max(by: { $0.text.count < $1.text.count }) else {
-        throw VoiceError("没有听到清晰的人声。")
-      }
-      let sourceText = parts.map(\.text).joined(separator: " ")
-      let names = Array(s.vocab.ranked(for: s.app, text: sourceText).prefix(64).map(\.word))
-      let raw = Transcript(
-        text: BilingualText.canonicalTerms(sourceText, terms: names), language: primary.language)
+      let raw = try Transcript.joined(parts)
+      let sourceText = raw.text
       switch s.purpose {
       case .command(let skills):
         let route = (try? await self.writer.matchSkill(raw.text, in: skills)) ?? .rewrite
@@ -459,8 +445,6 @@ private enum CapturePurpose {
   ) async throws {
     try Task.checkCancellation()
     if let record { lexicon.saveDraft(text, id: record) }
-    lastResult = text
-    notice = ""
     let delivery: DraftDelivery
     if let learn, learn != .rewrite {
       delivery = try await DraftDelivery.deliver(text)
@@ -489,7 +473,6 @@ private enum CapturePurpose {
     scheduleIdle()
   }
   private func show(message: String) {
-    notice = message
-    overlay.showNotice(message.count <= 16 ? message : "本次输入未完成，详情见菜单栏")
+    overlay.showNotice(message)
   }
 }

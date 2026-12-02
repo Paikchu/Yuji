@@ -268,7 +268,7 @@ final class VoiceOverlay {
     case .pasteRequested: showNotice("已请求粘贴，可在识别历史查看")
     case .copied: showNotice("成稿已复制到剪贴板")
     case .clipboardChanged: showNotice("剪贴板已更改，可在识别历史查看")
-    case .copyFailed: showNotice("复制失败，可从菜单栏取回成稿")
+    case .copyFailed: showNotice("未能复制到剪贴板")
     }
   }
   func showNotice(_ message: String) {

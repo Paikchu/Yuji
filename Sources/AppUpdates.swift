@@ -105,12 +105,6 @@ import Sparkle
   }
   func updaterWillRelaunchApplication(_ updater: SPUUpdater) {
     relaunching = true
-    guard !owner.lastResult.isEmpty else { return }
-    let name = "local.yuji.upgrade." + UUID().uuidString
-    let board = NSPasteboard(name: .init(name))
-    if board.setString(owner.lastResult, forType: .string) {
-      UserDefaults.standard.set(name, forKey: "updateDraftHandoff")
-    }
   }
   func updater(
     _ updater: SPUUpdater, didFinishUpdateCycleFor updateCheck: SPUUpdateCheck, error: Error?

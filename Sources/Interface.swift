@@ -10,7 +10,6 @@ enum SettingsPane: String, CaseIterable, Identifiable {
   case skills = "我的技能"
   case dictionary = "个人词典"
   case history = "识别历史"
-  case result = "上次成稿"
 
   var id: Self { self }
   var symbol: String {
@@ -21,7 +20,6 @@ enum SettingsPane: String, CaseIterable, Identifiable {
     case .skills: "sparkles"
     case .dictionary: "text.book.closed"
     case .history: "clock.arrow.circlepath"
-    case .result: "doc.text"
     }
   }
 }
@@ -151,8 +149,6 @@ private struct SettingsView: View {
       DictionaryView(store: owner.lexicon)
     case .history:
       HistoryView(store: owner.lexicon)
-    case .result:
-      ResultView(owner: owner)
     }
   }
 }
@@ -199,25 +195,6 @@ struct HelpView: View {
       }
       Button("更改快捷键…", action: onEditShortcuts)
     }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).padding(24)
-  }
-}
-struct ResultView: View {
-  @ObservedObject var owner: VoiceApp
-  var body: some View {
-    VStack(alignment: .leading, spacing: 12) {
-      if !owner.notice.isEmpty { Text(owner.notice).foregroundStyle(.secondary) }
-      ScrollView {
-        Text(owner.lastResult.isEmpty ? "还没有成稿" : owner.lastResult).textSelection(.enabled).frame(
-          maxWidth: .infinity, alignment: .leading)
-      }.frame(maxHeight: .infinity)
-      HStack {
-        Spacer()
-        Button("复制成稿") {
-          NSPasteboard.general.clearContents()
-          NSPasteboard.general.setString(owner.lastResult, forType: .string)
-        }.disabled(owner.lastResult.isEmpty)
-      }
-    }.padding(20)
   }
 }
 struct HistoryView: View {

@@ -14,27 +14,25 @@ struct Evaluation {
       let terms = entry["terms"] as? [String] ?? []
       let samples = try Microphone.file(URL(fileURLWithPath: file))
       let start = now()
-      let transcript = try await asr.read(samples, terms: terms)
+      let transcript = try await readRecording(samples, using: asr, terms: terms)
       let mid = now()
       let mode = VoiceMode(rawValue: entry["mode"] as? String ?? "dictate") ?? .dictate
-      let normalized = Transcript(
-        text: BilingualText.canonicalTerms(transcript.text, terms: terms),
-        language: transcript.language)
       let result: String
-      if normalized.text.isEmpty || entry["rawOnly"] as? Bool == true {
-        result = normalized.text
+      if transcript.text.isEmpty || entry["rawOnly"] as? Bool == true {
+        result = transcript.text
       } else if mode == .rewrite {
         guard let source = entry["source"] as? String, !source.isEmpty else {
           throw VoiceError("改写需要清单中的 source 原文。")
         }
-        result = try await writer.rewrite(source, instruction: normalized.text)
+        result = try await writer.rewrite(source, instruction: transcript.text)
       } else {
-        result = try await writer.write(normalized, mode: mode, hints: terms.joined(separator: ", "))
+        result = try await writer.write(transcript, mode: mode,
+          hints: terms.isEmpty ? "" : "Preferred spellings: " + terms.joined(separator: ", "))
       }
       let rec: [String: Any] = [
         "file": file, "tag": entry["tag"] ?? "", "mode": mode.rawValue, "lang": transcript.language,
         "raw": transcript.text, "text": result, "asr_s": mid - start, "total_s": now() - start,
-        "audio_s": Double(samples.count) / 16000,
+        "audio_s": Double(samples.count) / Double(AudioStream.sampleRate),
       ]
       let json = try JSONSerialization.data(withJSONObject: rec, options: [.sortedKeys])
       FileHandle.standardOutput.write(json)
@@ -43,6 +41,24 @@ struct Evaluation {
     await asr.releaseModels()
     await writer.releaseModels()
   }
+}
+
+// Replay the same chunking used by the recording timer, without waiting for the microphone.
+private func readRecording(_ samples: [Float], using speech: SpeechEngine, terms: [String]) async throws -> Transcript {
+  let stream = AudioStream()
+  let blockSize = AudioStream.sampleRate / 10
+  var parts: [Transcript] = []
+  func recognize(_ audio: [Float]) async throws {
+    let transcript = try await speech.read(audio, terms: terms)
+    if !transcript.text.isEmpty { parts.append(transcript) }
+  }
+  for start in stride(from: 0, to: samples.count, by: blockSize) {
+    let end = min(start + blockSize, samples.count)
+    samples[start..<end].withUnsafeBufferPointer { stream.append($0) }
+    if end < samples.count, let audio = stream.chunk(final: false) { try await recognize(audio) }
+  }
+  if let tail = stream.chunk(final: true) { try await recognize(tail) }
+  return parts.isEmpty ? Transcript(text: "", language: "") : try Transcript.joined(parts)
 }
 
 @MainActor final class OverlayReplay: NSObject, NSApplicationDelegate {
@@ -149,7 +165,7 @@ enum SkillMatchingCheck {
     for scenario in fixture.cases {
       let request: String
       if let file = scenario.file {
-        request = try await speech.read(Microphone.file(URL(fileURLWithPath: file)),
+        request = try await readRecording(Microphone.file(URL(fileURLWithPath: file)), using: speech,
           terms: Array(skills.prefix(12).map(\.name))).text
       } else {
         request = scenario.request
