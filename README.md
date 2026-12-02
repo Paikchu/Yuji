@@ -32,4 +32,6 @@
 
 [下载语记](https://github.com/Paikchu/Yuji/releases/latest/download/Yuji-arm64.dmg)，把它拖进「应用程序」。首次打开时，按引导允许麦克风和辅助功能，下载约 3 GB 的离线模型。准备好后，打开一个输入框，按下 <kbd>Fn</kbd>，说出第一句话。
 
+使用默认快捷键时，请在「系统设置 → 键盘」中，将「按下 🌐 键时」（或「按下 Fn 键时」）设为「不执行任何操作」，避免触发系统听写或表情面板。
+
 开发与评测可查阅[100 条听写复测手册](Verification/ASR100/RUNBOOK.md)和[v1.0.12 的实测结果](Verification/ASR100/baseline-v1.0.12/report.md)。

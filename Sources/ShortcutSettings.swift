@@ -10,6 +10,7 @@ struct ShortcutSettings: View {
         ShortcutRow(keys: keys, action: .voice(mode), shortcut: keys.bindings[mode])
         Divider()
       }
+      if keys.usesFn { FnKeyHint() }
       HStack {
         if let restoreConflict {
           Text("请先移除「\(restoreConflict)」占用的快捷键。").font(.caption).foregroundStyle(.red)
@@ -19,6 +20,19 @@ struct ShortcutSettings: View {
       }
       Spacer(minLength: 0)
     }.padding(20)
+  }
+}
+
+struct FnKeyHint: View {
+  var body: some View {
+    VStack(alignment: .leading, spacing: 5) {
+      Text("将「按下 🌐 键时」（部分键盘显示为「按下 Fn 键时」）设为「不执行任何操作」，以免触发系统听写或表情面板。")
+        .foregroundStyle(.secondary)
+        .fixedSize(horizontal: false, vertical: true)
+      Link("打开「系统设置」中的「键盘」",
+        destination: URL(string: "x-apple.systempreferences:com.apple.Keyboard-Settings.extension")!)
+    }
+    .font(.callout)
   }
 }
 

@@ -1,5 +1,6 @@
 import AppKit
 import Combine
+import IOKit.hidsystem
 
 @MainActor final class Hotkeys: ObservableObject {
   enum Editor: Equatable {
@@ -9,14 +10,19 @@ import Combine
     case conflict(ShortcutAction, with: ShortcutAction)
   }
 
+  private enum PressedKey: Hashable {
+    case keyboard(CGKeyCode)
+    case media(Int)
+  }
+
   @Published private(set) var bindings: ShortcutBindings
   @Published private(set) var editor = Editor.idle
+  @Published private(set) var usesFn = false
   let skills: SkillStore
   var toggle: (ShortcutAction) -> Void = { _ in }
 
   private var routes: [Shortcut: ShortcutAction] = [:]
   private var registeredKeys: Set<CGKeyCode> = []
-  private var usesFn = false
   private var skillChanges: AnyCancellable?
   var cancel: () -> Bool = { false }
   var bindingsChanged: () -> Void = {}
@@ -25,8 +31,9 @@ import Combine
   private let preference = "voiceShortcuts"
   private var tap: CFMachPort?
   private var localMonitor: Any?
+  private static let systemDefined = CGEventType(rawValue: UInt32(NX_SYSDEFINED))!
   private var held: Set<ShortcutModifier> = []
-  private var pressed: Set<CGKeyCode> = []
+  private var pressed: Set<PressedKey> = []
   private var swallowed: Set<CGKeyCode> = []
   private var modifiersUsed = false
   private var recordedKey: Shortcut?
@@ -73,7 +80,7 @@ import Combine
     editor = .recording(mode)
     if tap == nil {
       localMonitor = NSEvent.addLocalMonitorForEvents(
-        matching: [.flagsChanged, .keyDown, .keyUp]
+        matching: [.flagsChanged, .keyDown, .keyUp, .systemDefined]
       ) { [weak self] event in
         guard let cg = event.cgEvent else { return event }
         return self?.handle(cg.type, cg) == true ? nil : event
@@ -169,25 +176,48 @@ import Combine
     return false
   }
 
-  private func modifier(_ modifier: ShortcutModifier, down: Bool) -> Bool {
+  private static let modifierFamilies: [(CGEventFlags, Set<ShortcutModifier>)] = [
+    (.maskCommand, [.leftCommand, .rightCommand]), (.maskControl, [.leftControl, .rightControl]),
+    (.maskAlternate, [.leftOption, .rightOption]), (.maskShift, [.leftShift, .rightShift]),
+  ]
+
+  private func activeModifiers(in flags: CGEventFlags) -> Set<ShortcutModifier>? {
+    var modifiers = held
+    // Function and arrow keys may carry the Fn flag even when physical Fn is up.
+    for modifier in ShortcutModifier.allCases
+    where modifier != .fn && flags.contains(modifier.flag) {
+      modifiers.insert(modifier)
+    }
+    for (flag, sides) in Self.modifierFamilies where flags.contains(flag) && modifiers.isDisjoint(with: sides) {
+      return nil
+    }
+    return modifiers
+  }
+
+  private func modifier(_ modifier: ShortcutModifier, flags: CGEventFlags) -> Bool {
     let capture = recording
-    if down {
+    if flags.contains(modifier.flag) {
       if held.isEmpty { modifiersUsed = !pressed.isEmpty }
       held.insert(modifier)
-    } else if held.contains(modifier) {
-      let chord = Shortcut(modifiers: held)
-      held.remove(modifier)
-      if !modifiersUsed {
+      if let modifiers = activeModifiers(in: flags) {
+        held = modifiers
+      } else {
         modifiersUsed = true
-        _ = perform(chord)
       }
+    } else if held.contains(modifier) {
+      let chord = modifiersUsed ? nil : activeModifiers(in: flags)
+      held.remove(modifier)
+      modifiersUsed = true
+      if let chord { _ = perform(Shortcut(modifiers: chord)) }
     }
     // Command, Option, Shift and Control must still reach the foreground app.
     return modifier == .fn && (capture || usesFn)
   }
 
   private func keyDown(_ key: CGKeyCode, flags: CGEventFlags, repeated: Bool) -> Bool {
-    if repeated || !pressed.insert(key).inserted { return swallowed.contains(key) || recording }
+    if repeated || !pressed.insert(.keyboard(key)).inserted {
+      return swallowed.contains(key) || recording
+    }
     modifiersUsed = true
     let consume: Bool
     if key == 53 {
@@ -201,30 +231,32 @@ import Combine
       guard recording || registeredKeys.contains(key) else {
         return false
       }
-      var modifiers = held
-      // Some keyboards and synthesized shortcuts put modifiers only on the key event.
-      for modifier in ShortcutModifier.allCases
-      where modifier != .fn && flags.contains(modifier.flag) {
-        modifiers.insert(modifier)
-      }
-      let shortcut = Shortcut(modifiers: modifiers, key: key)
+      let shortcut = activeModifiers(in: flags).map { Shortcut(modifiers: $0, key: key) }
       if recording {
         if pressed.count == 1 { recordedKey = shortcut } else { recordedKey = nil }
         consume = true
       } else {
-        let families: [(CGEventFlags, Set<ShortcutModifier>)] = [
-          (.maskCommand, [.leftCommand, .rightCommand]),
-          (.maskControl, [.leftControl, .rightControl]),
-          (.maskAlternate, [.leftOption, .rightOption]), (.maskShift, [.leftShift, .rightShift]),
-        ]
-        let unknownSide = families.contains {
-          flags.contains($0.0) && modifiers.isDisjoint(with: $0.1)
-        }
-        consume = !unknownSide && perform(shortcut)
+        consume = shortcut.map(perform) ?? false
       }
     }
     if consume { swallowed.insert(key) }
     return consume
+  }
+
+  private func updateMediaKey(_ event: CGEvent) {
+    guard let media = NSEvent(cgEvent: event),
+      media.subtype.rawValue == NX_SUBTYPE_AUX_CONTROL_BUTTONS else { return }
+    // Auxiliary key events pack the key type and its up/down transition into data1.
+    let key = PressedKey.media(media.data1 >> 16)
+    switch (media.data1 >> 8) & 0xff {
+    case Int(NX_KEYDOWN):
+      pressed.insert(key)
+    case Int(NX_KEYUP):
+      pressed.remove(key)
+    default: return
+    }
+    modifiersUsed = true
+    recordedKey = nil
   }
 
   func handle(_ type: CGEventType, _ event: CGEvent) -> Bool {
@@ -238,7 +270,7 @@ import Combine
     switch type {
     case .flagsChanged:
       if let mod = ShortcutModifier(rawValue: key) {
-        return modifier(mod, down: event.flags.contains(mod.flag))
+        return modifier(mod, flags: event.flags)
       }
       // Caps Lock sends a lock-state transition for each press.
       if key == 57 {
@@ -250,12 +282,15 @@ import Combine
         key, flags: event.flags, repeated: event.getIntegerValueField(.keyboardEventAutorepeat) != 0
       )
     case .keyUp:
-      pressed.remove(key)
+      pressed.remove(.keyboard(key))
+      modifiersUsed = true
       let consume = swallowed.remove(key) != nil || recording
       if recordedKey?.key == key, let shortcut = recordedKey, case .recording(let mode) = editor {
         accept(shortcut, for: mode)
       }
       return consume
+    case Self.systemDefined:
+      updateMediaKey(event)
     case .leftMouseDown, .rightMouseDown, .otherMouseDown:
       modifiersUsed = true
     default: break
@@ -266,7 +301,8 @@ import Combine
   func install() -> Bool {
     if tap != nil { return true }
     let events: [CGEventType] = [
-      .flagsChanged, .keyDown, .keyUp, .leftMouseDown, .rightMouseDown, .otherMouseDown,
+      .flagsChanged, .keyDown, .keyUp, Self.systemDefined,
+      .leftMouseDown, .rightMouseDown, .otherMouseDown,
     ]
     let mask = events.reduce(CGEventMask(0)) { $0 | (1 << $1.rawValue) }
     // Read Fn before macOS handles Globe, with the session tap as a fallback.

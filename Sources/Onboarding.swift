@@ -215,7 +215,7 @@ struct OnboardingView: View {
     case .dictionary:
       lesson { DictionaryDemo() }
     case .permissions:
-      setup { PermissionSetup(owner: owner) }
+      setup { PermissionSetup(owner: owner, usesFn: keys.usesFn) }
     case .models:
       setup(caption: modelsReady ? nil : "约 3 GB，下载后可断网使用。") {
         ModelSetup(owner: owner, settings: settings, ready: modelsReady)
@@ -584,6 +584,7 @@ private struct DictionaryDemo: View {
 
 private struct PermissionSetup: View {
   @ObservedObject var owner: VoiceApp
+  let usesFn: Bool
   @State private var mic = false
   @State private var accessibility = false
 
@@ -597,6 +598,7 @@ private struct PermissionSetup: View {
         icon: "accessibility", title: "辅助功能", caption: "把成稿写进光标处",
         granted: accessibility
       ) { owner.allowAX() }
+      if usesFn { FnKeyHint() }
     }
     .task {
       owner.checkPermissions()

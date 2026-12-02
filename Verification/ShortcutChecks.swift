@@ -1,4 +1,5 @@
 import AppKit
+import IOKit.hidsystem
 
 @main struct ShortcutChecks {
   @MainActor static func main() {
@@ -25,6 +26,14 @@ import AppKit
     func mod(_ modifier: ShortcutModifier, _ down: Bool) {
       _ = send(.flagsChanged, modifier.rawValue, down ? modifier.flag : [])
     }
+    func volume(_ down: Bool) {
+      let state = down ? NX_KEYDOWN : NX_KEYUP
+      let event = NSEvent.otherEvent(
+        with: .systemDefined, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: 0,
+        context: nil, subtype: Int16(NX_SUBTYPE_AUX_CONTROL_BUTTONS),
+        data1: Int(NX_KEYTYPE_SOUND_UP) << 16 | Int(state) << 8, data2: -1)!.cgEvent!
+      precondition(!keys.handle(event.type, event))
+    }
     func tap(_ code: CGKeyCode, _ expected: Bool) {
       precondition(send(.keyDown, code) == expected)
       precondition(send(.keyUp, code) == expected)
@@ -37,6 +46,25 @@ import AppKit
 
     mod(.fn, true)
     expect([])
+    mod(.fn, false)
+    expect([.voice(.dictate)])
+    mod(.fn, true)
+    volume(true)
+    volume(false)
+    mod(.fn, false)
+    volume(true)
+    mod(.fn, true)
+    mod(.fn, false)
+    volume(false)
+    expect([])
+    // Shift was already down when the tap started. Its side may be unknown.
+    for shift in [CGEventFlags.maskShift, .maskShift.union(ShortcutModifier.leftShift.flag)] {
+      _ = send(.flagsChanged, 63, shift.union(.maskSecondaryFn))
+      _ = send(.flagsChanged, 63, shift)
+      mod(.leftShift, false)
+      expect(shift == .maskShift ? [] : [.voice(.translate)])
+    }
+    mod(.fn, true)
     mod(.fn, false)
     expect([.voice(.dictate)])
     mod(.fn, true)
