@@ -1,0 +1,20 @@
+{
+  "asset": {
+    "digest": "sha256:2b737d40cba90885c57be35dc81264ec1f9e4403f7b9cb16dcde651ae71a9fde",
+    "name": "Yuji-update.zip",
+    "size": 8227286,
+    "url": "https://github.com/Paikchu/Yuji/releases/download/v1.0.12/Yuji-update.zip"
+  },
+  "name": "v1.0.12",
+  "published_at": "2026-12-01T17:53:41Z",
+  "url": "https://github.com/Paikchu/Yuji/releases/tag/v1.0.12",
+  "source_commit": "48217469c70f52162bb853824c5d05c37b944c28",
+  "executable_sha256": "cd5cd3e50e48ec655363e7d8485c4670e6ec788df2b67057a08450959b05ed9c",
+  "codesign_verify_deep_strict": true,
+  "remote_main_marker": {
+    "tag": "benchmark/asr100-20261202",
+    "object": "29cdd7fa0b8fb182d02de684edcc67f5ba6286ff",
+    "commit": "faf2cf7d1e72ad063e3d4e15171c3eef9a7afab6",
+    "url": "https://github.com/Paikchu/Yuji/tree/benchmark/asr100-20261202"
+  }
+}

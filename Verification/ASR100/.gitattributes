@@ -1,0 +1,3 @@
+human-audio.zip binary
+cases.jsonl text eol=lf
+*.csv text eol=lf

@@ -31,3 +31,5 @@
 语音识别、翻译、改写和自定义技能都在本机运行。语记只在本机保存识别文本，不保留录音，也无需注册账号。
 
 [下载语记](https://github.com/Paikchu/Yuji/releases/latest/download/Yuji-arm64.dmg)，把它拖进「应用程序」。首次打开时，按引导允许麦克风和辅助功能，下载约 3 GB 的离线模型。准备好后，打开一个输入框，按下 <kbd>Fn</kbd>，说出第一句话。
+
+开发与评测可查阅[100 条听写复测手册](Verification/ASR100/RUNBOOK.md)和[v1.0.12 的实测结果](Verification/ASR100/baseline-v1.0.12/report.md)。
