@@ -20,7 +20,13 @@ import zipfile
 from score import ROOT, RULES, load_cases, score_run, write_json
 
 INTERVAL = 0.025
-PROFILE = 'whole-file-dictate-v1'
+PROFILE = 'file-dictate-empty-lexicon-v2'
+RELEASE_PIPELINES = {
+    'cd5cd3e50e48ec655363e7d8485c4670e6ec788df2b67057a08450959b05ed9c':
+        'whole-file ASR, conditional writer (v1.0.12)',
+    'f6cde44aaa5440dfdb3a5849768811c6c7831f5edc51d6cd5067d6da2b1ef1c0':
+        '100 ms file replay, WebRTC VAD, speech classification, prompted writer (v1.0.13)',
+}
 CPU = ctypes.c_double * 2
 MEMORY = ctypes.c_uint64 * 3
 
@@ -157,6 +163,7 @@ def main():
     parser.add_argument('--app',type=Path,required=True)
     parser.add_argument('--out',type=Path,required=True,help='新建的结果目录')
     parser.add_argument('--timeout',type=float,default=240,help='单条长时间无输出的超时秒数')
+    parser.add_argument('--capture-only',action='store_true',help='仅采集原始数据，随后使用同一评分器离线计分')
     args=parser.parse_args()
     app = args.app.resolve()
     with (app/'Contents/Info.plist').open('rb') as f:
@@ -165,13 +172,18 @@ def main():
     cases = load_cases()
     cases.sort(key=lambda c:(c['id']!='B074',hashlib.sha256(('asr100-v1/'+c['id']).encode()).digest()))
     order = [c['id'] for c in cases]
-    env = dict(profile=PROFILE, rules=RULES, bundle=info['CFBundleIdentifier'], version=info['CFBundleShortVersionString'],
-               build=info['CFBundleVersion'], executable_sha256=digest(binary), models=identify_models(app),
+    executable_hash = digest(binary)
+    env = dict(profile=PROFILE, rules=None if args.capture_only else RULES,
+               pipeline=RELEASE_PIPELINES.get(executable_hash, 'app-defined; inspect executable source'),
+               warmup='first case B074, fresh process, OS file cache uncontrolled', dictionary='empty',
+               bundle=info['CFBundleIdentifier'], version=info['CFBundleShortVersionString'],
+               build=info['CFBundleVersion'], executable_sha256=executable_hash, models=identify_models(app),
                os=command('sw_vers','-productVersion'), os_build=command('sw_vers','-buildVersion'),
                hardware=command('sysctl','-n','hw.model'), chip=command('sysctl','-n','machdep.cpu.brand_string'),
                logical_cpus=os.cpu_count(), ram_bytes=int(command('sysctl','-n','hw.memsize')), order=order,
                manifest_sha256=digest(ROOT/'cases.jsonl'), audio_zip_sha256=digest(ROOT/'audio.zip'),
-               score_sha256=digest(ROOT/'score.py'), runner_sha256=digest(Path(__file__)), probe_sha256=digest(ROOT/'probe.c'))
+               score_sha256=None if args.capture_only else digest(ROOT/'score.py'),
+               runner_sha256=digest(Path(__file__)), probe_sha256=digest(ROOT/'probe.c'))
     with tempfile.TemporaryDirectory(prefix='yuji-asr100-') as td:
         temp = Path(td)
         manifest = temp/'inputs.json'
@@ -182,11 +194,14 @@ def main():
         probe.sample_process.argtypes=[ctypes.c_int,ctypes.POINTER(ctypes.c_double),ctypes.POINTER(ctypes.c_uint64)]
         args.out.mkdir(parents=True,exist_ok=False)
         env.update(start_utc=datetime.datetime.now(datetime.UTC).isoformat(), loadavg_before=os.getloadavg(),
-                   power=command('pmset','-g','batt').splitlines()[0])
+                   power=command('pmset','-g','batt').splitlines()[0], thermal_before=command('pmset','-g','therm'))
         write_json(args.out/'environment.json',env)
         result = monitor(binary,manifest,order,args.out,probe,args.timeout)
         result['loadavg_after'] = os.getloadavg()
+        result['thermal_after'] = command('pmset','-g','therm')
         write_json(args.out/'resources.json',result)
+    if args.capture_only:
+        return 0 if result['complete'] and not result['timeout'] and result['peak_footprint_bytes'] else 1
     stats=score_run(args.out)
     print(json.dumps(dict(completed=result['outputs'], accuracy_pct=stats['overall']['accuracy_pct'],
                           wall_s=result['wall_s']), ensure_ascii=False))

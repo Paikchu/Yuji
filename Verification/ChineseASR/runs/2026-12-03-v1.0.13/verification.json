@@ -1,0 +1,48 @@
+{
+  "official_wenet": {
+    "yuji-aishell": "Overall -> 3.04 % N=104765 C=101991 S=2486 D=288 I=412",
+    "whisper-aishell": "Overall -> 33.21 % N=2346 C=1571 S=726 D=49 I=4"
+  },
+  "short_audio": {
+    "yuji-aishell": {
+      "short": 0,
+      "short_empty": 0
+    },
+    "whisper-aishell": {
+      "short": 0,
+      "short_empty": 0
+    },
+    "yuji-ascend": {
+      "short": 362,
+      "short_empty": 117
+    },
+    "whisper-ascend": {
+      "short": 14,
+      "short_empty": 1
+    }
+  },
+  "t2s_anchor": {
+    "yuji-aishell": {
+      "edits": 66,
+      "units": 2346,
+      "pct": 2.813299232736573
+    },
+    "whisper-aishell": {
+      "edits": 473,
+      "units": 2346,
+      "pct": 20.161977834612106
+    },
+    "yuji-ascend": {
+      "edits": 61,
+      "units": 508,
+      "pct": 12.007874015748031
+    },
+    "whisper-ascend": {
+      "edits": 166,
+      "units": 508,
+      "pct": 32.67716535433071
+    }
+  },
+  "reference_engine": "whisper.cpp 1.9.1",
+  "all_ids_and_edit_counts_verified": true
+}

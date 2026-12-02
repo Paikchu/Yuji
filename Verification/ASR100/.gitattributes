@@ -1,3 +1,6 @@
 human-audio.zip binary
 cases.jsonl text eol=lf
 *.csv text eol=lf
+# Markdown hard breaks inside quoted transcripts are part of the App's actual output.
+runs/**/cases.csv whitespace=-blank-at-eol
+runs/**/用例与结果.csv whitespace=-blank-at-eol

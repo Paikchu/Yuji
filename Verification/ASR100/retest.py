@@ -22,6 +22,8 @@ def main():
     parser.add_argument('--out', type=Path, help='新的结果目录，默认按时间创建')
     parser.add_argument('--baseline', type=Path, help='同机基线目录，用于生成 comparison.md')
     parser.add_argument('--chunks', action='store_true', help='附加 v1.0.12 专用切段复放')
+    parser.add_argument('--full',action='store_true',help='运行词典、无声、分段和独立编辑器中的实时会话')
+    parser.add_argument('--packages',type=Path,help='可复用的 Xcode 源包目录')
     args = parser.parse_args()
     app = args.app.resolve()
     if not (app/'Contents/Info.plist').is_file():
@@ -48,19 +50,30 @@ def main():
     if not (out/'summary.json').is_file():
         return status or 1
     stats = json.loads((out/'summary.json').read_text())['overall']
-    if status or stats['status'] != {'ok': 100}:
+    if status:
         export(out)
         print('本轮结果不完整，详见用例与结果.csv 和 stderr.log。', file=sys.stderr)
         return status or 1
     if args.chunks:
         subprocess.run([sys.executable, ROOT/'replay_chunks.py', '--app', app, '--run', out], check=True)
+    if args.full:
+        tag = 'v'+plistlib.loads((app/'Contents/Info.plist').read_bytes())['CFBundleShortVersionString']
+        subprocess.run([sys.executable,ROOT/'functional.py','--app',app,'--source',tag,
+                        '--out',out/'functional'], check=True)
+        cmd = [sys.executable,ROOT/'interaction.py','--app',app,'--source',tag,
+               '--work',ROOT.parents[1]/'.build-local/asr100/session-probe'/tag,'--out',out/'interaction']
+        if args.packages:
+            cmd += ['--packages',args.packages]
+        subprocess.run(cmd,check=True)
+        subprocess.run([sys.executable,ROOT/'release_placement.py','--app',app,'--out',out/'release-device'],check=True)
     export(out)
     if args.baseline:
         table = subprocess.check_output([sys.executable, ROOT/'compare.py', '--baseline', args.baseline,
                                          '--candidate', out], text=True)
         (out/'comparison.md').write_text(table)
-    print(f'100/100 条完成，中文明细见 {out / "用例与结果.csv"}')
-    return 0
+    success = stats['status'].get('ok',0)
+    print(f'{success}/100 条有非空结果，中文明细见 {out / "用例与结果.csv"}')
+    return 0 if success==100 else 1
 
 
 if __name__ == '__main__':

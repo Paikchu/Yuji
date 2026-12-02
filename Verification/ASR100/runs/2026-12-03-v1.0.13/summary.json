@@ -1,0 +1,2266 @@
+{
+  "rules": "asr100-function-v2",
+  "scorer_files": {
+    "score.py": "672e4ef5d84dd938f6f8cb9ee747f1714fe0114cd501fa9dcd2990a414509027",
+    "quality.py": "e8c1ba9cedb3b85fabe94958109e07fb396f25a7f84e7f785cd328784bb34b76",
+    "intent.json": "f762fff4fc52c8f50cc2e75f3afca10d1191496cee3e275b0ed6f7fecf76fee8",
+    "requirements.txt": "386421ecfa997e41ac7c293f5767dc09c70cf46b81138005763f317f4b7556cf"
+  },
+  "manifest_sha256": "d0d62773a4fa852bbb8ee6628dc01a31474eec4715f9c71b0a980cf78f21ba37",
+  "overall": {
+    "n": 100,
+    "status": {
+      "ok": 100
+    },
+    "units": 2852,
+    "edits": 325,
+    "substitutions": 232,
+    "deletions": 27,
+    "insertions": 66,
+    "mer_pct": 11.395511921458626,
+    "accuracy_pct": 88.60448807854138,
+    "macro_mer_pct": 16.728291275874753,
+    "exact": 36,
+    "mixed_english_wer_pct": 49.03225806451613,
+    "mixed_en_units": 155,
+    "mixed_en_edits": 76,
+    "final_gold_cases": 40,
+    "final_mer_pct": 33.881064162754306,
+    "terms_hit": 65,
+    "terms_n": 111,
+    "term_recall_pct": 58.55855855855856,
+    "final_terms_hit": 36,
+    "final_terms_n": 76,
+    "facts_ok": 6,
+    "facts_cases": 16,
+    "audio_s": 802.3113125,
+    "model_s": 174.89883029161138,
+    "asr_s": 42.22739374998491,
+    "weighted_rtf": 0.21799372334241066,
+    "p50_s": 1.4561553333187476,
+    "p95_s": 3.4191082083270885,
+    "warm_n": 99,
+    "warm_p50_s": 1.4561553333187476,
+    "warm_p95_s": 3.4191082083270885,
+    "rtf_p95": 0.5800747775158492,
+    "within_10pct": 62,
+    "speech_empty": 0,
+    "drafts_with_extra_number_candidates": 6,
+    "drafts_with_writer_added_numbers": 6,
+    "literal_facts_ok": 10,
+    "term_changes": {
+      "preserved": 35,
+      "repaired": 1,
+      "damaged": 1,
+      "missed": 39
+    },
+    "slot_changes": {
+      "preserved": 20,
+      "repaired": 0,
+      "damaged": 0,
+      "missed": 14
+    },
+    "mixed_aligned": {
+      "zh": {
+        "edits": 140,
+        "units": 1058,
+        "pct": 13.232514177693762
+      },
+      "en": {
+        "edits": 73,
+        "units": 155,
+        "pct": 47.096774193548384
+      },
+      "other": {
+        "edits": 0,
+        "units": 4,
+        "pct": 0.0
+      }
+    }
+  },
+  "language": {
+    "mixed": {
+      "n": 50,
+      "status": {
+        "ok": 50
+      },
+      "units": 1217,
+      "edits": 213,
+      "substitutions": 142,
+      "deletions": 19,
+      "insertions": 52,
+      "mer_pct": 17.502054231717338,
+      "accuracy_pct": 82.49794576828266,
+      "macro_mer_pct": 25.41315155833732,
+      "exact": 15,
+      "mixed_english_wer_pct": 49.03225806451613,
+      "mixed_en_units": 155,
+      "mixed_en_edits": 76,
+      "final_gold_cases": 20,
+      "final_mer_pct": 41.8212478920742,
+      "terms_hit": 32,
+      "terms_n": 67,
+      "term_recall_pct": 47.76119402985075,
+      "final_terms_hit": 22,
+      "final_terms_n": 53,
+      "facts_ok": 0,
+      "facts_cases": 6,
+      "audio_s": 341.201875,
+      "model_s": 77.93278958342853,
+      "asr_s": 17.18481179169612,
+      "weighted_rtf": 0.2284066861690855,
+      "p50_s": 1.367185833340045,
+      "p95_s": 2.816240749991266,
+      "warm_n": 50,
+      "warm_p50_s": 1.367185833340045,
+      "warm_p95_s": 2.816240749991266,
+      "rtf_p95": 0.5299169896666841,
+      "within_10pct": 26,
+      "speech_empty": 0,
+      "drafts_with_extra_number_candidates": 3,
+      "drafts_with_writer_added_numbers": 3,
+      "literal_facts_ok": 4,
+      "term_changes": {
+        "preserved": 21,
+        "repaired": 1,
+        "damaged": 1,
+        "missed": 30
+      },
+      "slot_changes": {
+        "preserved": 2,
+        "repaired": 0,
+        "damaged": 0,
+        "missed": 9
+      },
+      "mixed_aligned": {
+        "zh": {
+          "edits": 140,
+          "units": 1058,
+          "pct": 13.232514177693762
+        },
+        "en": {
+          "edits": 73,
+          "units": 155,
+          "pct": 47.096774193548384
+        },
+        "other": {
+          "edits": 0,
+          "units": 4,
+          "pct": 0.0
+        }
+      }
+    },
+    "zh": {
+      "n": 50,
+      "status": {
+        "ok": 50
+      },
+      "units": 1635,
+      "edits": 112,
+      "substitutions": 90,
+      "deletions": 8,
+      "insertions": 14,
+      "mer_pct": 6.850152905198777,
+      "accuracy_pct": 93.14984709480122,
+      "macro_mer_pct": 8.043430993412187,
+      "exact": 21,
+      "mixed_english_wer_pct": null,
+      "mixed_en_units": 0,
+      "mixed_en_edits": 0,
+      "final_gold_cases": 20,
+      "final_mer_pct": 27.00729927007299,
+      "terms_hit": 33,
+      "terms_n": 44,
+      "term_recall_pct": 75.0,
+      "final_terms_hit": 14,
+      "final_terms_n": 23,
+      "facts_ok": 6,
+      "facts_cases": 10,
+      "audio_s": 461.1094375,
+      "model_s": 96.96604070818285,
+      "asr_s": 25.042581958288793,
+      "weighted_rtf": 0.2102885623723172,
+      "p50_s": 1.5530564166838303,
+      "p95_s": 4.0735425833263434,
+      "warm_n": 49,
+      "warm_p50_s": 1.5530564166838303,
+      "warm_p95_s": 3.458656583330594,
+      "rtf_p95": 0.6320046350000718,
+      "within_10pct": 36,
+      "speech_empty": 0,
+      "drafts_with_extra_number_candidates": 3,
+      "drafts_with_writer_added_numbers": 3,
+      "literal_facts_ok": 6,
+      "term_changes": {
+        "preserved": 14,
+        "repaired": 0,
+        "damaged": 0,
+        "missed": 9
+      },
+      "slot_changes": {
+        "preserved": 18,
+        "repaired": 0,
+        "damaged": 0,
+        "missed": 5
+      },
+      "mixed_aligned": {
+        "zh": {
+          "edits": 0,
+          "units": 0,
+          "pct": null
+        },
+        "en": {
+          "edits": 0,
+          "units": 0,
+          "pct": null
+        },
+        "other": {
+          "edits": 0,
+          "units": 0,
+          "pct": null
+        }
+      }
+    }
+  },
+  "source": {
+    "ASCEND": {
+      "n": 35,
+      "status": {
+        "ok": 35
+      },
+      "units": 674,
+      "edits": 68,
+      "substitutions": 43,
+      "deletions": 10,
+      "insertions": 15,
+      "mer_pct": 10.089020771513352,
+      "accuracy_pct": 89.91097922848665,
+      "macro_mer_pct": 9.946072585882975,
+      "exact": 14,
+      "mixed_english_wer_pct": 28.985507246376812,
+      "mixed_en_units": 69,
+      "mixed_en_edits": 20,
+      "final_gold_cases": 0,
+      "final_mer_pct": null,
+      "terms_hit": 9,
+      "terms_n": 11,
+      "term_recall_pct": 81.81818181818181,
+      "final_terms_hit": 0,
+      "final_terms_n": 0,
+      "facts_ok": 0,
+      "facts_cases": 0,
+      "audio_s": 173.9103125,
+      "model_s": 46.565001416631276,
+      "asr_s": 9.935277375014266,
+      "weighted_rtf": 0.2677529627038723,
+      "p50_s": 1.3004882916575298,
+      "p95_s": 1.6487180833355524,
+      "warm_n": 35,
+      "warm_p50_s": 1.3004882916575298,
+      "warm_p95_s": 1.6487180833355524,
+      "rtf_p95": 0.6320046350000718,
+      "within_10pct": 25,
+      "speech_empty": 0,
+      "drafts_with_extra_number_candidates": 0,
+      "drafts_with_writer_added_numbers": 0,
+      "literal_facts_ok": 0,
+      "term_changes": {
+        "preserved": 0,
+        "repaired": 0,
+        "damaged": 0,
+        "missed": 0
+      },
+      "slot_changes": {
+        "preserved": 0,
+        "repaired": 0,
+        "damaged": 0,
+        "missed": 0
+      },
+      "mixed_aligned": {
+        "zh": {
+          "edits": 36,
+          "units": 438,
+          "pct": 8.219178082191782
+        },
+        "en": {
+          "edits": 20,
+          "units": 69,
+          "pct": 28.985507246376812
+        },
+        "other": {
+          "edits": 0,
+          "units": 0,
+          "pct": null
+        }
+      }
+    },
+    "FLEURS": {
+      "n": 15,
+      "status": {
+        "ok": 15
+      },
+      "units": 635,
+      "edits": 25,
+      "substitutions": 17,
+      "deletions": 2,
+      "insertions": 6,
+      "mer_pct": 3.937007874015748,
+      "accuracy_pct": 96.06299212598425,
+      "macro_mer_pct": 3.687719834742883,
+      "exact": 7,
+      "mixed_english_wer_pct": null,
+      "mixed_en_units": 0,
+      "mixed_en_edits": 0,
+      "final_gold_cases": 0,
+      "final_mer_pct": null,
+      "terms_hit": 13,
+      "terms_n": 15,
+      "term_recall_pct": 86.66666666666667,
+      "final_terms_hit": 0,
+      "final_terms_n": 0,
+      "facts_ok": 0,
+      "facts_cases": 0,
+      "audio_s": 199.24,
+      "model_s": 32.687359833245864,
+      "asr_s": 8.008342000015546,
+      "weighted_rtf": 0.16406022803275377,
+      "p50_s": 2.1347284999792464,
+      "p95_s": 3.458656583330594,
+      "warm_n": 15,
+      "warm_p50_s": 2.1347284999792464,
+      "warm_p95_s": 3.458656583330594,
+      "rtf_p95": 0.334420763883827,
+      "within_10pct": 13,
+      "speech_empty": 0,
+      "drafts_with_extra_number_candidates": 0,
+      "drafts_with_writer_added_numbers": 0,
+      "literal_facts_ok": 0,
+      "term_changes": {
+        "preserved": 0,
+        "repaired": 0,
+        "damaged": 0,
+        "missed": 0
+      },
+      "slot_changes": {
+        "preserved": 0,
+        "repaired": 0,
+        "damaged": 0,
+        "missed": 0
+      },
+      "mixed_aligned": {
+        "zh": {
+          "edits": 0,
+          "units": 0,
+          "pct": null
+        },
+        "en": {
+          "edits": 0,
+          "units": 0,
+          "pct": null
+        },
+        "other": {
+          "edits": 0,
+          "units": 0,
+          "pct": null
+        }
+      }
+    },
+    "noise": {
+      "n": 10,
+      "status": {
+        "ok": 10
+      },
+      "units": 247,
+      "edits": 45,
+      "substitutions": 31,
+      "deletions": 7,
+      "insertions": 7,
+      "mer_pct": 18.218623481781375,
+      "accuracy_pct": 81.78137651821862,
+      "macro_mer_pct": 19.990702851686834,
+      "exact": 0,
+      "mixed_english_wer_pct": 47.05882352941177,
+      "mixed_en_units": 17,
+      "mixed_en_edits": 8,
+      "final_gold_cases": 0,
+      "final_mer_pct": null,
+      "terms_hit": 7,
+      "terms_n": 8,
+      "term_recall_pct": 87.5,
+      "final_terms_hit": 0,
+      "final_terms_n": 0,
+      "facts_ok": 0,
+      "facts_cases": 0,
+      "audio_s": 73.96,
+      "model_s": 15.526592166657792,
+      "asr_s": 3.5626185833243653,
+      "weighted_rtf": 0.20993228997644395,
+      "p50_s": 1.3808845833409578,
+      "p95_s": 2.1550600833434146,
+      "warm_n": 10,
+      "warm_p50_s": 1.3808845833409578,
+      "warm_p95_s": 2.1550600833434146,
+      "rtf_p95": 0.6223074318908263,
+      "within_10pct": 5,
+      "speech_empty": 0,
+      "drafts_with_extra_number_candidates": 0,
+      "drafts_with_writer_added_numbers": 0,
+      "literal_facts_ok": 0,
+      "term_changes": {
+        "preserved": 0,
+        "repaired": 0,
+        "damaged": 0,
+        "missed": 0
+      },
+      "slot_changes": {
+        "preserved": 0,
+        "repaired": 0,
+        "damaged": 0,
+        "missed": 0
+      },
+      "mixed_aligned": {
+        "zh": {
+          "edits": 23,
+          "units": 95,
+          "pct": 24.210526315789473
+        },
+        "en": {
+          "edits": 9,
+          "units": 17,
+          "pct": 52.94117647058823
+        },
+        "other": {
+          "edits": 0,
+          "units": 0,
+          "pct": null
+        }
+      }
+    },
+    "tts": {
+      "n": 40,
+      "status": {
+        "ok": 40
+      },
+      "units": 1296,
+      "edits": 187,
+      "substitutions": 141,
+      "deletions": 8,
+      "insertions": 38,
+      "mer_pct": 14.429012345679013,
+      "accuracy_pct": 85.57098765432099,
+      "macro_mer_pct": 26.737344026088987,
+      "exact": 15,
+      "mixed_english_wer_pct": 69.56521739130434,
+      "mixed_en_units": 69,
+      "mixed_en_edits": 48,
+      "final_gold_cases": 40,
+      "final_mer_pct": 33.881064162754306,
+      "terms_hit": 36,
+      "terms_n": 77,
+      "term_recall_pct": 46.753246753246756,
+      "final_terms_hit": 36,
+      "final_terms_n": 76,
+      "facts_ok": 6,
+      "facts_cases": 16,
+      "audio_s": 355.201,
+      "model_s": 80.11987687507644,
+      "asr_s": 20.721155791630736,
+      "weighted_rtf": 0.22556208139919776,
+      "p50_s": 1.5264137083431706,
+      "p95_s": 4.424475708336104,
+      "warm_n": 39,
+      "warm_p50_s": 1.5264137083431706,
+      "warm_p95_s": 6.549612083326792,
+      "rtf_p95": 0.5286436801954926,
+      "within_10pct": 19,
+      "speech_empty": 0,
+      "drafts_with_extra_number_candidates": 6,
+      "drafts_with_writer_added_numbers": 6,
+      "literal_facts_ok": 10,
+      "term_changes": {
+        "preserved": 35,
+        "repaired": 1,
+        "damaged": 1,
+        "missed": 39
+      },
+      "slot_changes": {
+        "preserved": 20,
+        "repaired": 0,
+        "damaged": 0,
+        "missed": 14
+      },
+      "mixed_aligned": {
+        "zh": {
+          "edits": 81,
+          "units": 525,
+          "pct": 15.428571428571429
+        },
+        "en": {
+          "edits": 44,
+          "units": 69,
+          "pct": 63.768115942028984
+        },
+        "other": {
+          "edits": 0,
+          "units": 4,
+          "pct": 0.0
+        }
+      }
+    }
+  },
+  "scenario": {
+    "专业术语": {
+      "n": 12,
+      "status": {
+        "ok": 12
+      },
+      "units": 204,
+      "edits": 50,
+      "substitutions": 41,
+      "deletions": 1,
+      "insertions": 8,
+      "mer_pct": 24.50980392156863,
+      "accuracy_pct": 75.49019607843137,
+      "macro_mer_pct": 29.711221476894853,
+      "exact": 5,
+      "mixed_english_wer_pct": 77.27272727272727,
+      "mixed_en_units": 22,
+      "mixed_en_edits": 17,
+      "final_gold_cases": 12,
+      "final_mer_pct": 78.43137254901961,
+      "terms_hit": 18,
+      "terms_n": 32,
+      "term_recall_pct": 56.25,
+      "final_terms_hit": 18,
+      "final_terms_n": 32,
+      "facts_ok": 0,
+      "facts_cases": 0,
+      "audio_s": 63.945625,
+      "model_s": 18.841727749997517,
+      "asr_s": 3.699693458271213,
+      "weighted_rtf": 0.2946523354803009,
+      "p50_s": 1.4328712916467339,
+      "p95_s": 2.816240749991266,
+      "warm_n": 12,
+      "warm_p50_s": 1.4328712916467339,
+      "warm_p95_s": 2.816240749991266,
+      "rtf_p95": 0.41206989625001117,
+      "within_10pct": 5,
+      "speech_empty": 0,
+      "drafts_with_extra_number_candidates": 4,
+      "drafts_with_writer_added_numbers": 4,
+      "literal_facts_ok": 0,
+      "term_changes": {
+        "preserved": 18,
+        "repaired": 0,
+        "damaged": 0,
+        "missed": 14
+      },
+      "slot_changes": {
+        "preserved": 0,
+        "repaired": 0,
+        "damaged": 0,
+        "missed": 0
+      },
+      "mixed_aligned": {
+        "zh": {
+          "edits": 23,
+          "units": 84,
+          "pct": 27.38095238095238
+        },
+        "en": {
+          "edits": 11,
+          "units": 22,
+          "pct": 50.0
+        },
+        "other": {
+          "edits": 0,
+          "units": 0,
+          "pct": null
+        }
+      }
+    },
+    "姓名地名": {
+      "n": 3,
+      "status": {
+        "ok": 3
+      },
+      "units": 54,
+      "edits": 3,
+      "substitutions": 3,
+      "deletions": 0,
+      "insertions": 0,
+      "mer_pct": 5.555555555555555,
+      "accuracy_pct": 94.44444444444444,
+      "macro_mer_pct": 5.2631578947368425,
+      "exact": 1,
+      "mixed_english_wer_pct": 0.0,
+      "mixed_en_units": 2,
+      "mixed_en_edits": 0,
+      "final_gold_cases": 3,
+      "final_mer_pct": 5.555555555555555,
+      "terms_hit": 5,
+      "terms_n": 8,
+      "term_recall_pct": 62.5,
+      "final_terms_hit": 5,
+      "final_terms_n": 8,
+      "facts_ok": 0,
+      "facts_cases": 0,
+      "audio_s": 13.9225625,
+      "model_s": 4.473247916670516,
+      "asr_s": 1.0171434167132247,
+      "weighted_rtf": 0.3212948705865401,
+      "p50_s": 1.5839725416735746,
+      "p95_s": 1.5903755000035744,
+      "warm_n": 3,
+      "warm_p50_s": 1.5839725416735746,
+      "warm_p95_s": 1.5903755000035744,
+      "rtf_p95": 0.3568962648994831,
+      "within_10pct": 2,
+      "speech_empty": 0,
+      "drafts_with_extra_number_candidates": 0,
+      "drafts_with_writer_added_numbers": 0,
+      "literal_facts_ok": 0,
+      "term_changes": {
+        "preserved": 5,
+        "repaired": 0,
+        "damaged": 0,
+        "missed": 3
+      },
+      "slot_changes": {
+        "preserved": 0,
+        "repaired": 0,
+        "damaged": 0,
+        "missed": 0
+      },
+      "mixed_aligned": {
+        "zh": {
+          "edits": 0,
+          "units": 14,
+          "pct": 0.0
+        },
+        "en": {
+          "edits": 0,
+          "units": 2,
+          "pct": 0.0
+        },
+        "other": {
+          "edits": 0,
+          "units": 0,
+          "pct": null
+        }
+      }
+    },
+    "快速列举": {
+      "n": 4,
+      "status": {
+        "ok": 4
+      },
+      "units": 81,
+      "edits": 30,
+      "substitutions": 23,
+      "deletions": 0,
+      "insertions": 7,
+      "mer_pct": 37.03703703703704,
+      "accuracy_pct": 62.96296296296296,
+      "macro_mer_pct": 41.62019230769231,
+      "exact": 1,
+      "mixed_english_wer_pct": 50.0,
+      "mixed_en_units": 12,
+      "mixed_en_edits": 6,
+      "final_gold_cases": 4,
+      "final_mer_pct": 48.148148148148145,
+      "terms_hit": 7,
+      "terms_n": 12,
+      "term_recall_pct": 58.333333333333336,
+      "final_terms_hit": 7,
+      "final_terms_n": 12,
+      "facts_ok": 0,
+      "facts_cases": 1,
+      "audio_s": 17.2785,
+      "model_s": 7.325289916683687,
+      "asr_s": 1.3927859166869894,
+      "weighted_rtf": 0.4239540421149803,
+      "p50_s": 1.701449208339909,
+      "p95_s": 2.178958791657351,
+      "warm_n": 4,
+      "warm_p50_s": 1.701449208339909,
+      "warm_p95_s": 2.178958791657351,
+      "rtf_p95": 0.4772335245166881,
+      "within_10pct": 1,
+      "speech_empty": 0,
+      "drafts_with_extra_number_candidates": 2,
+      "drafts_with_writer_added_numbers": 2,
+      "literal_facts_ok": 0,
+      "term_changes": {
+        "preserved": 7,
+        "repaired": 0,
+        "damaged": 0,
+        "missed": 5
+      },
+      "slot_changes": {
+        "preserved": 2,
+        "repaired": 0,
+        "damaged": 0,
+        "missed": 2
+      },
+      "mixed_aligned": {
+        "zh": {
+          "edits": 15,
+          "units": 18,
+          "pct": 83.33333333333333
+        },
+        "en": {
+          "edits": 6,
+          "units": 12,
+          "pct": 50.0
+        },
+        "other": {
+          "edits": 0,
+          "units": 0,
+          "pct": null
+        }
+      }
+    },
+    "改口否定": {
+      "n": 5,
+      "status": {
+        "ok": 5
+      },
+      "units": 66,
+      "edits": 16,
+      "substitutions": 11,
+      "deletions": 0,
+      "insertions": 5,
+      "mer_pct": 24.242424242424242,
+      "accuracy_pct": 75.75757575757575,
+      "macro_mer_pct": 26.375291375291376,
+      "exact": 2,
+      "mixed_english_wer_pct": 100.0,
+      "mixed_en_units": 6,
+      "mixed_en_edits": 6,
+      "final_gold_cases": 5,
+      "final_mer_pct": 31.25,
+      "terms_hit": 0,
+      "terms_n": 4,
+      "term_recall_pct": 0.0,
+      "final_terms_hit": 0,
+      "final_terms_n": 3,
+      "facts_ok": 2,
+      "facts_cases": 5,
+      "audio_s": 21.0638125,
+      "model_s": 9.549969708372373,
+      "asr_s": 4.024436291685561,
+      "weighted_rtf": 0.45338277239091324,
+      "p50_s": 1.2636329166707583,
+      "p95_s": 4.424475708336104,
+      "warm_n": 4,
+      "warm_p50_s": 1.209642708330648,
+      "warm_p95_s": 1.46417350001866,
+      "rtf_p95": 1.2429611850507016,
+      "within_10pct": 2,
+      "speech_empty": 0,
+      "drafts_with_extra_number_candidates": 0,
+      "drafts_with_writer_added_numbers": 0,
+      "literal_facts_ok": 3,
+      "term_changes": {
+        "preserved": 0,
+        "repaired": 0,
+        "damaged": 0,
+        "missed": 3
+      },
+      "slot_changes": {
+        "preserved": 4,
+        "repaired": 0,
+        "damaged": 0,
+        "missed": 4
+      },
+      "mixed_aligned": {
+        "zh": {
+          "edits": 5,
+          "units": 18,
+          "pct": 27.77777777777778
+        },
+        "en": {
+          "edits": 6,
+          "units": 6,
+          "pct": 100.0
+        },
+        "other": {
+          "edits": 0,
+          "units": 0,
+          "pct": null
+        }
+      }
+    },
+    "数字单位": {
+      "n": 5,
+      "status": {
+        "ok": 5
+      },
+      "units": 78,
+      "edits": 19,
+      "substitutions": 11,
+      "deletions": 3,
+      "insertions": 5,
+      "mer_pct": 24.358974358974358,
+      "accuracy_pct": 75.64102564102564,
+      "macro_mer_pct": 27.967032967032967,
+      "exact": 1,
+      "mixed_english_wer_pct": 100.0,
+      "mixed_en_units": 3,
+      "mixed_en_edits": 3,
+      "final_gold_cases": 5,
+      "final_mer_pct": 24.358974358974358,
+      "terms_hit": 0,
+      "terms_n": 3,
+      "term_recall_pct": 0.0,
+      "final_terms_hit": 0,
+      "final_terms_n": 3,
+      "facts_ok": 2,
+      "facts_cases": 5,
+      "audio_s": 27.031937499999998,
+      "model_s": 7.74396758331568,
+      "asr_s": 1.77818145827041,
+      "weighted_rtf": 0.28647475170123043,
+      "p50_s": 1.549504666676512,
+      "p95_s": 1.731563916662708,
+      "warm_n": 5,
+      "warm_p50_s": 1.549504666676512,
+      "warm_p95_s": 1.731563916662708,
+      "rtf_p95": 0.3441909574736109,
+      "within_10pct": 2,
+      "speech_empty": 0,
+      "drafts_with_extra_number_candidates": 0,
+      "drafts_with_writer_added_numbers": 0,
+      "literal_facts_ok": 4,
+      "term_changes": {
+        "preserved": 0,
+        "repaired": 0,
+        "damaged": 0,
+        "missed": 3
+      },
+      "slot_changes": {
+        "preserved": 5,
+        "repaired": 0,
+        "damaged": 0,
+        "missed": 5
+      },
+      "mixed_aligned": {
+        "zh": {
+          "edits": 11,
+          "units": 19,
+          "pct": 57.89473684210526
+        },
+        "en": {
+          "edits": 3,
+          "units": 3,
+          "pct": 100.0
+        },
+        "other": {
+          "edits": 0,
+          "units": 4,
+          "pct": 0.0
+        }
+      }
+    },
+    "日常混说": {
+      "n": 4,
+      "status": {
+        "ok": 4
+      },
+      "units": 39,
+      "edits": 19,
+      "substitutions": 12,
+      "deletions": 1,
+      "insertions": 6,
+      "mer_pct": 48.717948717948715,
+      "accuracy_pct": 51.282051282051285,
+      "macro_mer_pct": 56.845238095238095,
+      "exact": 1,
+      "mixed_english_wer_pct": 81.81818181818181,
+      "mixed_en_units": 11,
+      "mixed_en_edits": 9,
+      "final_gold_cases": 4,
+      "final_mer_pct": 53.84615384615385,
+      "terms_hit": 1,
+      "terms_n": 7,
+      "term_recall_pct": 14.285714285714286,
+      "final_terms_hit": 0,
+      "final_terms_n": 7,
+      "facts_ok": 0,
+      "facts_cases": 0,
+      "audio_s": 13.4374375,
+      "model_s": 5.007709833356785,
+      "asr_s": 0.9010294583567884,
+      "weighted_rtf": 0.37266851163823345,
+      "p50_s": 1.126903125026729,
+      "p95_s": 1.5673199583252426,
+      "warm_n": 4,
+      "warm_p50_s": 1.126903125026729,
+      "warm_p95_s": 1.5673199583252426,
+      "rtf_p95": 0.5286436801954926,
+      "within_10pct": 1,
+      "speech_empty": 0,
+      "drafts_with_extra_number_candidates": 0,
+      "drafts_with_writer_added_numbers": 0,
+      "literal_facts_ok": 0,
+      "term_changes": {
+        "preserved": 0,
+        "repaired": 0,
+        "damaged": 1,
+        "missed": 6
+      },
+      "slot_changes": {
+        "preserved": 0,
+        "repaired": 0,
+        "damaged": 0,
+        "missed": 0
+      },
+      "mixed_aligned": {
+        "zh": {
+          "edits": 9,
+          "units": 28,
+          "pct": 32.142857142857146
+        },
+        "en": {
+          "edits": 10,
+          "units": 11,
+          "pct": 90.9090909090909
+        },
+        "other": {
+          "edits": 0,
+          "units": 0,
+          "pct": null
+        }
+      }
+    },
+    "日常短句": {
+      "n": 3,
+      "status": {
+        "ok": 3
+      },
+      "units": 32,
+      "edits": 0,
+      "substitutions": 0,
+      "deletions": 0,
+      "insertions": 0,
+      "mer_pct": 0.0,
+      "accuracy_pct": 100.0,
+      "macro_mer_pct": 0.0,
+      "exact": 3,
+      "mixed_english_wer_pct": null,
+      "mixed_en_units": 0,
+      "mixed_en_edits": 0,
+      "final_gold_cases": 3,
+      "final_mer_pct": 0.0,
+      "terms_hit": 0,
+      "terms_n": 0,
+      "term_recall_pct": null,
+      "final_terms_hit": 0,
+      "final_terms_n": 0,
+      "facts_ok": 1,
+      "facts_cases": 1,
+      "audio_s": 7.6259999999999994,
+      "model_s": 3.71493570835446,
+      "asr_s": 0.7130884583166335,
+      "weighted_rtf": 0.48714079574540525,
+      "p50_s": 1.14756350000971,
+      "p95_s": 1.6070519583299756,
+      "warm_n": 3,
+      "warm_p50_s": 1.14756350000971,
+      "warm_p95_s": 1.6070519583299756,
+      "rtf_p95": 0.8947256740369414,
+      "within_10pct": 3,
+      "speech_empty": 0,
+      "drafts_with_extra_number_candidates": 0,
+      "drafts_with_writer_added_numbers": 0,
+      "literal_facts_ok": 1,
+      "term_changes": {
+        "preserved": 0,
+        "repaired": 0,
+        "damaged": 0,
+        "missed": 0
+      },
+      "slot_changes": {
+        "preserved": 2,
+        "repaired": 0,
+        "damaged": 0,
+        "missed": 0
+      },
+      "mixed_aligned": {
+        "zh": {
+          "edits": 0,
+          "units": 0,
+          "pct": null
+        },
+        "en": {
+          "edits": 0,
+          "units": 0,
+          "pct": null
+        },
+        "other": {
+          "edits": 0,
+          "units": 0,
+          "pct": null
+        }
+      }
+    },
+    "百科朗读": {
+      "n": 15,
+      "status": {
+        "ok": 15
+      },
+      "units": 635,
+      "edits": 25,
+      "substitutions": 17,
+      "deletions": 2,
+      "insertions": 6,
+      "mer_pct": 3.937007874015748,
+      "accuracy_pct": 96.06299212598425,
+      "macro_mer_pct": 3.687719834742883,
+      "exact": 7,
+      "mixed_english_wer_pct": null,
+      "mixed_en_units": 0,
+      "mixed_en_edits": 0,
+      "final_gold_cases": 0,
+      "final_mer_pct": null,
+      "terms_hit": 13,
+      "terms_n": 15,
+      "term_recall_pct": 86.66666666666667,
+      "final_terms_hit": 0,
+      "final_terms_n": 0,
+      "facts_ok": 0,
+      "facts_cases": 0,
+      "audio_s": 199.24,
+      "model_s": 32.687359833245864,
+      "asr_s": 8.008342000015546,
+      "weighted_rtf": 0.16406022803275377,
+      "p50_s": 2.1347284999792464,
+      "p95_s": 3.458656583330594,
+      "warm_n": 15,
+      "warm_p50_s": 2.1347284999792464,
+      "warm_p95_s": 3.458656583330594,
+      "rtf_p95": 0.334420763883827,
+      "within_10pct": 13,
+      "speech_empty": 0,
+      "drafts_with_extra_number_candidates": 0,
+      "drafts_with_writer_added_numbers": 0,
+      "literal_facts_ok": 0,
+      "term_changes": {
+        "preserved": 0,
+        "repaired": 0,
+        "damaged": 0,
+        "missed": 0
+      },
+      "slot_changes": {
+        "preserved": 0,
+        "repaired": 0,
+        "damaged": 0,
+        "missed": 0
+      },
+      "mixed_aligned": {
+        "zh": {
+          "edits": 0,
+          "units": 0,
+          "pct": null
+        },
+        "en": {
+          "edits": 0,
+          "units": 0,
+          "pct": null
+        },
+        "other": {
+          "edits": 0,
+          "units": 0,
+          "pct": null
+        }
+      }
+    },
+    "自发对话": {
+      "n": 35,
+      "status": {
+        "ok": 35
+      },
+      "units": 674,
+      "edits": 68,
+      "substitutions": 43,
+      "deletions": 10,
+      "insertions": 15,
+      "mer_pct": 10.089020771513352,
+      "accuracy_pct": 89.91097922848665,
+      "macro_mer_pct": 9.946072585882975,
+      "exact": 14,
+      "mixed_english_wer_pct": 28.985507246376812,
+      "mixed_en_units": 69,
+      "mixed_en_edits": 20,
+      "final_gold_cases": 0,
+      "final_mer_pct": null,
+      "terms_hit": 9,
+      "terms_n": 11,
+      "term_recall_pct": 81.81818181818181,
+      "final_terms_hit": 0,
+      "final_terms_n": 0,
+      "facts_ok": 0,
+      "facts_cases": 0,
+      "audio_s": 173.9103125,
+      "model_s": 46.565001416631276,
+      "asr_s": 9.935277375014266,
+      "weighted_rtf": 0.2677529627038723,
+      "p50_s": 1.3004882916575298,
+      "p95_s": 1.6487180833355524,
+      "warm_n": 35,
+      "warm_p50_s": 1.3004882916575298,
+      "warm_p95_s": 1.6487180833355524,
+      "rtf_p95": 0.6320046350000718,
+      "within_10pct": 25,
+      "speech_empty": 0,
+      "drafts_with_extra_number_candidates": 0,
+      "drafts_with_writer_added_numbers": 0,
+      "literal_facts_ok": 0,
+      "term_changes": {
+        "preserved": 0,
+        "repaired": 0,
+        "damaged": 0,
+        "missed": 0
+      },
+      "slot_changes": {
+        "preserved": 0,
+        "repaired": 0,
+        "damaged": 0,
+        "missed": 0
+      },
+      "mixed_aligned": {
+        "zh": {
+          "edits": 36,
+          "units": 438,
+          "pct": 8.219178082191782
+        },
+        "en": {
+          "edits": 20,
+          "units": 69,
+          "pct": 28.985507246376812
+        },
+        "other": {
+          "edits": 0,
+          "units": 0,
+          "pct": null
+        }
+      }
+    },
+    "配对加噪": {
+      "n": 10,
+      "status": {
+        "ok": 10
+      },
+      "units": 247,
+      "edits": 45,
+      "substitutions": 31,
+      "deletions": 7,
+      "insertions": 7,
+      "mer_pct": 18.218623481781375,
+      "accuracy_pct": 81.78137651821862,
+      "macro_mer_pct": 19.990702851686834,
+      "exact": 0,
+      "mixed_english_wer_pct": 47.05882352941177,
+      "mixed_en_units": 17,
+      "mixed_en_edits": 8,
+      "final_gold_cases": 0,
+      "final_mer_pct": null,
+      "terms_hit": 7,
+      "terms_n": 8,
+      "term_recall_pct": 87.5,
+      "final_terms_hit": 0,
+      "final_terms_n": 0,
+      "facts_ok": 0,
+      "facts_cases": 0,
+      "audio_s": 73.96,
+      "model_s": 15.526592166657792,
+      "asr_s": 3.5626185833243653,
+      "weighted_rtf": 0.20993228997644395,
+      "p50_s": 1.3808845833409578,
+      "p95_s": 2.1550600833434146,
+      "warm_n": 10,
+      "warm_p50_s": 1.3808845833409578,
+      "warm_p95_s": 2.1550600833434146,
+      "rtf_p95": 0.6223074318908263,
+      "within_10pct": 5,
+      "speech_empty": 0,
+      "drafts_with_extra_number_candidates": 0,
+      "drafts_with_writer_added_numbers": 0,
+      "literal_facts_ok": 0,
+      "term_changes": {
+        "preserved": 0,
+        "repaired": 0,
+        "damaged": 0,
+        "missed": 0
+      },
+      "slot_changes": {
+        "preserved": 0,
+        "repaired": 0,
+        "damaged": 0,
+        "missed": 0
+      },
+      "mixed_aligned": {
+        "zh": {
+          "edits": 23,
+          "units": 95,
+          "pct": 24.210526315789473
+        },
+        "en": {
+          "edits": 9,
+          "units": 17,
+          "pct": 52.94117647058823
+        },
+        "other": {
+          "edits": 0,
+          "units": 0,
+          "pct": null
+        }
+      }
+    },
+    "长段口述": {
+      "n": 4,
+      "status": {
+        "ok": 4
+      },
+      "units": 742,
+      "edits": 50,
+      "substitutions": 40,
+      "deletions": 3,
+      "insertions": 7,
+      "mer_pct": 6.738544474393531,
+      "accuracy_pct": 93.26145552560646,
+      "macro_mer_pct": 7.899071578316861,
+      "exact": 1,
+      "mixed_english_wer_pct": 53.84615384615385,
+      "mixed_en_units": 13,
+      "mixed_en_edits": 7,
+      "final_gold_cases": 4,
+      "final_mer_pct": 23.71967654986523,
+      "terms_hit": 5,
+      "terms_n": 11,
+      "term_recall_pct": 45.45454545454545,
+      "final_terms_hit": 6,
+      "final_terms_n": 11,
+      "facts_ok": 1,
+      "facts_cases": 4,
+      "audio_s": 190.895125,
+      "model_s": 23.463028458325425,
+      "asr_s": 7.194797333329916,
+      "weighted_rtf": 0.12291056913226792,
+      "p50_s": 4.0735425833263434,
+      "p95_s": 9.601205624989234,
+      "warm_n": 4,
+      "warm_p50_s": 4.0735425833263434,
+      "warm_p95_s": 9.601205624989234,
+      "rtf_p95": 0.14335172285064995,
+      "within_10pct": 3,
+      "speech_empty": 0,
+      "drafts_with_extra_number_candidates": 0,
+      "drafts_with_writer_added_numbers": 0,
+      "literal_facts_ok": 2,
+      "term_changes": {
+        "preserved": 5,
+        "repaired": 1,
+        "damaged": 0,
+        "missed": 5
+      },
+      "slot_changes": {
+        "preserved": 7,
+        "repaired": 0,
+        "damaged": 0,
+        "missed": 3
+      },
+      "mixed_aligned": {
+        "zh": {
+          "edits": 18,
+          "units": 344,
+          "pct": 5.232558139534884
+        },
+        "en": {
+          "edits": 8,
+          "units": 13,
+          "pct": 61.53846153846154
+        },
+        "other": {
+          "edits": 0,
+          "units": 0,
+          "pct": null
+        }
+      }
+    }
+  },
+  "level": {
+    "L1": {
+      "n": 15,
+      "status": {
+        "ok": 15
+      },
+      "units": 217,
+      "edits": 18,
+      "substitutions": 13,
+      "deletions": 1,
+      "insertions": 4,
+      "mer_pct": 8.294930875576037,
+      "accuracy_pct": 91.70506912442396,
+      "macro_mer_pct": 14.178743961352657,
+      "exact": 10,
+      "mixed_english_wer_pct": 50.0,
+      "mixed_en_units": 4,
+      "mixed_en_edits": 2,
+      "final_gold_cases": 5,
+      "final_mer_pct": 24.444444444444443,
+      "terms_hit": 4,
+      "terms_n": 6,
+      "term_recall_pct": 66.66666666666667,
+      "final_terms_hit": 0,
+      "final_terms_n": 2,
+      "facts_ok": 1,
+      "facts_cases": 1,
+      "audio_s": 53.6313125,
+      "model_s": 19.526046708313515,
+      "asr_s": 3.64792404169566,
+      "weighted_rtf": 0.3640792253278067,
+      "p50_s": 1.1807462083233986,
+      "p95_s": 1.9954339999821968,
+      "warm_n": 15,
+      "warm_p50_s": 1.1807462083233986,
+      "warm_p95_s": 1.9954339999821968,
+      "rtf_p95": 0.8947256740369414,
+      "within_10pct": 12,
+      "speech_empty": 0,
+      "drafts_with_extra_number_candidates": 0,
+      "drafts_with_writer_added_numbers": 0,
+      "literal_facts_ok": 1,
+      "term_changes": {
+        "preserved": 0,
+        "repaired": 0,
+        "damaged": 1,
+        "missed": 1
+      },
+      "slot_changes": {
+        "preserved": 2,
+        "repaired": 0,
+        "damaged": 0,
+        "missed": 0
+      },
+      "mixed_aligned": {
+        "zh": {
+          "edits": 7,
+          "units": 9,
+          "pct": 77.77777777777777
+        },
+        "en": {
+          "edits": 2,
+          "units": 4,
+          "pct": 50.0
+        },
+        "other": {
+          "edits": 0,
+          "units": 0,
+          "pct": null
+        }
+      }
+    },
+    "L2": {
+      "n": 27,
+      "status": {
+        "ok": 27
+      },
+      "units": 536,
+      "edits": 47,
+      "substitutions": 34,
+      "deletions": 3,
+      "insertions": 10,
+      "mer_pct": 8.76865671641791,
+      "accuracy_pct": 91.23134328358209,
+      "macro_mer_pct": 10.603432412306061,
+      "exact": 12,
+      "mixed_english_wer_pct": 48.38709677419355,
+      "mixed_en_units": 31,
+      "mixed_en_edits": 15,
+      "final_gold_cases": 7,
+      "final_mer_pct": 25.217391304347824,
+      "terms_hit": 16,
+      "terms_n": 24,
+      "term_recall_pct": 66.66666666666667,
+      "final_terms_hit": 8,
+      "final_terms_n": 16,
+      "facts_ok": 0,
+      "facts_cases": 1,
+      "audio_s": 159.002625,
+      "model_s": 40.81095400004415,
+      "asr_s": 8.870284583419561,
+      "weighted_rtf": 0.256668429216462,
+      "p50_s": 1.37078600001405,
+      "p95_s": 2.6967479166632984,
+      "warm_n": 27,
+      "warm_p50_s": 1.37078600001405,
+      "warm_p95_s": 2.6967479166632984,
+      "rtf_p95": 0.5800747775158492,
+      "within_10pct": 19,
+      "speech_empty": 0,
+      "drafts_with_extra_number_candidates": 1,
+      "drafts_with_writer_added_numbers": 1,
+      "literal_facts_ok": 0,
+      "term_changes": {
+        "preserved": 8,
+        "repaired": 0,
+        "damaged": 0,
+        "missed": 8
+      },
+      "slot_changes": {
+        "preserved": 1,
+        "repaired": 0,
+        "damaged": 0,
+        "missed": 1
+      },
+      "mixed_aligned": {
+        "zh": {
+          "edits": 7,
+          "units": 114,
+          "pct": 6.140350877192983
+        },
+        "en": {
+          "edits": 16,
+          "units": 31,
+          "pct": 51.61290322580645
+        },
+        "other": {
+          "edits": 0,
+          "units": 0,
+          "pct": null
+        }
+      }
+    },
+    "L3": {
+      "n": 37,
+      "status": {
+        "ok": 37
+      },
+      "units": 894,
+      "edits": 125,
+      "substitutions": 90,
+      "deletions": 8,
+      "insertions": 27,
+      "mer_pct": 13.982102908277405,
+      "accuracy_pct": 86.01789709172259,
+      "macro_mer_pct": 20.576001682118903,
+      "exact": 11,
+      "mixed_english_wer_pct": 51.515151515151516,
+      "mixed_en_units": 66,
+      "mixed_en_edits": 34,
+      "final_gold_cases": 22,
+      "final_mer_pct": 57.142857142857146,
+      "terms_hit": 26,
+      "terms_n": 48,
+      "term_recall_pct": 54.166666666666664,
+      "final_terms_hit": 18,
+      "final_terms_n": 38,
+      "facts_ok": 4,
+      "facts_cases": 10,
+      "audio_s": 265.8288125,
+      "model_s": 64.25062129160506,
+      "asr_s": 16.23460545821581,
+      "weighted_rtf": 0.2416992375181492,
+      "p50_s": 1.5264137083431706,
+      "p95_s": 3.458656583330594,
+      "warm_n": 36,
+      "warm_p50_s": 1.46417350001866,
+      "warm_p95_s": 3.4191082083270885,
+      "rtf_p95": 0.4772335245166881,
+      "within_10pct": 19,
+      "speech_empty": 0,
+      "drafts_with_extra_number_candidates": 5,
+      "drafts_with_writer_added_numbers": 5,
+      "literal_facts_ok": 7,
+      "term_changes": {
+        "preserved": 18,
+        "repaired": 0,
+        "damaged": 0,
+        "missed": 20
+      },
+      "slot_changes": {
+        "preserved": 10,
+        "repaired": 0,
+        "damaged": 0,
+        "missed": 10
+      },
+      "mixed_aligned": {
+        "zh": {
+          "edits": 55,
+          "units": 304,
+          "pct": 18.092105263157894
+        },
+        "en": {
+          "edits": 28,
+          "units": 66,
+          "pct": 42.42424242424242
+        },
+        "other": {
+          "edits": 0,
+          "units": 4,
+          "pct": 0.0
+        }
+      }
+    },
+    "L4": {
+      "n": 21,
+      "status": {
+        "ok": 21
+      },
+      "units": 1205,
+      "edits": 135,
+      "substitutions": 95,
+      "deletions": 15,
+      "insertions": 25,
+      "mer_pct": 11.203319502074688,
+      "accuracy_pct": 88.79668049792531,
+      "macro_mer_pct": 19.64491575221535,
+      "exact": 3,
+      "mixed_english_wer_pct": 46.2962962962963,
+      "mixed_en_units": 54,
+      "mixed_en_edits": 25,
+      "final_gold_cases": 6,
+      "final_mer_pct": 25.419354838709676,
+      "terms_hit": 19,
+      "terms_n": 33,
+      "term_recall_pct": 57.57575757575758,
+      "final_terms_hit": 10,
+      "final_terms_n": 20,
+      "facts_ok": 1,
+      "facts_cases": 4,
+      "audio_s": 323.8485625,
+      "model_s": 50.311208291648654,
+      "asr_s": 13.47457966665388,
+      "weighted_rtf": 0.1553541195405141,
+      "p50_s": 1.6189076250011567,
+      "p95_s": 6.549612083326792,
+      "warm_n": 21,
+      "warm_p50_s": 1.6189076250011567,
+      "warm_p95_s": 6.549612083326792,
+      "rtf_p95": 0.42888155070701517,
+      "within_10pct": 12,
+      "speech_empty": 0,
+      "drafts_with_extra_number_candidates": 0,
+      "drafts_with_writer_added_numbers": 0,
+      "literal_facts_ok": 2,
+      "term_changes": {
+        "preserved": 9,
+        "repaired": 1,
+        "damaged": 0,
+        "missed": 10
+      },
+      "slot_changes": {
+        "preserved": 7,
+        "repaired": 0,
+        "damaged": 0,
+        "missed": 3
+      },
+      "mixed_aligned": {
+        "zh": {
+          "edits": 71,
+          "units": 631,
+          "pct": 11.251980982567353
+        },
+        "en": {
+          "edits": 27,
+          "units": 54,
+          "pct": 50.0
+        },
+        "other": {
+          "edits": 0,
+          "units": 0,
+          "pct": null
+        }
+      }
+    }
+  },
+  "duration_band": {
+    "15–<30s": {
+      "n": 10,
+      "status": {
+        "ok": 10
+      },
+      "units": 573,
+      "edits": 36,
+      "substitutions": 23,
+      "deletions": 1,
+      "insertions": 12,
+      "mer_pct": 6.282722513089006,
+      "accuracy_pct": 93.717277486911,
+      "macro_mer_pct": 4.470040889919186,
+      "exact": 3,
+      "mixed_english_wer_pct": 83.33333333333333,
+      "mixed_en_units": 6,
+      "mixed_en_edits": 5,
+      "final_gold_cases": 1,
+      "final_mer_pct": 27.61904761904762,
+      "terms_hit": 10,
+      "terms_n": 15,
+      "term_recall_pct": 66.66666666666667,
+      "final_terms_hit": 0,
+      "final_terms_n": 4,
+      "facts_ok": 0,
+      "facts_cases": 1,
+      "audio_s": 193.401,
+      "model_s": 24.459592166676885,
+      "asr_s": 6.4868905000330415,
+      "weighted_rtf": 0.12647086709312197,
+      "p50_s": 2.166234500007704,
+      "p95_s": 3.458656583330594,
+      "warm_n": 10,
+      "warm_p50_s": 2.166234500007704,
+      "warm_p95_s": 3.458656583330594,
+      "rtf_p95": 0.16708485909809634,
+      "within_10pct": 9,
+      "speech_empty": 0,
+      "drafts_with_extra_number_candidates": 0,
+      "drafts_with_writer_added_numbers": 0,
+      "literal_facts_ok": 0,
+      "term_changes": {
+        "preserved": 0,
+        "repaired": 0,
+        "damaged": 0,
+        "missed": 4
+      },
+      "slot_changes": {
+        "preserved": 0,
+        "repaired": 0,
+        "damaged": 0,
+        "missed": 1
+      },
+      "mixed_aligned": {
+        "zh": {
+          "edits": 16,
+          "units": 99,
+          "pct": 16.161616161616163
+        },
+        "en": {
+          "edits": 6,
+          "units": 6,
+          "pct": 100.0
+        },
+        "other": {
+          "edits": 0,
+          "units": 0,
+          "pct": null
+        }
+      }
+    },
+    "30–<60s": {
+      "n": 1,
+      "status": {
+        "ok": 1
+      },
+      "units": 120,
+      "edits": 0,
+      "substitutions": 0,
+      "deletions": 0,
+      "insertions": 0,
+      "mer_pct": 0.0,
+      "accuracy_pct": 100.0,
+      "macro_mer_pct": 0.0,
+      "exact": 1,
+      "mixed_english_wer_pct": null,
+      "mixed_en_units": 0,
+      "mixed_en_edits": 0,
+      "final_gold_cases": 1,
+      "final_mer_pct": 27.5,
+      "terms_hit": 0,
+      "terms_n": 0,
+      "term_recall_pct": null,
+      "final_terms_hit": 0,
+      "final_terms_n": 0,
+      "facts_ok": 1,
+      "facts_cases": 1,
+      "audio_s": 30.876125,
+      "model_s": 4.0735425833263434,
+      "asr_s": 0.9494225416565314,
+      "weighted_rtf": 0.13193179465772806,
+      "p50_s": 4.0735425833263434,
+      "p95_s": 4.0735425833263434,
+      "warm_n": 1,
+      "warm_p50_s": 4.0735425833263434,
+      "warm_p95_s": 4.0735425833263434,
+      "rtf_p95": 0.13193179465772806,
+      "within_10pct": 1,
+      "speech_empty": 0,
+      "drafts_with_extra_number_candidates": 0,
+      "drafts_with_writer_added_numbers": 0,
+      "literal_facts_ok": 1,
+      "term_changes": {
+        "preserved": 0,
+        "repaired": 0,
+        "damaged": 0,
+        "missed": 0
+      },
+      "slot_changes": {
+        "preserved": 3,
+        "repaired": 0,
+        "damaged": 0,
+        "missed": 0
+      },
+      "mixed_aligned": {
+        "zh": {
+          "edits": 0,
+          "units": 0,
+          "pct": null
+        },
+        "en": {
+          "edits": 0,
+          "units": 0,
+          "pct": null
+        },
+        "other": {
+          "edits": 0,
+          "units": 0,
+          "pct": null
+        }
+      }
+    },
+    "5–<15s": {
+      "n": 35,
+      "status": {
+        "ok": 35
+      },
+      "units": 919,
+      "edits": 99,
+      "substitutions": 63,
+      "deletions": 18,
+      "insertions": 18,
+      "mer_pct": 10.772578890097932,
+      "accuracy_pct": 89.22742110990207,
+      "macro_mer_pct": 11.259616445720336,
+      "exact": 11,
+      "mixed_english_wer_pct": 40.625,
+      "mixed_en_units": 64,
+      "mixed_en_edits": 26,
+      "final_gold_cases": 9,
+      "final_mer_pct": 69.81132075471699,
+      "terms_hit": 31,
+      "terms_n": 39,
+      "term_recall_pct": 79.48717948717949,
+      "final_terms_hit": 16,
+      "final_terms_n": 21,
+      "facts_ok": 1,
+      "facts_cases": 2,
+      "audio_s": 255.584875,
+      "model_s": 57.325661333219614,
+      "asr_s": 12.70617362493067,
+      "weighted_rtf": 0.22429207257753264,
+      "p50_s": 1.5364894999947865,
+      "p95_s": 2.7903777083265595,
+      "warm_n": 35,
+      "warm_p50_s": 1.5364894999947865,
+      "warm_p95_s": 2.7903777083265595,
+      "rtf_p95": 0.31266982047918107,
+      "within_10pct": 24,
+      "speech_empty": 0,
+      "drafts_with_extra_number_candidates": 2,
+      "drafts_with_writer_added_numbers": 2,
+      "literal_facts_ok": 2,
+      "term_changes": {
+        "preserved": 16,
+        "repaired": 0,
+        "damaged": 0,
+        "missed": 5
+      },
+      "slot_changes": {
+        "preserved": 2,
+        "repaired": 0,
+        "damaged": 0,
+        "missed": 2
+      },
+      "mixed_aligned": {
+        "zh": {
+          "edits": 57,
+          "units": 468,
+          "pct": 12.179487179487179
+        },
+        "en": {
+          "edits": 22,
+          "units": 64,
+          "pct": 34.375
+        },
+        "other": {
+          "edits": 0,
+          "units": 2,
+          "pct": 0.0
+        }
+      }
+    },
+    "<5s": {
+      "n": 52,
+      "status": {
+        "ok": 52
+      },
+      "units": 723,
+      "edits": 162,
+      "substitutions": 121,
+      "deletions": 5,
+      "insertions": 36,
+      "mer_pct": 22.406639004149376,
+      "accuracy_pct": 77.59336099585062,
+      "macro_mer_pct": 23.52688918706125,
+      "exact": 21,
+      "mixed_english_wer_pct": 55.12820512820513,
+      "mixed_en_units": 78,
+      "mixed_en_edits": 43,
+      "final_gold_cases": 27,
+      "final_mer_pct": 38.726790450928384,
+      "terms_hit": 19,
+      "terms_n": 50,
+      "term_recall_pct": 38.0,
+      "final_terms_hit": 14,
+      "final_terms_n": 44,
+      "facts_ok": 4,
+      "facts_cases": 10,
+      "audio_s": 189.7913125,
+      "model_s": 72.88921650007251,
+      "asr_s": 16.636189583368832,
+      "weighted_rtf": 0.38404927780913317,
+      "p50_s": 1.2943994583329186,
+      "p95_s": 1.92910808333545,
+      "warm_n": 51,
+      "warm_p50_s": 1.2943994583329186,
+      "warm_p95_s": 1.8816105833393522,
+      "rtf_p95": 0.685393000007025,
+      "within_10pct": 26,
+      "speech_empty": 0,
+      "drafts_with_extra_number_candidates": 4,
+      "drafts_with_writer_added_numbers": 4,
+      "literal_facts_ok": 6,
+      "term_changes": {
+        "preserved": 14,
+        "repaired": 0,
+        "damaged": 1,
+        "missed": 29
+      },
+      "slot_changes": {
+        "preserved": 11,
+        "repaired": 0,
+        "damaged": 0,
+        "missed": 9
+      },
+      "mixed_aligned": {
+        "zh": {
+          "edits": 65,
+          "units": 246,
+          "pct": 26.422764227642276
+        },
+        "en": {
+          "edits": 43,
+          "units": 78,
+          "pct": 55.12820512820513
+        },
+        "other": {
+          "edits": 0,
+          "units": 2,
+          "pct": 0.0
+        }
+      }
+    },
+    "≥60s": {
+      "n": 2,
+      "status": {
+        "ok": 2
+      },
+      "units": 517,
+      "edits": 28,
+      "substitutions": 25,
+      "deletions": 3,
+      "insertions": 0,
+      "mer_pct": 5.415860735009671,
+      "accuracy_pct": 94.58413926499033,
+      "macro_mer_pct": 5.321952680443246,
+      "exact": 0,
+      "mixed_english_wer_pct": 28.571428571428573,
+      "mixed_en_units": 7,
+      "mixed_en_edits": 2,
+      "final_gold_cases": 2,
+      "final_mer_pct": 22.05029013539652,
+      "terms_hit": 5,
+      "terms_n": 7,
+      "term_recall_pct": 71.42857142857143,
+      "final_terms_hit": 6,
+      "final_terms_n": 7,
+      "facts_ok": 0,
+      "facts_cases": 2,
+      "audio_s": 132.65800000000002,
+      "model_s": 16.150817708316026,
+      "asr_s": 5.448717499995837,
+      "weighted_rtf": 0.12174778534514333,
+      "p50_s": 6.549612083326792,
+      "p95_s": 9.601205624989234,
+      "warm_n": 2,
+      "warm_p50_s": 6.549612083326792,
+      "warm_p95_s": 9.601205624989234,
+      "rtf_p95": 0.14335172285064995,
+      "within_10pct": 2,
+      "speech_empty": 0,
+      "drafts_with_extra_number_candidates": 0,
+      "drafts_with_writer_added_numbers": 0,
+      "literal_facts_ok": 1,
+      "term_changes": {
+        "preserved": 5,
+        "repaired": 1,
+        "damaged": 0,
+        "missed": 1
+      },
+      "slot_changes": {
+        "preserved": 4,
+        "repaired": 0,
+        "damaged": 0,
+        "missed": 2
+      },
+      "mixed_aligned": {
+        "zh": {
+          "edits": 2,
+          "units": 245,
+          "pct": 0.8163265306122449
+        },
+        "en": {
+          "edits": 2,
+          "units": 7,
+          "pct": 28.571428571428573
+        },
+        "other": {
+          "edits": 0,
+          "units": 0,
+          "pct": null
+        }
+      }
+    }
+  },
+  "paired_noise": {
+    "clean": {
+      "n": 10,
+      "status": {
+        "ok": 10
+      },
+      "units": 247,
+      "edits": 24,
+      "substitutions": 15,
+      "deletions": 3,
+      "insertions": 6,
+      "mer_pct": 9.7165991902834,
+      "accuracy_pct": 90.2834008097166,
+      "macro_mer_pct": 10.290482464395508,
+      "exact": 3,
+      "mixed_english_wer_pct": 35.294117647058826,
+      "mixed_en_units": 17,
+      "mixed_en_edits": 6,
+      "final_gold_cases": 0,
+      "final_mer_pct": null,
+      "terms_hit": 7,
+      "terms_n": 8,
+      "term_recall_pct": 87.5,
+      "final_terms_hit": 0,
+      "final_terms_n": 0,
+      "facts_ok": 0,
+      "facts_cases": 0,
+      "audio_s": 73.96,
+      "model_s": 14.080719166639028,
+      "asr_s": 2.917344374989625,
+      "weighted_rtf": 0.1903828984131832,
+      "p50_s": 1.2942992083262652,
+      "p95_s": 2.172735499974806,
+      "warm_n": 10,
+      "warm_p50_s": 1.2942992083262652,
+      "warm_p95_s": 2.172735499974806,
+      "rtf_p95": 0.5113431690635759,
+      "within_10pct": 6,
+      "speech_empty": 0,
+      "drafts_with_extra_number_candidates": 0,
+      "drafts_with_writer_added_numbers": 0,
+      "literal_facts_ok": 0,
+      "term_changes": {
+        "preserved": 0,
+        "repaired": 0,
+        "damaged": 0,
+        "missed": 0
+      },
+      "slot_changes": {
+        "preserved": 0,
+        "repaired": 0,
+        "damaged": 0,
+        "missed": 0
+      },
+      "mixed_aligned": {
+        "zh": {
+          "edits": 12,
+          "units": 95,
+          "pct": 12.631578947368421
+        },
+        "en": {
+          "edits": 7,
+          "units": 17,
+          "pct": 41.1764705882353
+        },
+        "other": {
+          "edits": 0,
+          "units": 0,
+          "pct": null
+        }
+      }
+    },
+    "noisy": {
+      "n": 10,
+      "status": {
+        "ok": 10
+      },
+      "units": 247,
+      "edits": 45,
+      "substitutions": 31,
+      "deletions": 7,
+      "insertions": 7,
+      "mer_pct": 18.218623481781375,
+      "accuracy_pct": 81.78137651821862,
+      "macro_mer_pct": 19.990702851686834,
+      "exact": 0,
+      "mixed_english_wer_pct": 47.05882352941177,
+      "mixed_en_units": 17,
+      "mixed_en_edits": 8,
+      "final_gold_cases": 0,
+      "final_mer_pct": null,
+      "terms_hit": 7,
+      "terms_n": 8,
+      "term_recall_pct": 87.5,
+      "final_terms_hit": 0,
+      "final_terms_n": 0,
+      "facts_ok": 0,
+      "facts_cases": 0,
+      "audio_s": 73.96,
+      "model_s": 15.526592166657792,
+      "asr_s": 3.5626185833243653,
+      "weighted_rtf": 0.20993228997644395,
+      "p50_s": 1.3808845833409578,
+      "p95_s": 2.1550600833434146,
+      "warm_n": 10,
+      "warm_p50_s": 1.3808845833409578,
+      "warm_p95_s": 2.1550600833434146,
+      "rtf_p95": 0.6223074318908263,
+      "within_10pct": 5,
+      "speech_empty": 0,
+      "drafts_with_extra_number_candidates": 0,
+      "drafts_with_writer_added_numbers": 0,
+      "literal_facts_ok": 0,
+      "term_changes": {
+        "preserved": 0,
+        "repaired": 0,
+        "damaged": 0,
+        "missed": 0
+      },
+      "slot_changes": {
+        "preserved": 0,
+        "repaired": 0,
+        "damaged": 0,
+        "missed": 0
+      },
+      "mixed_aligned": {
+        "zh": {
+          "edits": 23,
+          "units": 95,
+          "pct": 24.210526315789473
+        },
+        "en": {
+          "edits": 9,
+          "units": 17,
+          "pct": 52.94117647058823
+        },
+        "other": {
+          "edits": 0,
+          "units": 0,
+          "pct": null
+        }
+      }
+    },
+    "worse": 8,
+    "same": 2,
+    "better": 0
+  },
+  "confusions": [
+    {
+      "op": "I",
+      "reference": "",
+      "hypothesis": "一",
+      "count": 3
+    },
+    {
+      "op": "I",
+      "reference": "",
+      "hypothesis": "法",
+      "count": 3
+    },
+    {
+      "op": "I",
+      "reference": "",
+      "hypothesis": "我",
+      "count": 3
+    },
+    {
+      "op": "S",
+      "reference": "核",
+      "hypothesis": "和",
+      "count": 3
+    },
+    {
+      "op": "I",
+      "reference": "",
+      "hypothesis": "二",
+      "count": 3
+    },
+    {
+      "op": "I",
+      "reference": "",
+      "hypothesis": "就",
+      "count": 2
+    },
+    {
+      "op": "S",
+      "reference": "我",
+      "hypothesis": "而",
+      "count": 2
+    },
+    {
+      "op": "S",
+      "reference": "现",
+      "hypothesis": "且",
+      "count": 2
+    },
+    {
+      "op": "S",
+      "reference": "在",
+      "hypothesis": "还",
+      "count": 2
+    },
+    {
+      "op": "S",
+      "reference": "compare",
+      "hypothesis": "compared",
+      "count": 2
+    },
+    {
+      "op": "S",
+      "reference": "um",
+      "hypothesis": "呃",
+      "count": 2
+    },
+    {
+      "op": "S",
+      "reference": "um",
+      "hypothesis": "嗯",
+      "count": 2
+    },
+    {
+      "op": "I",
+      "reference": "",
+      "hypothesis": "刚",
+      "count": 2
+    },
+    {
+      "op": "S",
+      "reference": "accident",
+      "hypothesis": "的",
+      "count": 2
+    },
+    {
+      "op": "S",
+      "reference": "嗯",
+      "hypothesis": "有",
+      "count": 2
+    },
+    {
+      "op": "S",
+      "reference": "lunch",
+      "hypothesis": "launch",
+      "count": 2
+    },
+    {
+      "op": "D",
+      "reference": "一",
+      "hypothesis": "",
+      "count": 2
+    },
+    {
+      "op": "D",
+      "reference": "些",
+      "hypothesis": "",
+      "count": 2
+    },
+    {
+      "op": "S",
+      "reference": "又",
+      "hypothesis": "者",
+      "count": 2
+    },
+    {
+      "op": "S",
+      "reference": "呀",
+      "hypothesis": "啊",
+      "count": 2
+    },
+    {
+      "op": "S",
+      "reference": "30",
+      "hypothesis": "半",
+      "count": 2
+    },
+    {
+      "op": "I",
+      "reference": "",
+      "hypothesis": "零",
+      "count": 2
+    },
+    {
+      "op": "S",
+      "reference": "到",
+      "hypothesis": "在",
+      "count": 2
+    },
+    {
+      "op": "S",
+      "reference": "再",
+      "hypothesis": "在",
+      "count": 2
+    },
+    {
+      "op": "I",
+      "reference": "",
+      "hypothesis": "热",
+      "count": 2
+    },
+    {
+      "op": "D",
+      "reference": "了",
+      "hypothesis": "",
+      "count": 1
+    },
+    {
+      "op": "S",
+      "reference": "所",
+      "hypothesis": "那",
+      "count": 1
+    },
+    {
+      "op": "S",
+      "reference": "以",
+      "hypothesis": "时",
+      "count": 1
+    },
+    {
+      "op": "S",
+      "reference": "说",
+      "hypothesis": "候",
+      "count": 1
+    },
+    {
+      "op": "S",
+      "reference": "说",
+      "hypothesis": "是",
+      "count": 1
+    }
+  ]
+}

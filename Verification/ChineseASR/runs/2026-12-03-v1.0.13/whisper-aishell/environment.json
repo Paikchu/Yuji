@@ -1,0 +1,13 @@
+{
+  "dataset": "aishell",
+  "split": "test",
+  "parquet_sha256": "8ea99d4855129d8f813e8a309552aebcb0c57f36380053d20493957c3824ddd6",
+  "scorer_sha256": "df2368be7d0f41ef57a5f767e07bf83dd769ec1cf048ba945c5c60cedc445e8b",
+  "source": "https://huggingface.co/datasets/hf-audio/open-asr-leaderboard-multilingual-datasets/resolve/fe1a37252229ee76ae742d62657bd13be1671ad3/data/aishell1/zh_test.parquet",
+  "scorer_source": "https://raw.githubusercontent.com/wenet-e2e/wenet/be6ad97fdb512589df113042f7ff3a29d392fb38/tools/compute-wer.py",
+  "anchor_only": true,
+  "runner_sha256": "6e5725107c18bb01db2a5244ada6c49dd9d88d72aa868b97b63982c5dd684c4c",
+  "executable_sha256": "1fbabb51a45906bd36684695de9025eab63618a6eedc26971c47fa5affc5fe49",
+  "engine": "whisper.cpp base multilingual, language auto",
+  "model_sha256": "60ed5bc3dd14eea856493d334349b405782ddcaf0028d4b5df4088345fba2efe"
+}

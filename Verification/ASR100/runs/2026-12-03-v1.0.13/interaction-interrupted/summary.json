@@ -1,0 +1,16 @@
+{
+  "commit": "fe3601b8af171a50cf7db1577795cb7743b27966",
+  "released_executable": "f6cde44aaa5440dfdb3a5849768811c6c7831f5edc51d6cd5067d6da2b1ef1c0",
+  "driver": "53cd8d273584345f05f172170bcdaa44f1a8680851d932a2c2d2f24cf1708236",
+  "swift_probe": "5cb20b9d183ef5c9589e61a45e17060ad188ef09c7f572d4c1862da0945eb78c",
+  "probe_executable": "e96cf494bbce07fa265a63a458c290ebd42b1afa755f81615bd83743424418cf",
+  "planned": 21,
+  "completed": 14,
+  "confirmed": 13,
+  "warm_confirmed": 12,
+  "cold_s": 3.0201511250052135,
+  "warm_p50_s": 1.2337956666597165,
+  "warm_p95_s": 1.7306274583388586,
+  "exit_code": 1,
+  "complete": false
+}

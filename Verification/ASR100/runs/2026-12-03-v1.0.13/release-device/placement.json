@@ -1,0 +1,62 @@
+[
+  {
+    "result" : "明天送在新人",
+    "tag" : "B074",
+    "endToField" : 1.7809552916733082,
+    "trusted" : true,
+    "codexProbeRestored" : false,
+    "mode" : "dictate",
+    "generation" : 1.7375066250097007,
+    "written" : true
+  },
+  {
+    "codexProbeRestored" : false,
+    "result" : "然后考虑要去哪个国家。",
+    "tag" : "B001",
+    "written" : true,
+    "generation" : 1.0342634583357722,
+    "endToField" : 1.0562144166615326,
+    "mode" : "dictate",
+    "trusted" : true
+  },
+  {
+    "codexProbeRestored" : false,
+    "trusted" : true,
+    "generation" : 1.6394120000186376,
+    "written" : true,
+    "result" : "这种沉积物是形成沙洲和海滩的必要条件，而沙洲和海滩是野生动物的栖息地。",
+    "endToField" : 1.6440642916713841,
+    "tag" : "B036",
+    "mode" : "dictate"
+  },
+  {
+    "written" : true,
+    "endToField" : 1.2480755000142381,
+    "result" : "这份会议记录先发给小组，明天再发给客户。",
+    "codexProbeRestored" : false,
+    "tag" : "B063",
+    "mode" : "dictate",
+    "trusted" : true,
+    "generation" : 1.2445466250064783
+  },
+  {
+    "written" : true,
+    "codexProbeRestored" : false,
+    "tag" : "B086",
+    "mode" : "dictate",
+    "generation" : 1.2494807499751914,
+    "result" : "刑法第二十条：从三点五秒，这句保持两次。",
+    "trusted" : true,
+    "endToField" : 1.2530077499977779
+  },
+  {
+    "written" : true,
+    "endToField" : 3.8926835000165738,
+    "tag" : "B079",
+    "trusted" : true,
+    "codexProbeRestored" : false,
+    "mode" : "dictate",
+    "result" : "今天现场巡查情况如下：  \n东边的门锁已更换，钥匙暂由前台保管。  \n西边的门在下雨时会卡住，维修人员表示需等待木框完全干燥后方可调整。  \n仓库内还有两箱灯泡，玻璃罩放置在靠窗的木架上。  \n下午先核对清单，再将需要更换的零件送修。  \n最后提醒：清单末尾须填写实际交接人的名字。",
+    "generation" : 3.8853386666742153
+  }
+]

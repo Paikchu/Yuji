@@ -1,0 +1,162 @@
+{
+  "R001": {
+    "source_id": "BAC009S0904W0349",
+    "speaker": "S0904",
+    "source": "AISHELL-1/test",
+    "session": null,
+    "audio_sha256": "ebc5ad4d598fcf45d0a7a6917ec258f00ace4734e9a6a6bfb5430b8c7f5614de",
+    "candidate": "left"
+  },
+  "R002": {
+    "source_id": "BAC009S0764W0420",
+    "speaker": "S0764",
+    "source": "AISHELL-1/test",
+    "session": null,
+    "audio_sha256": "023ec9e6e3240e7099d0532b8ba07255d92491982162c04159bb1b9ba83d2174",
+    "candidate": "left"
+  },
+  "R003": {
+    "source_id": "BAC009S0908W0305",
+    "speaker": "S0908",
+    "source": "AISHELL-1/test",
+    "session": null,
+    "audio_sha256": "e7a4da2f60257e9e666303c13c42fdf27290241ebcb46bb401f4805fab415540",
+    "candidate": "right"
+  },
+  "R004": {
+    "source_id": "BAC009S0901W0337",
+    "speaker": "S0901",
+    "source": "AISHELL-1/test",
+    "session": null,
+    "audio_sha256": "9e05c5715c174a47f83210658d77856e8bce66ffc3f222447352cb8b6bebde1a",
+    "candidate": "left"
+  },
+  "R005": {
+    "source_id": "BAC009S0913W0302",
+    "speaker": "S0913",
+    "source": "AISHELL-1/test",
+    "session": null,
+    "audio_sha256": "791abed629ffac974699505a77d526f2d7c0f2cbf897a1c54c4a13933ed6c7df",
+    "candidate": "right"
+  },
+  "R006": {
+    "source_id": "BAC009S0905W0422",
+    "speaker": "S0905",
+    "source": "AISHELL-1/test",
+    "session": null,
+    "audio_sha256": "c51397667f7068a1c2711d8950e44d7ad0fc9dd2922dc2a4b6e96d566773501f",
+    "candidate": "left"
+  },
+  "R007": {
+    "source_id": "BAC009S0767W0165",
+    "speaker": "S0767",
+    "source": "AISHELL-1/test",
+    "session": null,
+    "audio_sha256": "ed5df31bee9a72a0ad1d6a85799518f7c3e34e62cba68c41555ca60671e09cb5",
+    "candidate": "left"
+  },
+  "R008": {
+    "source_id": "BAC009S0770W0462",
+    "speaker": "S0770",
+    "source": "AISHELL-1/test",
+    "session": null,
+    "audio_sha256": "223e8a90130fb52fd94203abfdfd3f4a23d1504f3824df48f41b1470ff21da82",
+    "candidate": "right"
+  },
+  "R009": {
+    "source_id": "BAC009S0906W0329",
+    "speaker": "S0906",
+    "source": "AISHELL-1/test",
+    "session": null,
+    "audio_sha256": "37d2afebd57df849a9ccbc2e31b9b8f747814a5e4118583e0afb9d84cc7c4c6b",
+    "candidate": "left"
+  },
+  "R010": {
+    "source_id": "BAC009S0907W0279",
+    "speaker": "S0907",
+    "source": "AISHELL-1/test",
+    "session": null,
+    "audio_sha256": "626d8f1784e63a0f9011fd06ea74f135c7a053753aaf65c1a415c5ff53e1e8d0",
+    "candidate": "right"
+  },
+  "R011": {
+    "source_id": "BAC009S0766W0205",
+    "speaker": "S0766",
+    "source": "AISHELL-1/test",
+    "session": null,
+    "audio_sha256": "9caa4531c0f4e16c18575e3437227d3e2d57b5aa5a13862aed53bfe419d6aaeb",
+    "candidate": "left"
+  },
+  "R012": {
+    "source_id": "BAC009S0914W0366",
+    "speaker": "S0914",
+    "source": "AISHELL-1/test",
+    "session": null,
+    "audio_sha256": "756debe71dbe065a0a20466aa06ffd2debd7948ea97564a960828331dadb7169",
+    "candidate": "right"
+  },
+  "R013": {
+    "source_id": "BAC009S0912W0208",
+    "speaker": "S0912",
+    "source": "AISHELL-1/test",
+    "session": null,
+    "audio_sha256": "0f38cb4978acd1fe94bbcb5cf1cb2bee2c28fb939e65ba65c2eb14632cfd3f31",
+    "candidate": "left"
+  },
+  "R014": {
+    "source_id": "BAC009S0915W0346",
+    "speaker": "S0915",
+    "source": "AISHELL-1/test",
+    "session": null,
+    "audio_sha256": "2f04901a560d23ce414dc448cc540639df9454d8b8bc1002a848681105305687",
+    "candidate": "left"
+  },
+  "R015": {
+    "source_id": "BAC009S0916W0156",
+    "speaker": "S0916",
+    "source": "AISHELL-1/test",
+    "session": null,
+    "audio_sha256": "9462f2a1ff2de88c5b8c058e2a614f36fe2a7dfcd447fb209d8accd32eb0addf",
+    "candidate": "left"
+  },
+  "R016": {
+    "source_id": "BAC009S0902W0455",
+    "speaker": "S0902",
+    "source": "AISHELL-1/test",
+    "session": null,
+    "audio_sha256": "b2adf694886ca711f175c53017d48c35f06d8fbecfbbc78d65a972ebbf051ee5",
+    "candidate": "left"
+  },
+  "R017": {
+    "source_id": "BAC009S0903W0319",
+    "speaker": "S0903",
+    "source": "AISHELL-1/test",
+    "session": null,
+    "audio_sha256": "3da44a6bc7b0efce5c974df8b928eba6f6fd892851b93c36cbedc7652a7316ac",
+    "candidate": "left"
+  },
+  "R018": {
+    "source_id": "BAC009S0769W0424",
+    "speaker": "S0769",
+    "source": "AISHELL-1/test",
+    "session": null,
+    "audio_sha256": "f300a7a8e57725076e5f580c34858b6afc42d52f576840cb075b02bada4f9e37",
+    "candidate": "left"
+  },
+  "R019": {
+    "source_id": "BAC009S0765W0167",
+    "speaker": "S0765",
+    "source": "AISHELL-1/test",
+    "session": null,
+    "audio_sha256": "6a439331eafd754a351272c160064ded1175f3f90f48aa7c9d39e1db4df0c352",
+    "candidate": "left"
+  },
+  "R020": {
+    "source_id": "BAC009S0768W0202",
+    "speaker": "S0768",
+    "source": "AISHELL-1/test",
+    "session": null,
+    "audio_sha256": "0731d094348d6825c2084b500dc05b22074a1964ddcdaa7c6e0c56784ea88b2d",
+    "candidate": "right"
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "name": "v1.0.13",
+  "url": "https://github.com/Paikchu/Yuji/releases/tag/v1.0.13",
+  "published_at": "2026-12-02T16:51:40Z",
+  "asset": {
+    "name": "Yuji-update.zip",
+    "digest": "sha256:c4bfc25098f983d1097514a90ff1b61031bbab45c5c6c0b3c3d3c1c46d3fe3eb",
+    "url": "https://github.com/Paikchu/Yuji/releases/download/v1.0.13/Yuji-update.zip",
+    "size": 8197758
+  },
+  "source_commit": "fe3601b8af171a50cf7db1577795cb7743b27966",
+  "executable_sha256": "f6cde44aaa5440dfdb3a5849768811c6c7831f5edc51d6cd5067d6da2b1ef1c0",
+  "codesign_verify_deep_strict": true
+}

@@ -1,0 +1,6 @@
+{"asr_s": 7.137501961551607e-05, "audio_s": 1, "lang": "", "mode": "dictate", "raw": "", "tag": "silent-1s", "text": "", "total_s": 7.312500383704901e-05, "expected": "empty", "emitted": false}
+{"asr_s": 0.00038791666156612337, "audio_s": 6, "lang": "", "mode": "dictate", "raw": "", "tag": "silent-6s", "text": "", "total_s": 0.00038870834396220744, "expected": "empty", "emitted": false}
+{"asr_s": 0.0012828749895561486, "audio_s": 20, "lang": "", "mode": "dictate", "raw": "", "tag": "silent-20s", "text": "", "total_s": 0.0012832916690967977, "expected": "empty", "emitted": false}
+{"asr_s": 0.06295862499973737, "audio_s": 3, "lang": "", "mode": "dictate", "raw": "", "tag": "keyboard-first", "text": "", "total_s": 0.06296091666445136, "expected": "empty", "emitted": false}
+{"asr_s": 0.045549375005066395, "audio_s": 3, "lang": "", "mode": "dictate", "raw": "", "tag": "keyboard-last", "text": "", "total_s": 0.04555129166692495, "expected": "empty", "emitted": false}
+{"asr_s": 0.0661091249785386, "audio_s": 7.99025, "lang": "", "mode": "dictate", "raw": "", "tag": "keyboard-full", "text": "", "total_s": 0.06611099999281578, "expected": "empty", "emitted": false}

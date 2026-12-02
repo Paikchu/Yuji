@@ -1,0 +1,13 @@
+{
+  "dataset": "ascend",
+  "split": "test",
+  "parquet_sha256": "a4c81d2b5ed6124f052089a695972808c16e0ce0c365ec9773c5d1a8fcf043a7",
+  "scorer_sha256": "fb70e35cf1f350adfd5e64c76cd319b4c5543b6cf39edfed15749560e3b82f7d",
+  "source": "https://huggingface.co/datasets/CAiRE/ASCEND/resolve/737e9800ae31be9932ba8464c80366559bd28424/main/test-00000-of-00001.parquet",
+  "scorer_source": "https://raw.githubusercontent.com/HLTCHKUST/ASCEND/8c50c2e2c65f8555eb1d7655310dd585dc1f6710/utils.py",
+  "anchor_only": true,
+  "runner_sha256": "6e5725107c18bb01db2a5244ada6c49dd9d88d72aa868b97b63982c5dd684c4c",
+  "executable_sha256": "1fbabb51a45906bd36684695de9025eab63618a6eedc26971c47fa5affc5fe49",
+  "engine": "whisper.cpp base multilingual, language auto",
+  "model_sha256": "60ed5bc3dd14eea856493d334349b405782ddcaf0028d4b5df4088345fba2efe"
+}

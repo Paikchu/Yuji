@@ -28,4 +28,8 @@
 
 ## 中文和中英混说百条回归
 
-ASR100 固定 100 条音频、参考文本和评分规则，记录原始识别、成稿、进程物理内存、CPU 和整轮耗时。使用同一批真人对话、朗读、配对加噪和专业口述，可以复测后续架构。[复测手册与历史记录](../Verification/ASR100/RUNBOOK.md) · [指标标准](../Verification/ASR100/README.md) · [v1.0.12 基线及错例](../Verification/ASR100/baseline-v1.0.12/report.md)
+ASR100 用固定的 100 条输入复测语记的听写功能。v2 增加事实关系、术语修对与改坏、三组词典条件、静音与键盘声、实时结束录音到输入框读回。v1.0.12 和 v1.0.13 在同一台 M5 上各跑五轮。[功能报告与逐条证据](../Verification/ASR100/runs/2026-12-03-v1.0.13/report.md) · [指标定义](../Verification/ASR100/README.md) · [复测与历史记录](../Verification/ASR100/RUNBOOK.md)
+
+## 公共中文语音识别
+
+通用识别使用 AISHELL-1 test 全部 7,176 条和 ASCEND test 全部 1,315 条，按各自公开口径计算 CER 或 MER。同音频外部参照采用固定版本的多语言 Whisper base。[完整公共基准报告](../Verification/ChineseASR/runs/2026-12-03-v1.0.13/report.md) · [第三方数据与评分器](../Verification/ChineseASR/README.md)

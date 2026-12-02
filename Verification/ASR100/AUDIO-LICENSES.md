@@ -1,4 +1,8 @@
-# ASR100 v1 录音来源与许可
+# ASR100 录音来源与许可
+
+独立成稿盲审的 20 段真人朗读取自 Beijing Shell Shell Technology Co., Ltd. 发布的 AISHELL-1 官方 test，按匿名评审编号重命名，保留原始 WAV。音频包包含来源索引和 Apache 2.0 许可。[官方数据说明](https://www.openslr.org/33/) · [许可全文](../ChineseASR/licenses/Apache-2.0.txt)
+
+v2 增加键盘声负例。原录音《Computer keyboard》由 russiandoll 发布到 pdsounds.org，并由作者置于公有领域。从原 Ogg 的第 8 秒开始截取 8 秒，转为 16 kHz 单声道 PCM。原文件 SHA-256 为 `e7f0bbad87e89a557c87ed4e40b667c4d5b124a0379746b576ab85226b959219`，库内 WAV 为 `e81b83dcc1c93d3d0256950f39d45b9360c8451cf932df5c1709d285f4648237`。三个键盘用例取自同一录音。[作者与许可](https://commons.wikimedia.org/wiki/File:Computer_keyboard.ogg) · [测试音频](fixtures/keyboard.wav)
 
 `human-audio.zip` 内含 60 个 16 kHz、单声道、16-bit PCM WAV。每条录音的上游数据集、test 分割行号、原文件名、处理方式以及最终 WAV 的 SHA-256 均可在 `cases.jsonl` 按编号查询。以下许可同样适用于对应的参考转写及其改编。
 

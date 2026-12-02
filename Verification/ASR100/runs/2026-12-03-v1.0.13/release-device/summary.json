@@ -1,0 +1,10 @@
+{
+  "executable_sha256": "f6cde44aaa5440dfdb3a5849768811c6c7831f5edc51d6cd5067d6da2b1ef1c0",
+  "n": 6,
+  "planned": 6,
+  "confirmed": 6,
+  "complete": true,
+  "mic_n": 10,
+  "mic_p50_ms": 78.84520833613351,
+  "mic_p95_ms": 186.9494583515916
+}

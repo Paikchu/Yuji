@@ -1,0 +1,11 @@
+{
+  "planned": 20,
+  "reviewed": 0,
+  "status": "pending",
+  "candidate_usable": 0,
+  "baseline_usable": 0,
+  "candidate_added_facts": 0,
+  "baseline_added_facts": 0,
+  "candidate_usable_pct": null,
+  "baseline_usable_pct": null
+}

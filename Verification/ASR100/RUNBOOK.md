@@ -1,6 +1,61 @@
 # 在一台 Mac 上复测语记的 100 条听写
 
-平时验证一个 App，只需运行下面的一条命令。比架构时，在同一台 Mac 上先后测基线 App 和候选 App。每轮生成一个独立目录，既能查看 100 条实际成稿，也能按同一口径对照准确率、物理内存、CPU 和总时长。[测试标准与指标定义](README.md)
+单个版本可运行文件回归。发布验收还会测词典、切段和真实输入框。比较版本时，在同一台 Mac 上交替测基线和候选，每轮生成一个独立目录。[测试标准与指标定义](README.md)
+
+## 发布版功能验收
+
+完整验收使用 Apple Silicon Mac、Xcode、已安装的两组语记模型和本机辅助功能权限。测试会临时打开专用原生编辑器。实时复放使用隔离的空词库和固定音频。以下命令从仓库根目录执行。
+
+~~~sh
+uv run --python 3.12.12 Verification/ASR100/retest.py --app "/Applications/语记.app" --full
+~~~
+
+首次实时复放从 App 对应的 Git 发布标签构建带计时的 Release 探针。可传入 `--packages .build-local/packages` 复用已解析的 Xcode 源包。项目内已验证 v1.0.13 的观测点。新版本源码接口变化时需核对观测点与正式会话，记录新指纹。普通文件功能回归可省略 `--full`。
+
+| 结果 | 阅读方法 |
+|---|---|
+| `summary.json`、`diagnostics.jsonl`、中文 CSV | 查看同一次字词对齐、具体错词、关系是否满足、术语修对或改坏。用 `verify_quality.py` 检查所有目标成稿及对象和值互换等反例。 |
+| `functional/` | 空词典、正确词典、含干扰词的同句对照。无声样本单列，切段帧按 16 kHz 计。连接处的错字也可能源于识别，成对查看不同停顿长度。 |
+| `interaction/` | 每行记录结束动作、尾段完毕、成稿完毕及目标框读回的单调时钟。确认写入的样本用于延迟分位数，同时报告全部尝试、失败和未确认。首条使用新进程，系统文件缓存可能已热。 |
+| `release-device/` | 原发行二进制的麦克风到首帧，以及文件就绪后生成和写入测试编辑器的时间。 |
+
+同机比较按 A1、B1 至 A5、B5 采集。每个子进程结束后核对退出状态和 100 行结果，最后用同一评分器重算各轮。
+
+~~~sh
+uv run --python 3.12.12 --with-requirements Verification/ASR100/requirements.txt \
+  Verification/ASR100/series.py --baseline "/路径/旧版/语记.app" --candidate "/Applications/语记.app" \
+  --out .build-local/asr100/series
+~~~
+
+对已有十轮使用 `series.py --analyze-only --out 目录`。报告归档中的 `rounds.zip` 包含每轮的原始预测、采样、退出状态与环境。解包后可直接运行该命令。审阅 `comparison.md` 的目标表及新增错误，重复轮次的耗时范围重叠时记为未能区分。
+
+### 真人成稿盲审
+
+下面的命令按固定哈希从 AISHELL-1 test 的 20 位说话人各取一条真人录音。也可用 `--manifest 私有.jsonl` 导入授权的本地留出集，每行提供 `id, file, sha256, reference, speaker, session, source`。按说话人和会话隔离调参集与私有留出集，填表期间只向审核者提供 `ballot.csv` 和对应录音。公开报告使用已获授权的公开数据。
+
+~~~sh
+uv run --python 3.12.12 --with pyarrow==20.0.0 --with-requirements Verification/ASR100/requirements.txt \
+  Verification/ASR100/blind.py prepare --aishell .build-local/asr100/v2/aishell-test.parquet \
+  --baseline "/路径/旧版/语记.app" --candidate "/Applications/语记.app" --out .build-local/asr100/review
+~~~
+
+左右分别填写可直接使用、有无增写事实（0 或 1），记录审核者和理由，再执行 `blind.py summarize --out 目录`。语义等价的改写可通过。金额、对象、权限、否定或最终选择改变时判为需编辑。未填写的表显示待评，比例为空。
+
+可同时传入 `--development 开发集.jsonl`，按来源、说话人和会话检查与已用录音的重合。使用 `blind.py export-audio --aishell 测试集.parquet --out 盲审目录 --destination listening.zip` 导出以匿名编号命名的录音。审核者只需这份音频及盲审表。
+
+### 汇总发布报告
+
+将五轮对比、候选版本的三个辅助测试结果、真人盲审表以及已验证的发行清单交给归档器。它核对程序指纹，并从实测结果生成 Markdown、十轮原始数据压缩包与文件校验清单。
+
+~~~sh
+uv run --python 3.12.12 --with-requirements Verification/ASR100/requirements.txt \
+  Verification/ASR100/archive.py --series .build-local/asr100/series \
+  --functional 候选结果/functional --interaction 候选结果/interaction \
+  --device 候选结果/release-device --blind .build-local/asr100/review \
+  --release 对应发行包/release.json --out 新的发布报告目录
+~~~
+
+
 
 ## 1. 准备 App 与测试机
 
@@ -50,7 +105,7 @@ uv run --python 3.12.12 Verification/ASR100/retest.py \
 
 如果出现“波形与基线不符”，先看报错编号。B001–B060 可以从当前 Git 提交恢复公开录音包。B061–B100 用 `say -v '?'` 和 `sw_vers` 核对这次基线所用的普通话声音和系统版本，每条声音及语速均在清单。只有各 WAV 和清单的哈希完全匹配才进入推理。[100 条冻结清单](cases.jsonl)
 
-## 3. 比较候选架构
+## 3. 比较两个语记版本
 
 同一台 Mac 上，基线与候选保持相同的供电方式、输入、用例顺序和后台负载。上一节生成了 `reference-01`，以下命令会运行候选并在输出目录保存 `comparison.md`，其中列出四个核心指标的差值、错得更多或更少的句子和新增的关键事实失败项。
 
@@ -61,7 +116,7 @@ uv run --python 3.12.12 Verification/ASR100/retest.py \
   --baseline .build-local/asr100/runs/reference-01
 ```
 
-正式做架构取舍时，按 A1、B1、A2、B2 的顺序各跑至少五轮，每次用新的 `--out`。先检查新增的术语、数字和否定错误，再看时间、CPU、峰值内存的中位数和范围。多轮已有结果可以一次汇总。下例假设这两个前缀的目录只包含当前待比较的轮次。
+正式比较版本时，按 A1、B1、A2、B2 的顺序各跑至少五轮，每次用新的 `--out`。先检查新增的术语、数字和否定错误，再看时间、CPU、峰值内存的中位数和范围。多轮已有结果可以一次汇总。下例假设这两个前缀的目录只包含当前待比较的轮次。
 
 ```sh
 uv run --no-project --python 3.12.12 --with-requirements Verification/ASR100/requirements.txt \
@@ -78,6 +133,7 @@ uv run --no-project --python 3.12.12 --with-requirements Verification/ASR100/req
 
 | 日期与记录 | App / 硬件 | 完成数 | 原始准确率 | 物理内存峰值 | CPU 秒 | 整轮时长 |
 |---|---|---:|---:|---:|---:|---:|
+| [2026-12-03 功能基准 v2，五轮中位数](runs/2026-12-03-v1.0.13/report.md) | v1.0.13 / M5 24 GiB | 每轮 100/100 | 88.60% | 7.00 GiB | 33.63 s | 163.85 s |
 | [2026-12-02 首次基线](baseline-v1.0.12/report.md) · [逐条中文结果](baseline-v1.0.12/用例与结果.csv) | v1.0.12 / M5 24 GiB | 100/100 | 88.32% | 6.77 GiB | 17.11 s | 98.29 s |
 | [2026-12-02 干净检出复测](runs/2026-12-02-v1.0.12-retest/report.md) · [逐条中文结果](runs/2026-12-02-v1.0.12-retest/用例与结果.csv) | v1.0.12 / M5 24 GiB | 100/100 | 88.32% | 6.76 GiB | 13.21 s | 44.34 s |
 
