@@ -1,0 +1,41 @@
+{
+  "source_commit": "48217469c70f52162bb853824c5d05c37b944c28",
+  "executable_sha256": "cd5cd3e50e48ec655363e7d8485c4670e6ec788df2b67057a08450959b05ed9c",
+  "chunks_evaluated": 123,
+  "all": {
+    "cases": 100,
+    "units": 2852,
+    "whole_edits": 333,
+    "chunked_edits": 337,
+    "whole_mer_pct": 11.67601683029453,
+    "chunked_mer_pct": 11.816269284712483,
+    "better": 3,
+    "worse": 3,
+    "same": 94,
+    "chunked_asr_s": 25.20725995817338
+  },
+  "split": {
+    "cases": 12,
+    "units": 1182,
+    "whole_edits": 73,
+    "chunked_edits": 77,
+    "whole_mer_pct": 6.175972927241963,
+    "chunked_mer_pct": 6.514382402707276,
+    "better": 3,
+    "worse": 3,
+    "same": 6,
+    "chunked_asr_s": 9.228063166607171
+  },
+  "single": {
+    "cases": 88,
+    "units": 1670,
+    "whole_edits": 260,
+    "chunked_edits": 260,
+    "whole_mer_pct": 15.568862275449101,
+    "chunked_mer_pct": 15.568862275449101,
+    "better": 0,
+    "worse": 0,
+    "same": 88,
+    "chunked_asr_s": 15.97919679156621
+  }
+}

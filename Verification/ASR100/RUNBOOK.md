@@ -79,5 +79,6 @@ uv run --no-project --python 3.12.12 --with-requirements Verification/ASR100/req
 | 日期与记录 | App / 硬件 | 完成数 | 原始准确率 | 物理内存峰值 | CPU 秒 | 整轮时长 |
 |---|---|---:|---:|---:|---:|---:|
 | [2026-12-02 首次基线](baseline-v1.0.12/report.md) · [逐条中文结果](baseline-v1.0.12/用例与结果.csv) | v1.0.12 / M5 24 GiB | 100/100 | 88.32% | 6.77 GiB | 17.11 s | 98.29 s |
+| [2026-12-02 干净检出复测](runs/2026-12-02-v1.0.12-retest/report.md) · [逐条中文结果](runs/2026-12-02-v1.0.12-retest/用例与结果.csv) | v1.0.12 / M5 24 GiB | 100/100 | 88.32% | 6.76 GiB | 13.21 s | 44.34 s |
 
 首次基线的正式版源码为 `48217469c70f`。当日线上主分支另以 `benchmark/asr100-20261202` 标记在 `faf2cf7d1e72`。日后复现该轮，请选表中记录的 App 安装包与模型。[版本与 SHA-256](baseline-v1.0.12/release.json) · [环境与模型指纹](baseline-v1.0.12/environment.json)

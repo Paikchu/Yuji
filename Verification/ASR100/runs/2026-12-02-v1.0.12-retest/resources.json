@@ -1,0 +1,20 @@
+{
+  "exit_code": 0,
+  "timeout": false,
+  "outputs": 100,
+  "complete": true,
+  "wall_s": 44.34402908300399,
+  "cpu_user_s": 7.213434,
+  "cpu_system_s": 6.000312,
+  "cpu_s": 13.213746,
+  "avg_cpu_pct": 29.7982530528885,
+  "peak_rss_bytes": 3176906752,
+  "peak_footprint_bytes": 7256788016,
+  "samples": 1751,
+  "sample_interval_ms": 25.0,
+  "loadavg_after": [
+    2.94873046875,
+    2.87744140625,
+    2.55712890625
+  ]
+}
