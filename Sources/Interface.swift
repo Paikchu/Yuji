@@ -53,13 +53,13 @@ enum SettingsPane: String, CaseIterable, Identifiable {
     let size = NSSize(width: 860, height: 550)
     let window = NSWindow(
       contentRect: NSRect(origin: .zero, size: size),
-      styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
+      styleMask: [.titled, .closable, .miniaturizable], backing: .buffered, defer: false)
     window.title = "设置"
     window.isReleasedWhenClosed = false
-    window.contentView = NSHostingView(
+    let content = NSHostingView(
       rootView: SettingsView(owner: owner, selection: settingsSelection))
-    window.setContentSize(size)
-    window.contentMinSize = NSSize(width: 710, height: 460)
+    content.sizingOptions = []
+    window.contentView = content
     window.center()
     window.delegate = self
     settingsWindow = window
@@ -160,7 +160,11 @@ struct HelpView: View {
   var body: some View {
     VStack(alignment: .leading, spacing: 16) {
       HStack {
-        Image(systemName: "waveform").font(.largeTitle)
+        Image(nsImage: NSApp.applicationIconImage)
+          .resizable()
+          .scaledToFit()
+          .frame(width: 40, height: 40)
+          .accessibilityHidden(true)
         Text("语记").font(.largeTitle.weight(.semibold))
       }
       Text("语音在这台 Mac 上处理。点进任意文本框，就可以开始说。").foregroundStyle(.secondary)
