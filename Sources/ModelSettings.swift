@@ -4,7 +4,9 @@ import SwiftUI
 @MainActor final class ModelSettings: ObservableObject {
   @Published private(set) var entries: [LibraryModel] = []
   @Published var choices: [ModelRole: String] = [:]
-  @Published var message = ""
+  @Published private var operationMessage = ""
+  @Published private var catalogError: String?
+  var message: String { catalogError ?? operationMessage }
   @Published private(set) var progress: Double?
   @Published private(set) var running = false
   private(set) var defaultModels: [LibraryModel] = []
@@ -24,12 +26,10 @@ import SwiftUI
         choices[role] =
           ids.compactMap { $0 }.first { id in group.contains { $0.id == id } } ?? group.first?.id
       }
-      message = ""
-      progress = nil
+      catalogError = nil
     } catch {
       entries = []
-      progress = nil
-      message = "无法读取模型清单。\n" + error.localizedDescription
+      catalogError = "无法读取模型清单。\n" + error.localizedDescription
     }
   }
 
@@ -37,26 +37,27 @@ import SwiftUI
     do {
       try model.validate()
       try ModelLibrary.add(model)
+      operationMessage = ""
       reload()
       choices[model.role] = model.id
-    } catch { message = error.localizedDescription }
+    } catch { operationMessage = error.localizedDescription }
   }
 
   func apply(_ owner: VoiceApp) {
     guard !running, !owner.busy, !owner.updates.relaunching else {
-      message = "请先结束当前操作。"
+      operationMessage = "请先结束当前操作。"
       return
     }
     let pair = ModelRole.allCases.compactMap { role in
       entries.first { $0.role == role && $0.id == choices[role] }
     }
     guard pair.count == ModelRole.allCases.count else {
-      message = "请分别选择语音和文字模型。"
+      operationMessage = "请分别选择语音和文字模型。"
       return
     }
     let recovery = NetworkRecovery()
     running = true
-    message = "正在准备模型…"
+    operationMessage = "正在准备模型…"
     progress = nil
     job = Task {
       defer {
@@ -71,12 +72,12 @@ import SwiftUI
         await owner.writer.releaseModels()
         for model in pair {
           try Task.checkCancellation()
-          message = "正在准备 \(model.name)…"
+          operationMessage = "正在准备 \(model.name)…"
           progress = nil
           while true {
             do {
               try await installer.install(model) { text, fraction in
-                self.message = text
+                self.operationMessage = text
                 self.progress = fraction
               }
               break
@@ -84,25 +85,25 @@ import SwiftUI
               try Task.checkCancellation()
               if let rateLimit = error as? DownloadRateLimit {
                 recovery.noteRateLimit(rateLimit)
-                message = "服务器暂时限流，稍后继续下载 \(model.name)…"
+                operationMessage = "服务器暂时限流，稍后继续下载 \(model.name)…"
               } else if NetworkInterruption.matches(error) {
                 recovery.noteFailure()
-                message = "网络中断，等待连接恢复后继续下载 \(model.name)…"
+                operationMessage = "网络中断，等待连接恢复后继续下载 \(model.name)…"
               } else {
                 throw error
               }
               progress = nil
               try await recovery.waitForConnection()
-              message = "正在继续下载 \(model.name)…"
+              operationMessage = "正在继续下载 \(model.name)…"
             }
           }
         }
         try Task.checkCancellation()
         try ModelLibrary.select(pair)
-        message = "模型已启用，可以离线使用。"
+        operationMessage = "模型已启用，可以离线使用。"
         owner.modelsDidChange()
       } catch {
-        message =
+        operationMessage =
           Task.isCancelled
           ? "已取消。已完成的文件会复用，未完成的下载可从中断处继续。"
           : error.localizedDescription
@@ -111,11 +112,11 @@ import SwiftUI
   }
   func remove(_ model: LibraryModel, owner: VoiceApp) {
     guard !running, !owner.busy, !owner.updates.relaunching else {
-      message = "请先结束当前操作。"
+      operationMessage = "请先结束当前操作。"
       return
     }
     running = true
-    message = "正在移除 \(model.name)…"
+    operationMessage = "正在移除 \(model.name)…"
     job = Task {
       defer {
         running = false
@@ -133,9 +134,9 @@ import SwiftUI
         if choices[model.role] == model.id { choices[model.role] = nil }
         running = false
         reload()
-        message = "已移除「\(model.name)」。可随时重新下载。"
+        operationMessage = "已移除「\(model.name)」。可随时重新下载。"
         owner.modelsDidChange()
-      } catch { message = error.localizedDescription }
+      } catch { operationMessage = error.localizedDescription }
     }
   }
   func cancel() { job?.cancel() }
@@ -174,9 +175,9 @@ struct ModelSettingsView: View {
       .disabled(settings.running)
       HStack {
         Menu("添加模型") {
-          Button("从 Hugging Face 添加…") { adding = true }
+          Button("从 Hugging Face 添加") { adding = true }
           ForEach(ModelRole.allCases, id: \.self) { role in
-            Button("导入\(role.title)文件夹…") { pickFolder(role) }
+            Button("导入\(role.title)文件夹") { pickFolder(role) }
           }
         }.fixedSize()
         Button("编辑本地清单") {

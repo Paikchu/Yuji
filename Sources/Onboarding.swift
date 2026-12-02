@@ -52,7 +52,6 @@ private enum OnboardingStep: Int, CaseIterable, Identifiable {
 }
 
 struct OnboardingView: View {
-  static let completionKey = "onboardingCompleted"
   static let windowSize = NSSize(width: 820, height: 550)
 
   @ObservedObject var owner: VoiceApp
@@ -262,9 +261,6 @@ struct OnboardingView: View {
           ShortcutNote(keys: rewrite.keyTitles, title: "改写")
         }
       }
-      Text("菜单栏图标里可以随时重看引导。")
-        .font(.system(size: 12))
-        .foregroundStyle(OnboardingInk.inkFaint)
     }
     .padding(.bottom, 12)
   }

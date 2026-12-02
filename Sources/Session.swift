@@ -33,8 +33,8 @@ private enum CapturePurpose {
 }
 
 @MainActor final class VoiceApp: NSObject, NSApplicationDelegate, ObservableObject {
-  let speech = SpeechEngine(), writer = Writer(), lexicon = Lexicon(), keys = Hotkeys(),
-    mic = Microphone()
+  let speech = SpeechEngine(), writer = Writer(), keys = Hotkeys(), mic = Microphone()
+  private(set) lazy var lexicon = Lexicon()
   lazy var overlay = VoiceOverlay()
   lazy var ui = Windows(owner: self)
   let modelSettings = ModelSettings()
@@ -88,16 +88,10 @@ private enum CapturePurpose {
     }
     keys.bindingsChanged()
     menu.addItem(.separator())
-    item("使用引导…", #selector(showOnboarding))
-    item("模型管理…", #selector(models))
-    item("快捷键…", #selector(shortcuts))
-    item("我的技能…", #selector(mySkills))
-    item("个人词典…", #selector(dictionary))
-    item("使用与权限…", #selector(help))
-    item("识别历史…", #selector(history))
-    item("上次成稿…", #selector(result))
+    let settingsItem = item("设置", #selector(showSettings))
+    settingsItem.keyEquivalent = ","
     menu.addItem(.separator())
-    item("检查更新…", #selector(checkForUpdates))
+    item("检查更新", #selector(checkForUpdates))
     item("退出语记", #selector(quit))
     status.menu = menu
     keys.toggle = { [weak self] action in self?.trigger(action) }
@@ -121,12 +115,19 @@ private enum CapturePurpose {
     }
     if CommandLine.arguments.contains("--check-for-updates") {
       DispatchQueue.main.async { self.checkForUpdates() }
-    } else if !UserDefaults.standard.bool(forKey: OnboardingView.completionKey) {
-      onboarding()
-    } else if !ModelLibrary.ready {
-      models()
-    } else if !permissionsReady {
-      ui.help()
+    } else {
+      let defaults = UserDefaults.standard
+      let firstLaunch = !defaults.bool(forKey: "hasLaunched")
+        && !defaults.bool(forKey: "onboardingCompleted")
+        && !FileManager.default.fileExists(atPath: Lexicon.storageURL.path)
+      defaults.set(true, forKey: "hasLaunched")
+      if firstLaunch {
+        ui.onboarding()
+      } else if !ModelLibrary.ready {
+        ui.settings(.models)
+      } else if !permissionsReady {
+        ui.settings(.permissions)
+      }
     }
     if AVCaptureDevice.authorizationStatus(for: .audio) == .authorized { mic.prepare() }
     permissionTimer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in
@@ -147,10 +148,7 @@ private enum CapturePurpose {
   }
   func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool
   {
-    if !flag {
-      if !UserDefaults.standard.bool(forKey: OnboardingView.completionKey) { onboarding() }
-      else if ModelLibrary.ready { ui.help() } else { models() }
-    }
+    if !flag { ui.settings(ModelLibrary.ready ? .permissions : .models) }
     return true
   }
   func checkPermissions() {
@@ -183,7 +181,7 @@ private enum CapturePurpose {
   }
   func modelsDidChange() {
     warm()
-    if !permissionsReady { ui.help() }
+    if !permissionsReady { ui.settings(.permissions) }
   }
   private func warm() {
     guard ModelLibrary.ready else { return }
@@ -204,24 +202,11 @@ private enum CapturePurpose {
       }
     }
   }
-  @objc func models() { modelSettings.reload(); ui.models() }
-  func onboarding() { ui.onboarding() }
-  @objc func showOnboarding() { ui.onboarding() }
+  @objc func showSettings() { ui.settings() }
   @objc func menuDictate() { toggle(.dictate) }
   @objc func menuTranslate() { toggle(.translate) }
   @objc func menuRewrite() { toggle(.rewrite) }
-  @objc func dictionary() {
-    edits.finish()
-    ui.dictionary()
-  }
-  @objc func shortcuts() { ui.shortcuts() }
-  @objc func mySkills() { ui.skills() }
-  @objc func help() { ui.help() }
-  @objc func history() {
-    edits.finish()
-    ui.history()
-  }
-  @objc func result() { ui.result() }
+  func finishEdits() { edits.finish() }
   @objc func checkForUpdates() { updates.check() }
   @objc func quit() { NSApp.terminate(nil) }
   func toggle(_ mode: VoiceMode) { trigger(.voice(mode)) }
@@ -234,7 +219,7 @@ private enum CapturePurpose {
       return
     }
     guard !busy else { return }
-    guard ModelLibrary.ready else { models(); return }
+    guard ModelLibrary.ready else { ui.settings(.models); return }
     let origin = NSWorkspace.shared.frontmostApplication
     switch action {
     case .voice(let mode) where mode != .rewrite:
@@ -266,7 +251,7 @@ private enum CapturePurpose {
 
   private func requireMicrophone() -> Bool {
     guard AVCaptureDevice.authorizationStatus(for: .audio) == .authorized else {
-      ui.help()
+      ui.settings(.permissions)
       allowMic()
       return false
     }
@@ -275,7 +260,7 @@ private enum CapturePurpose {
 
   private func requireAccessibility() -> Bool {
     guard AXIsProcessTrusted() else {
-      ui.help()
+      ui.settings(.permissions)
       allowAX()
       return false
     }

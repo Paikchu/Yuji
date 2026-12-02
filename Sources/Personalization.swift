@@ -73,18 +73,15 @@ struct Vocabulary {
   }
 }
 final class Lexicon: ObservableObject {
+  static let storageURL = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+    .appendingPathComponent("Yuji", isDirectory: true).appendingPathComponent("Vocabulary.sqlite")
   @Published private(set) var terms: [Term] = []
   @Published private(set) var historyRevision = 0
   @Published var storageError: String?
   private var db: OpaquePointer?
   init(at custom: URL? = nil) {
     do {
-      let url =
-        try custom
-        ?? FileManager.default.url(
-          for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true
-        ).appendingPathComponent("Yuji", isDirectory: true).appendingPathComponent(
-          "Vocabulary.sqlite")
+      let url = custom ?? Self.storageURL
       try FileManager.default.createDirectory(
         at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
       guard sqlite3_open(url.path, &db) == SQLITE_OK else { throw VoiceError("无法打开本地词典。") }

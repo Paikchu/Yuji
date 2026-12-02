@@ -3,89 +3,164 @@ import AppKit
 import SwiftUI
 import UniformTypeIdentifiers
 
+enum SettingsPane: String, CaseIterable, Identifiable {
+  case permissions = "使用与权限"
+  case models = "模型管理"
+  case shortcuts = "快捷键"
+  case skills = "我的技能"
+  case dictionary = "个人词典"
+  case history = "识别历史"
+  case result = "上次成稿"
+
+  var id: Self { self }
+  var symbol: String {
+    switch self {
+    case .permissions: "hand.raised"
+    case .models: "arrow.down.circle"
+    case .shortcuts: "keyboard"
+    case .skills: "sparkles"
+    case .dictionary: "text.book.closed"
+    case .history: "clock.arrow.circlepath"
+    case .result: "doc.text"
+    }
+  }
+}
+
+@MainActor private final class SettingsSelection: ObservableObject {
+  @Published var pane: SettingsPane = .permissions
+}
+
 @MainActor final class Windows: NSObject, NSWindowDelegate {
   unowned let owner: VoiceApp
-  private var windows: [String: NSWindow] = [:]
+  private let settingsSelection = SettingsSelection()
+  private var paneAfterSheet: SettingsPane?
+  private var settingsWindow: NSWindow?
+  private var onboardingWindow: NSWindow?
+
   init(owner: VoiceApp) { self.owner = owner }
-  private func open<V: View>(_ title: String, _ size: CGSize, @ViewBuilder _ view: () -> V) {
-    if let win = windows[title] {
-      win.makeKeyAndOrderFront(nil)
-      NSApp.activate(ignoringOtherApps: true)
+
+  func settings(_ pane: SettingsPane? = nil) {
+    owner.finishEdits()
+    if let pane {
+      if settingsWindow?.attachedSheet != nil {
+        paneAfterSheet = pane
+      } else {
+        settingsSelection.pane = pane
+      }
+    }
+    if let settingsWindow {
+      show(settingsWindow)
       return
     }
-    let win = NSWindow(
+    let size = NSSize(width: 860, height: 550)
+    let window = NSWindow(
       contentRect: NSRect(origin: .zero, size: size),
-      styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false
-    )
-    win.title = title
-    win.isReleasedWhenClosed = false
-    win.contentView = NSHostingView(rootView: view())
-    win.setContentSize(size)
-    win.minSize = NSSize(width: min(size.width, 420), height: min(size.height, 260))
-    win.center()
-    windows[title] = win
-    win.makeKeyAndOrderFront(nil)
-    NSApp.activate(ignoringOtherApps: true)
+      styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
+    window.title = "设置"
+    window.isReleasedWhenClosed = false
+    window.contentView = NSHostingView(
+      rootView: SettingsView(owner: owner, selection: settingsSelection))
+    window.setContentSize(size)
+    window.contentMinSize = NSSize(width: 710, height: 460)
+    window.center()
+    window.delegate = self
+    settingsWindow = window
+    show(window)
   }
-  func models() {
-    open("模型管理", CGSize(width: 560, height: 470)) { ModelSettingsView(settings: owner.modelSettings, owner: owner) }
-  }
-  func shortcuts() {
-    open("快捷键", CGSize(width: 470, height: 310)) { ShortcutSettings(keys: owner.keys) }
-    windows["快捷键"]?.delegate = self
-  }
-  func skills() {
-    open("我的技能", CGSize(width: 595, height: 365)) {
-      SkillSettings(store: owner.keys.skills, keys: owner.keys)
-    }
-    windows["我的技能"]?.delegate = self
-  }
-  func windowDidResignKey(_ notification: Notification) { owner.keys.endEditing() }
-  func windowWillClose(_ notification: Notification) {
-    owner.keys.endEditing()
-    guard let win = notification.object as? NSWindow,
-      windows["欢迎使用语记"] === win
-    else { return }
-    windows.removeValue(forKey: "欢迎使用语记")
-  }
-  func help() { open("语记", CGSize(width: 470, height: 340)) { HelpView(owner: owner, keys: owner.keys) } }
+
   func onboarding() {
-    if let win = windows["欢迎使用语记"] {
-      win.makeKeyAndOrderFront(nil)
-      NSApp.activate(ignoringOtherApps: true)
+    if let onboardingWindow {
+      show(onboardingWindow)
       return
     }
-    let win = NSWindow(
+    let window = NSWindow(
       contentRect: NSRect(origin: .zero, size: OnboardingView.windowSize),
       styleMask: [.titled, .closable, .fullSizeContentView], backing: .buffered, defer: false)
-    win.title = "欢迎使用语记"
-    win.titlebarAppearsTransparent = true
-    win.titleVisibility = .hidden
-    win.isMovableByWindowBackground = true
-    win.isReleasedWhenClosed = false
-    win.contentView = NSHostingView(
-      rootView: OnboardingView(owner: owner, settings: owner.modelSettings, keys: owner.keys) { [weak win] in
-        UserDefaults.standard.set(true, forKey: OnboardingView.completionKey)
-        DispatchQueue.main.async { win?.close() }
+    window.title = "欢迎使用语记"
+    window.titlebarAppearsTransparent = true
+    window.titleVisibility = .hidden
+    window.isMovableByWindowBackground = true
+    window.isReleasedWhenClosed = false
+    window.contentView = NSHostingView(
+      rootView: OnboardingView(owner: owner, settings: owner.modelSettings, keys: owner.keys) { [weak window] in
+        DispatchQueue.main.async { window?.close() }
       })
-    win.setContentSize(OnboardingView.windowSize)
-    win.center()
-    windows["欢迎使用语记"] = win
-    win.delegate = self
-    win.makeKeyAndOrderFront(nil)
+    window.setContentSize(OnboardingView.windowSize)
+    window.center()
+    window.delegate = self
+    onboardingWindow = window
+    show(window)
+  }
+
+  func windowDidResignKey(_ notification: Notification) {
+    if notification.object as? NSWindow === settingsWindow { owner.keys.endEditing() }
+  }
+
+  func windowDidEndSheet(_ notification: Notification) {
+    guard notification.object as? NSWindow === settingsWindow, let paneAfterSheet else { return }
+    self.paneAfterSheet = nil
+    settingsSelection.pane = paneAfterSheet
+  }
+
+  func windowWillClose(_ notification: Notification) {
+    if notification.object as? NSWindow === onboardingWindow { onboardingWindow = nil }
+    if notification.object as? NSWindow === settingsWindow { owner.keys.endEditing() }
+  }
+
+  private func show(_ window: NSWindow) {
+    window.makeKeyAndOrderFront(nil)
     NSApp.activate(ignoringOtherApps: true)
   }
-  func dictionary() {
-    open("个人词典", CGSize(width: 500, height: 458)) { DictionaryView(store: owner.lexicon) }
-  }
-  func history() {
-    open("识别历史", CGSize(width: 760, height: 465)) { HistoryView(store: owner.lexicon) }
-  }
-  func result() { open("成稿", CGSize(width: 475, height: 305)) { ResultView(owner: owner) } }
 }
+
+private struct SettingsView: View {
+  let owner: VoiceApp
+  @ObservedObject var selection: SettingsSelection
+
+  var body: some View {
+    HStack(spacing: 0) {
+      List(selection: Binding<SettingsPane?>(
+        get: { selection.pane },
+        set: { if let pane = $0 { selection.pane = pane } }
+      )) {
+        ForEach(SettingsPane.allCases) { pane in
+          Label(pane.rawValue, systemImage: pane.symbol).tag(pane)
+        }
+      }
+      .listStyle(.sidebar)
+      .frame(width: 172)
+      Divider()
+      detail
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+    .onChange(of: selection.pane) { owner.keys.endEditing() }
+  }
+
+  @ViewBuilder private var detail: some View {
+    switch selection.pane {
+    case .permissions:
+      HelpView(owner: owner, keys: owner.keys) { selection.pane = .shortcuts }
+    case .models:
+      ModelSettingsView(settings: owner.modelSettings, owner: owner)
+        .onAppear { owner.modelSettings.reload() }
+    case .shortcuts:
+      ShortcutSettings(keys: owner.keys)
+    case .skills:
+      SkillSettings(store: owner.keys.skills, keys: owner.keys)
+    case .dictionary:
+      DictionaryView(store: owner.lexicon)
+    case .history:
+      HistoryView(store: owner.lexicon)
+    case .result:
+      ResultView(owner: owner)
+    }
+  }
+}
+
 struct HelpView: View {
   @ObservedObject var owner: VoiceApp
   @ObservedObject var keys: Hotkeys
+  let onEditShortcuts: () -> Void
   var body: some View {
     VStack(alignment: .leading, spacing: 16) {
       HStack {
@@ -122,8 +197,8 @@ struct HelpView: View {
           Button("检查") { owner.checkPermissions() }
         }
       }
-      Button("更改快捷键…") { owner.shortcuts() }
-    }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading).padding(24)
+      Button("更改快捷键…", action: onEditShortcuts)
+    }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).padding(24)
   }
 }
 struct ResultView: View {
