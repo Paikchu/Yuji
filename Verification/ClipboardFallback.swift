@@ -95,31 +95,152 @@ let now = { ProcessInfo.processInfo.systemUptime }
     try require(
       board.string(forType: .string) == sample, "Cancelled recording changed the clipboard")
 
+    if let flag = CommandLine.arguments.firstIndex(of: "--host-pid"),
+      let raw = CommandLine.arguments.dropFirst(flag + 1).first, let pid = pid_t(raw),
+      let host = NSRunningApplication(processIdentifier: pid), let url = host.bundleURL,
+      ["local.yuji.paste-only", "local.yuji.acceptance"].contains(host.bundleIdentifier)
+    {
+      _ = try await NSWorkspace.shared.openApplication(at: url, configuration: .init())
+      let deadline = ContinuousClock.now + .seconds(2)
+      while NSWorkspace.shared.frontmostApplication?.processIdentifier != pid && ContinuousClock.now < deadline {
+        try await Task.sleep(for: .milliseconds(30))
+      }
+      try require(NSWorkspace.shared.frontmostApplication?.processIdentifier == pid, "Fixture did not activate")
+    }
+
+    if CommandLine.arguments.contains("--with-readonly-editor") {
+      let result = try await DraftDelivery.deliver("只读备用稿", clipboard: board)
+      guard case .copied = result else { throw VoiceError("Read-only control received a paste") }
+      try require(board.string(forType: .string) == "只读备用稿", "Read-only fallback missing")
+      print("Read-only native editor: copied only")
+    }
+
+    if CommandLine.arguments.contains("--with-paste-only-editor") {
+      guard let target = EditTarget.capture(), target.appID == "local.yuji.paste-only",
+        target.range == nil, target.initial == nil else {
+        throw VoiceError("Focus a fresh PasteOnlyHost first")
+      }
+      func received() -> String? {
+        guard let field = target.element else { return nil }
+        var value: CFTypeRef?
+        AXUIElementCopyAttributeValue(field, kAXHelpAttribute as CFString, &value)
+        return value as? String
+      }
+      let text = "中文 👩🏽‍💻\nSecond line"
+      let systemBoard = NSPasteboard.general
+      let saved = (systemBoard.pasteboardItems ?? []).map { item in
+        let copy = NSPasteboardItem()
+        for type in item.types {
+          if let data = item.data(forType: type) { copy.setData(data, forType: type) }
+        }
+        return copy
+      }
+      var ownedVersion: Int?
+      defer {
+        if systemBoard.changeCount == ownedVersion {
+          systemBoard.clearContents()
+          if !saved.isEmpty { systemBoard.writeObjects(saved) }
+        }
+      }
+      let seed = NSPasteboardItem()
+      seed.setString("原剪贴板", forType: .string)
+      let image = NSImage(size: NSSize(width: 1, height: 1), flipped: false) { _ in
+        NSColor.blue.setFill()
+        NSBezierPath(rect: NSRect(x: 0, y: 0, width: 1, height: 1)).fill()
+        return true
+      }.tiffRepresentation!
+      seed.setData(image, forType: .tiff)
+      let extra = NSPasteboardItem()
+      let bytes = Data([0, 42, 255])
+      let custom = NSPasteboard.PasteboardType("local.yuji.test-binary")
+      extra.setData(bytes, forType: custom)
+      systemBoard.clearContents()
+      systemBoard.writeObjects([seed, extra])
+      ownedVersion = systemBoard.changeCount
+      let first = Task { @MainActor in try await DraftDelivery.deliver(text) }
+      let deadline = ContinuousClock.now + .seconds(2)
+      while systemBoard.string(forType: .string) != text && ContinuousClock.now < deadline {
+        try await Task.sleep(for: .milliseconds(10))
+      }
+      let second = try await DraftDelivery.deliver("下一句")
+      let result = try await first.value
+      ownedVersion = systemBoard.changeCount
+      guard case .pasteRequested = result, case .pasteRequested = second else {
+        throw VoiceError("Expected two dispatched pastes")
+      }
+      overlay.finish(result)
+      try require(overlay.bar.accessibilityLabel() == "已请求粘贴，可在识别历史查看", "Incorrect status")
+      try require(received() == text + "下一句", "Drafts not delivered once in order")
+      let restored = systemBoard.pasteboardItems ?? []
+      try require(restored.count == 2 && restored[0].string(forType: .string) == "原剪贴板"
+        && restored[0].data(forType: .tiff) == image && restored[1].data(forType: custom) == bytes, "Multi-item clipboard not restored")
+      let pending = Task { @MainActor in try await DraftDelivery.deliver("第三句") }
+      let until = ContinuousClock.now + .seconds(2)
+      while received() != text + "下一句第三句" && ContinuousClock.now < until {
+        try await Task.sleep(for: .milliseconds(15))
+      }
+      systemBoard.clearContents()
+      systemBoard.setString("用户的新复制", forType: .string)
+      ownedVersion = systemBoard.changeCount
+      pending.cancel()
+      _ = try? await pending.value
+      try require(systemBoard.string(forType: .string) == "用户的新复制", "User copy was overwritten")
+      print("No caret or Paste menu: ordered drafts, full clipboard restored, user copy wins")
+
+      if let index = CommandLine.arguments.firstIndex(of: "--switch-to"),
+        let path = CommandLine.arguments.dropFirst(index + 1).first {
+        let first = Task { @MainActor in try await DraftDelivery.deliver("切换前", clipboard: board) }
+        let deadline = ContinuousClock.now + .seconds(2)
+        while received()?.hasSuffix("切换前") != true && ContinuousClock.now < deadline {
+          try await Task.sleep(for: .milliseconds(10))
+        }
+        try require(received()?.hasSuffix("切换前") == true, "Missing draft before switching")
+        let queued = Task { @MainActor in try await DraftDelivery.deliver("原位置已变化", clipboard: board) }
+        await Task.yield()
+        let application = try await NSWorkspace.shared.openApplication(
+          at: URL(fileURLWithPath: path), configuration: .init())
+        defer { application.terminate() }
+        _ = try await first.value
+        guard case .copied = try await queued.value, board.string(forType: .string) == "原位置已变化",
+          let current = EditTarget.capture(), current.pid == application.processIdentifier,
+          current.initial == "" else { throw VoiceError("Queued paste changed its destination") }
+        guard case .inserted = try await DraftDelivery.deliver("新光标", clipboard: board),
+          EditTarget.capture()?.initial == "新光标" else { throw VoiceError("Missed the new front editor") }
+        ownedVersion = systemBoard.changeCount
+        print("Focus switch: queued paste copied only, next finished draft went to the new app")
+      }
+    }
+
     if CommandLine.arguments.contains("--with-editor") {
       guard let t = EditTarget.capture(), t.appID == "local.yuji.acceptance", t.initial == "" else {
         throw NSError(
           domain: "ClipboardFallbackCheck", code: 2,
           userInfo: [NSLocalizedDescriptionKey: "Focus the isolated AcceptanceHost editor first"])
       }
-      let systemChangeCount = NSPasteboard.general.changeCount
+      func clipboardData() -> [[String: Data]] {
+        (NSPasteboard.general.pasteboardItems ?? []).map { item in
+          Dictionary(uniqueKeysWithValues: item.types.compactMap { t in item.data(forType: t).map { (t.rawValue, $0) } })
+        }
+      }
+      let original = clipboardData()
       let success = try await DraftDelivery.deliver("Original editor text", clipboard: board)
       guard case .inserted = success else { throw CocoaError(.fileWriteUnknown) }
       overlay.finish(success)
       try require(
         board.string(forType: .string) == sample
-          && NSPasteboard.general.changeCount == systemChangeCount,
+          && clipboardData() == original,
         "Successful native insertion replaced a clipboard")
       let next = try await DraftDelivery.deliver(" followed by a draft", clipboard: board)
       guard case .inserted = next else { throw CocoaError(.fileWriteUnknown) }
       overlay.finish(next)
       try require(
         board.string(forType: .string) == sample
-          && NSPasteboard.general.changeCount == systemChangeCount,
+          && clipboardData() == original,
         "Delivery after a text change replaced a clipboard")
       try require(
         EditTarget.capture()?.initial == "Original editor text followed by a draft",
         "Delivery did not use the current caret")
-      print("Both drafts used the current caret without copying")
+      print("Both verified drafts used the current caret and restored the clipboard")
     }
   }
 }

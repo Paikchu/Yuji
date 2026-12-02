@@ -1,5 +1,6 @@
 import AppKit
 import ApplicationServices
+import Carbon.HIToolbox
 
 private func attr(_ e: AXUIElement, _ key: String) -> CFTypeRef? {
   var value: CFTypeRef?
@@ -9,20 +10,26 @@ private func elementAttr(_ e: AXUIElement, _ key: String) -> AXUIElement? {
   guard let v = attr(e, key), CFGetTypeID(v) == AXUIElementGetTypeID() else { return nil }
   return (v as! AXUIElement)
 }
-private func isSettable(_ element: AXUIElement, _ attribute: String) -> Bool {
+private func isSettable(_ element: AXUIElement, _ attribute: String) -> Bool? {
   var writable: DarwinBoolean = false
-  return AXUIElementIsAttributeSettable(element, attribute as CFString, &writable) == .success
-    && writable.boolValue
+  guard AXUIElementIsAttributeSettable(element, attribute as CFString, &writable) == .success
+  else { return nil }
+  return writable.boolValue
 }
 
-private func sendEditorShortcut(_ key: CGKeyCode, to pid: pid_t) {
-  let source = CGEventSource(stateID: .combinedSessionState)
-  for down in [true, false] {
-    let event = CGEvent(keyboardEventSource: source, virtualKey: key, keyDown: down)
-    event?.setIntegerValueField(.eventSourceUserData, value: editorShortcutEvent)
-    event?.flags = .maskCommand
-    event?.postToPid(pid)
+@MainActor private func sendEditorShortcut(_ character: String, to pid: pid_t) -> Bool {
+  guard CGPreflightPostEventAccess(), let key = Shortcut.commandKey(for: character),
+    let source = CGEventSource(stateID: .privateState),
+    let down = CGEvent(keyboardEventSource: source, virtualKey: key, keyDown: true),
+    let up = CGEvent(keyboardEventSource: source, virtualKey: key, keyDown: false),
+    NSWorkspace.shared.frontmostApplication?.processIdentifier == pid
+  else { return false }
+  for event in [down, up] {
+    event.flags = .maskCommand
+    event.setIntegerValueField(.eventSourceUserData, value: editorShortcutEvent)
+    event.postToPid(pid)
   }
+  return true
 }
 
 private func selection(_ e: AXUIElement) -> NSRange? {
@@ -46,45 +53,42 @@ private func rect(_ e: AXUIElement) -> CGRect? {
   else { return nil }
   return CGRect(origin: origin, size: size)
 }
-private func webEditor(_ e: AXUIElement, _ appID: String) -> Bool {
-  if appID == "com.openai.codex" || attr(e, "ChromeAXNodeId") != nil { return true }
-  var node: AXUIElement? = e
-  var seen = Set<CFHashCode>()
-  while let current = node, seen.insert(CFHash(current)).inserted {
-    switch attr(current, kAXRoleAttribute) as? String {
-    case "AXWebArea": return true
-    case "AXWindow", "AXApplication": return false
-    default: node = elementAttr(current, kAXParentAttribute)
-    }
+
+// Copying a selection, fallback copies, and multi-part pastes share one system pasteboard.
+@MainActor private enum ClipboardQueue {
+  private static var busy = false
+  private static var waiting: [CheckedContinuation<Void, Never>] = []
+
+  static func enter() async {
+    if busy { await withCheckedContinuation { waiting.append($0) } }
+    else { busy = true }
   }
-  return false
+
+  static func leave() {
+    if waiting.isEmpty { busy = false }
+    else { waiting.removeFirst().resume() }
+  }
 }
 
-// Only the active paste owns restoration. A quick second paste inherits the real
-// clipboard backup, and a user-initiated clipboard change always takes precedence.
-@MainActor private final class PasteLease {
+@MainActor private struct PasteLease {
   typealias Backup = [[(NSPasteboard.PasteboardType, Data)]]
-  private static var active: PasteLease?
   private let saved: Backup
-  private let version: Int
-  init(_ text: String) {
+  let version: Int
+  init?(_ text: String) {
     let board = NSPasteboard.general
-    if let previous = Self.active, board.changeCount == previous.version {
-      saved = previous.saved
-    } else {
-      saved = Self.backup(board)
-    }
+    let before = board.changeCount
+    saved = Self.backup(board)
+    guard board.changeCount == before else { return nil }
     board.clearContents()
-    board.setString(text, forType: .string)
+    guard board.setString(text, forType: .string) else {
+      Self.restore(saved, to: board)
+      return nil
+    }
     version = board.changeCount
-    Self.active = self
   }
   func restore() {
-    guard Self.active === self else { return }
-    Self.active = nil
     let board = NSPasteboard.general
-    guard board.changeCount == version else { return }
-    Self.restore(saved, to: board)
+    if board.changeCount == version { Self.restore(saved, to: board) }
   }
 
   static func backup(_ board: NSPasteboard) -> Backup {
@@ -102,8 +106,6 @@ private func webEditor(_ e: AXUIElement, _ appID: String) -> Bool {
     }
     if !items.isEmpty { board.writeObjects(items) }
   }
-
-  static func finishPaste() { active?.restore() }
 }
 
 @MainActor final class RewriteSelection {
@@ -153,24 +155,45 @@ private func webEditor(_ e: AXUIElement, _ appID: String) -> Bool {
 
 enum DraftDelivery {
   case inserted(EditTarget)
+  case pasteRequested
   case copied
   case copyFailed
+  case clipboardChanged
 
   @MainActor static func deliver(
     _ text: String, clipboard: NSPasteboard = .general
   ) async throws -> Self {
     try Task.checkCancellation()
-    let target = try await EditTarget.captureForDelivery()
-    return try await deliver(text, to: target, clipboard: clipboard)
+    let target = EditTarget.capture()
+    await ClipboardQueue.enter()
+    defer { ClipboardQueue.leave() }
+    // A preceding queued draft may have advanced the caret in this editor.
+    let live = EditTarget.capture()
+    let current = live.flatMap { target?.sameDestination($0) == true ? $0 : nil }
+    return try await deliverWhileHoldingClipboard(text, to: current, replacing: nil, clipboard: clipboard)
   }
 
   @MainActor static func deliver(
     _ text: String, to target: EditTarget?, replacing selection: String? = nil,
     clipboard: NSPasteboard = .general
   ) async throws -> Self {
+    await ClipboardQueue.enter()
+    defer { ClipboardQueue.leave() }
+    return try await deliverWhileHoldingClipboard(text, to: target, replacing: selection, clipboard: clipboard)
+  }
+
+  @MainActor private static func deliverWhileHoldingClipboard(
+    _ text: String, to target: EditTarget?, replacing selection: String?, clipboard: NSPasteboard
+  ) async throws -> Self {
     try Task.checkCancellation()
-    if let target, await target.insert(text, replacing: selection) { return .inserted(target) }
-    // insert() has released its temporary clipboard transaction by this point.
+    if let target {
+      switch await target.paste(text, replacing: selection) {
+      case .verified: return .inserted(target)
+      case .posted: return .pasteRequested
+      case .clipboardChanged: return .clipboardChanged
+      case .notPosted: break
+      }
+    }
     try Task.checkCancellation()
     clipboard.clearContents()
     return clipboard.setString(text, forType: .string) ? .copied : .copyFailed
@@ -186,13 +209,12 @@ struct EditTarget {
   private let window: AXUIElement?
   private let frame: CGRect?
   private let chromiumNode: NSNumber?
-  private let usesPaste: Bool
   private let isCodexComposer: Bool
 
   @MainActor static func captureSelection(in app: NSRunningApplication) async throws
     -> RewriteSelection?
   {
-    guard AXIsProcessTrusted(), app.processIdentifier != ProcessInfo.processInfo.processIdentifier,
+    guard AXIsProcessTrusted(), !IsSecureEventInputEnabled(), app.processIdentifier != ProcessInfo.processInfo.processIdentifier,
       NSWorkspace.shared.frontmostApplication?.processIdentifier == app.processIdentifier
     else { return nil }
     let root = AXUIElementCreateApplication(app.processIdentifier)
@@ -212,7 +234,10 @@ struct EditTarget {
     if editable && target?.range?.length == 0 { return nil }
 
     // Some document views expose Copy without exposing selected text to AX.
-    PasteLease.finishPaste()
+    await ClipboardQueue.enter()
+    defer { ClipboardQueue.leave() }
+    guard NSWorkspace.shared.frontmostApplication?.processIdentifier == app.processIdentifier,
+      !IsSecureEventInputEnabled() else { return nil }
     let board = NSPasteboard.general
     let version = board.changeCount
     let saved = PasteLease.backup(board)
@@ -220,7 +245,7 @@ struct EditTarget {
     try Task.checkCancellation()
     // Once Copy is dispatched, finish the clipboard transaction even if the session is cancelled.
     let text = await Task { @MainActor () -> String? in
-      sendEditorShortcut(8, to: app.processIdentifier)
+      guard sendEditorShortcut("c", to: app.processIdentifier) else { return nil }
       let deadline = ContinuousClock.now + .milliseconds(350)
       repeat {
         let copiedVersion = board.changeCount
@@ -241,38 +266,24 @@ struct EditTarget {
     return RewriteSelection(text: text, target: editable && rangeText == text ? target : nil)
   }
 
-  @MainActor static func captureForDelivery() async throws -> Self? {
-    guard AXIsProcessTrusted(), let app = NSWorkspace.shared.frontmostApplication,
+  static func capture(
+    in application: NSRunningApplication? = NSWorkspace.shared.frontmostApplication
+  ) -> EditTarget? {
+    guard AXIsProcessTrusted(), !IsSecureEventInputEnabled(), let app = application,
       app.processIdentifier != ProcessInfo.processInfo.processIdentifier
     else { return nil }
     let root = AXUIElementCreateApplication(app.processIdentifier)
     AXUIElementSetMessagingTimeout(root, 0.15)
-    if let focus = elementAttr(root, kAXFocusedUIElementAttribute) {
-      return capture(focus, in: app, root: root)
+    var focus: CFTypeRef?
+    let status = AXUIElementCopyAttributeValue(root, kAXFocusedUIElementAttribute as CFString, &focus)
+    if status == .success, let focus, CFGetTypeID(focus) == AXUIElementGetTypeID() {
+      return capture(focus as! AXUIElement, in: app, root: root)
     }
-    // Chromium can expose web focus on demand after an app-role request.
-    guard attr(root, kAXRoleAttribute) != nil else { return nil }
-    let deadline = ContinuousClock.now + .milliseconds(350)
-    repeat {
-      try await Task.sleep(for: .milliseconds(20))
-      guard NSWorkspace.shared.frontmostApplication?.processIdentifier == app.processIdentifier
-      else { return nil }
-      if let focus = elementAttr(root, kAXFocusedUIElementAttribute) {
-        return capture(focus, in: app, root: root)
-      }
-    } while ContinuousClock.now < deadline
-    return nil
-  }
-
-  static func capture(
-    in application: NSRunningApplication? = NSWorkspace.shared.frontmostApplication
-  ) -> EditTarget? {
-    guard let app = application, app.processIdentifier != ProcessInfo.processInfo.processIdentifier
-    else { return nil }
-    let root = AXUIElementCreateApplication(app.processIdentifier)
-    AXUIElementSetMessagingTimeout(root, 0.15)
-    guard let focus = elementAttr(root, kAXFocusedUIElementAttribute) else { return nil }
-    return capture(focus, in: app, root: root)
+    guard status == .noValue || status == .attributeUnsupported,
+      let window = elementAttr(root, kAXFocusedWindowAttribute) else { return nil }
+    return EditTarget(pid: app.processIdentifier, appID: app.bundleIdentifier ?? "", element: nil,
+      range: nil, initial: nil, window: window, frame: nil, chromiumNode: nil,
+      isCodexComposer: false)
   }
 
   private static func capture(
@@ -288,18 +299,22 @@ struct EditTarget {
     let composer =
       appID == "com.openai.codex"
       && (attr(e, "AXDOMClassList") as? [String])?.contains("ProseMirror") == true
-    guard attr(e, kAXSubroleAttribute) as? String != kAXSecureTextFieldSubrole else { return nil }
+    let role = attr(e, kAXRoleAttribute) as? String ?? ""
+    guard attr(e, kAXSubroleAttribute) as? String != kAXSecureTextFieldSubrole,
+      attr(e, kAXEnabledAttribute) as? Bool != false, attr(e, "AXEditable") as? Bool != false,
+      attr(e, "AXReadOnly") as? Bool != true,
+      !["AXButton", "AXPopUpButton", "AXCheckBox", "AXRadioButton", "AXList", "AXTable",
+        "AXOutline", "AXRow", "AXStaticText", "AXLink", "AXMenuItem"].contains(role)
+    else { return nil }
     let chromiumNode = attr(e, "ChromeAXNodeId")
-    if chromiumNode != nil, !composer {
-      // Chromium exposes selection ranges on buttons and read-only fields too.
-      var writable: DarwinBoolean = false
-      if AXUIElementIsAttributeSettable(e, kAXValueAttribute as CFString, &writable) == .success,
-        !writable.boolValue
-      {
-        return nil
-      }
-    }
     let caret = selection(e)
+    if !composer, ["AXTextArea", "AXTextField", "AXComboBox"].contains(role),
+      isSettable(e, kAXValueAttribute) == false,
+      chromiumNode != nil || (caret != nil && isSettable(e, kAXSelectedTextAttribute) == false)
+    {
+      // Read-only AppKit text views still expose a selection range.
+      return nil
+    }
     var value = attr(e, kAXValueAttribute) as? String
     // Codex exposes the editor's CSS placeholder as 13 characters of AXValue
     // on this machine. Detect the placeholder element, independent of locale.
@@ -313,7 +328,7 @@ struct EditTarget {
       pid: app.processIdentifier, appID: appID, element: e, range: caret, initial: value,
       window: elementAttr(e, kAXWindowAttribute) ?? elementAttr(root, kAXFocusedWindowAttribute),
       frame: rect(e),
-      chromiumNode: chromiumNode as? NSNumber, usesPaste: webEditor(e, appID),
+      chromiumNode: chromiumNode as? NSNumber,
       isCodexComposer: composer)
   }
   var precedingText: String {
@@ -325,8 +340,8 @@ struct EditTarget {
   }
   private var isEditable: Bool {
     guard let element else { return false }
-    return isCodexComposer || isSettable(element, kAXSelectedTextAttribute)
-      || isSettable(element, kAXValueAttribute)
+    return isCodexComposer || isSettable(element, kAXSelectedTextAttribute) == true
+      || isSettable(element, kAXValueAttribute) == true
   }
   private var textInRange: String? {
     guard let initial, let range, range.length > 0,
@@ -351,44 +366,34 @@ struct EditTarget {
     return sameEditor(live) && live.range == range && live.initial == initial
   }
 
-  private func menuPaste() -> Bool {
-    let root = AXUIElementCreateApplication(pid)
-    AXUIElementSetMessagingTimeout(root, 0.15)
-    guard let bar = elementAttr(root, kAXMenuBarAttribute) else { return false }
-    func children(_ e: AXUIElement) -> [AXUIElement] {
-      attr(e, kAXChildrenAttribute) as? [AXUIElement] ?? []
-    }
-    for top in children(bar) {
-      for menu in children(top) {
-        for action in children(menu)
-        where (attr(action, kAXMenuItemCmdCharAttribute) as? String)?.uppercased() == "V" {
-          guard let mods = attr(action, kAXMenuItemCmdModifiersAttribute) as? NSNumber,
-            mods.intValue == 0,
-            attr(action, kAXEnabledAttribute) as? Bool == true
-          else { continue }
-          return AXUIElementPerformAction(action, kAXPressAction as CFString) == .success
-        }
-      }
-    }
-    return false
-  }
-  @MainActor func insert(_ text: String, replacing selectedText: String? = nil) async -> Bool {
-    guard AXIsProcessTrusted(), let range,
-      let live = Self.capture(), sameEditor(live), live.range == range, live.initial == initial,
-      let field = live.element
-    else { return false }
-    if let selectedText {
-      guard live.isEditable, live.textInRange == selectedText else { return false }
-      // Codex can turn a large paste into an attachment. Keep replacement to one edit.
-      if live.isCodexComposer && text.utf16.count > 2000 { return false }
-    }
-    if live.isCodexComposer, text.utf16.count > 2000 {
-      return await live.insertCodexParagraphs(text)
-    }
-    return await live.insertOnce(text, in: field) != nil
+  fileprivate func sameDestination(_ live: Self) -> Bool {
+    guard sameWindow(live) else { return false }
+    return (element == nil && live.element == nil) || sameEditor(live)
   }
 
-  @MainActor private func insertCodexParagraphs(_ text: String) async -> Bool {
+  fileprivate enum PasteResult {
+    case notPosted, posted, clipboardChanged, verified(EditTarget)
+  }
+
+  @MainActor func insert(_ text: String, replacing selectedText: String? = nil) async -> Bool {
+    await ClipboardQueue.enter()
+    defer { ClipboardQueue.leave() }
+    if case .verified = await paste(text, replacing: selectedText) { return true }
+    return false
+  }
+
+  @MainActor fileprivate func paste(_ text: String, replacing selectedText: String?) async -> PasteResult {
+    if let selectedText {
+      guard isEditable, textInRange == selectedText else { return .notPosted }
+      if isCodexComposer && text.utf16.count > 2000 { return .notPosted }
+    }
+    if isCodexComposer, text.utf16.count > 2000 {
+      return await insertCodexParagraphs(text)
+    }
+    return await insertOnce(text)
+  }
+
+  @MainActor private func insertCodexParagraphs(_ text: String) async -> PasteResult {
     // Codex converts a large individual paste into an attachment. Smaller
     // pastes insert inline. Confirm each paste and its caret before continuing.
     var target = self
@@ -411,43 +416,50 @@ struct EditTarget {
         }
       }
       let part = String(text[start..<end])
-      guard !Task.isCancelled, let range = target.range,
-        let focused = Self.capture(), target.sameEditor(focused),
-        focused.initial == target.initial, focused.range == range, let field = focused.element
-      else { return false }
-      let nextCaret =
-        end < text.endIndex
-        ? NSRange(location: range.location + length, length: 0) : nil
-      guard let written = await focused.insertOnce(part, in: field, nextCaret: nextCaret)
-      else { return false }
-      target = written
+      guard let range = target.range else { return start == text.startIndex ? .notPosted : .posted }
+      let nextCaret = end < text.endIndex ? NSRange(location: range.location + length, length: 0) : nil
+      switch await target.insertOnce(part, nextCaret: nextCaret) {
+      case .verified(let written): target = written
+      case .notPosted: return start == text.startIndex ? .notPosted : .posted
+      case .posted: return .posted
+      case .clipboardChanged: return .clipboardChanged
+      }
       start = end
     }
-    return true
+    return .verified(target)
   }
 
-  @MainActor private func insertOnce(
-    _ text: String, in field: AXUIElement, nextCaret: NSRange? = nil
-  ) async -> Self? {
-    guard let range else { return nil }
+  @MainActor private func insertOnce(_ text: String, nextCaret: NSRange? = nil) async -> PasteResult {
+    guard !Task.isCancelled, let live = Self.capture(), sameDestination(live),
+      live.range == range, (range == nil || live.initial == initial) else { return .notPosted }
     var expected: String?
-    if let original = initial {
-      guard NSMaxRange(range) <= (original as NSString).length else { return nil }
+    if let range, let original = initial {
+      guard NSMaxRange(range) <= (original as NSString).length else { return .notPosted }
       expected = (original as NSString).replacingCharacters(in: range, with: text)
-      if original == expected, nextCaret == nil { return self }
     }
-    var wrote = false
-    if !usesPaste, isSettable(field, kAXSelectedTextAttribute) {
-      wrote =
-        AXUIElementSetAttributeValue(field, kAXSelectedTextAttribute as CFString, text as CFString)
-        == .success
+    let clipboardVersion = NSPasteboard.general.changeCount
+    guard let lease = PasteLease(text) else {
+      return NSPasteboard.general.changeCount == clipboardVersion ? .notPosted : .clipboardChanged
     }
-    var lease: PasteLease?
-    if !wrote {
-      lease = PasteLease(text)
-      if !menuPaste() { sendEditorShortcut(9, to: pid) }
-    }
-    defer { lease?.restore() }
+    defer { lease.restore() }
+    // Materializing a promised clipboard item can take time. Recheck immediately before posting.
+    let focused = Self.capture()
+    guard NSPasteboard.general.changeCount == lease.version else { return .clipboardChanged }
+    guard !Task.isCancelled, let focused, sameDestination(focused), focused.range == range,
+      (range == nil || focused.initial == initial), sendEditorShortcut("v", to: pid)
+    else { return .notPosted }
+
+    // Cancellation after dispatch cannot shorten the time the receiver has to consume the draft.
+    return await Task { @MainActor in
+      if range == nil && initial == nil {
+        try? await Task.sleep(for: .seconds(1))
+        return PasteResult.posted
+      }
+      return await verifyPaste(text, expected: expected, nextCaret: nextCaret)
+    }.value
+  }
+
+  @MainActor private func verifyPaste(_ text: String, expected: String?, nextCaret: NSRange?) async -> PasteResult {
     // Codex can replace its empty AXGroup with an AXTextArea on first input.
     // Read the live editor instead of verifying through the old proxy.
     let until = ProcessInfo.processInfo.systemUptime + 1.0
@@ -455,8 +467,11 @@ struct EditTarget {
       if let current = Self.capture(), nextCaret == nil || current.range == nextCaret,
         sameEditor(current) || (isCodexComposer && current.isCodexComposer && sameWindow(current))
       {
-        if let expected, current.initial == expected { return current }
-        if expected == nil, let currentField = current.element {
+        if let expected, current.initial == expected,
+          initial != expected || current.range != range { return .verified(current) }
+        if range == nil, let initial, let value = current.initial,
+          Self.containsInsertion(text, from: initial, to: value) { return .verified(current) }
+        if expected == nil, let range, let currentField = current.element {
           var inserted = CFRange(location: range.location, length: text.utf16.count)
           var value: CFTypeRef?
           if let parameter = AXValueCreate(.cfRange, &inserted),
@@ -464,15 +479,28 @@ struct EditTarget {
               currentField, kAXStringForRangeParameterizedAttribute as CFString,
               parameter, &value) == .success, value as? String == text
           {
-            return current
+            return .verified(current)
           }
         }
       }
-      if Task.isCancelled { return nil }
       try? await Task.sleep(for: .milliseconds(16))
     } while ProcessInfo.processInfo.systemUptime < until
-    return nil
+    return .posted
   }
+  // With a readable value but no caret, prove the new value equals the old one
+  // plus exactly this draft somewhere between an unchanged prefix and suffix.
+  private static func containsInsertion(_ text: String, from before: String, to after: String) -> Bool {
+    let added = text.utf16.count
+    let length = before.utf16.count
+    guard added > 0, after.utf16.count == length + added else { return false }
+    let prefix = zip(before.utf16, after.utf16).prefix(while: ==).count
+    let suffix = zip(before.utf16.reversed(), after.utf16.reversed()).prefix(while: ==).count
+    let first = length - suffix
+    guard first <= prefix else { return false }
+    let possible = NSRange(location: first, length: prefix - first + added)
+    return (after as NSString).range(of: text, options: .literal, range: possible).location != NSNotFound
+  }
+
   func editedFragment(original: String) -> String? {
     guard let live = Self.capture(), sameEditor(live), let initial, let range,
       NSMaxRange(range) <= (initial as NSString).length, let value = live.initial

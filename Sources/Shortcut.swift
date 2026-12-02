@@ -102,23 +102,41 @@ struct Shortcut: Codable, Hashable {
 
   private static func keyName(_ key: CGKeyCode) -> String {
     if let name = specialNames[key] { return name }
-    let source = TISCopyCurrentASCIICapableKeyboardLayoutInputSource().takeRetainedValue()
-    if let property = TISGetInputSourceProperty(source, kTISPropertyUnicodeKeyLayoutData) {
-      let data = Unmanaged<CFData>.fromOpaque(property).takeUnretainedValue()
-      let layout = UnsafeRawPointer(CFDataGetBytePtr(data)!).assumingMemoryBound(
-        to: UCKeyboardLayout.self)
-      var state: UInt32 = 0
-      var count = 0
-      var chars = [UniChar](repeating: 0, count: 8)
-      if UCKeyTranslate(
-        layout, key, UInt16(kUCKeyActionDisplay), 0, UInt32(LMGetKbdType()),
-        OptionBits(kUCKeyTranslateNoDeadKeysMask), &state, chars.count, &count, &chars) == noErr,
-        count > 0
-      {
-        return String(utf16CodeUnits: chars, count: count).uppercased()
+    return withKeyboardLayout { character(for: key, layout: $0, modifiers: 0)?.uppercased() }
+      ?? "按键 \(key)"
+  }
+
+  static func commandKey(for letter: String) -> CGKeyCode? {
+    withKeyboardLayout { layout in
+      (0..<128).first {
+        character(for: $0, layout: layout, modifiers: UInt32(cmdKey >> 8))?.lowercased() == letter
       }
     }
-    return "按键 \(key)"
+  }
+
+  private static func withKeyboardLayout<T>(_ read: (UnsafePointer<UCKeyboardLayout>) -> T?) -> T? {
+    let current = TISCopyCurrentKeyboardLayoutInputSource().takeRetainedValue()
+    let fallback = TISCopyCurrentASCIICapableKeyboardLayoutInputSource().takeRetainedValue()
+    for source in [current, fallback] {
+      if let property = TISGetInputSourceProperty(source, kTISPropertyUnicodeKeyLayoutData) {
+        let data = Unmanaged<CFData>.fromOpaque(property).takeUnretainedValue()
+        let layout = UnsafeRawPointer(CFDataGetBytePtr(data)!).assumingMemoryBound(to: UCKeyboardLayout.self)
+        if let result = read(layout) { return result }
+      }
+    }
+    return nil
+  }
+
+  private static func character(
+    for key: CGKeyCode, layout: UnsafePointer<UCKeyboardLayout>, modifiers: UInt32
+  ) -> String? {
+    var state: UInt32 = 0
+    var count = 0
+    var chars = [UniChar](repeating: 0, count: 8)
+    guard UCKeyTranslate(layout, key, UInt16(kUCKeyActionDisplay), modifiers, UInt32(LMGetKbdType()),
+      OptionBits(kUCKeyTranslateNoDeadKeysMask), &state, chars.count, &count, &chars) == noErr,
+      count > 0 else { return nil }
+    return String(utf16CodeUnits: chars, count: count)
   }
 }
 
