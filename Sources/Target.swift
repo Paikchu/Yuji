@@ -156,6 +156,7 @@ private func rect(_ e: AXUIElement) -> CGRect? {
 enum DraftDelivery {
   case inserted(EditTarget)
   case pasteRequested
+  case partiallyPasted
   case copied
   case copyFailed
   case clipboardChanged
@@ -190,6 +191,7 @@ enum DraftDelivery {
       switch await target.paste(text, replacing: selection) {
       case .verified: return .inserted(target)
       case .posted: return .pasteRequested
+      case .partiallyPosted: return .partiallyPasted
       case .clipboardChanged: return .clipboardChanged
       case .notPosted: break
       }
@@ -372,7 +374,7 @@ struct EditTarget {
   }
 
   fileprivate enum PasteResult {
-    case notPosted, posted, clipboardChanged, verified(EditTarget)
+    case notPosted, posted, partiallyPosted, clipboardChanged, verified(EditTarget)
   }
 
   @MainActor func insert(_ text: String, replacing selectedText: String? = nil) async -> Bool {
@@ -416,13 +418,14 @@ struct EditTarget {
         }
       }
       let part = String(text[start..<end])
-      guard let range = target.range else { return start == text.startIndex ? .notPosted : .posted }
+      guard let range = target.range else { return start == text.startIndex ? .notPosted : .partiallyPosted }
       let nextCaret = end < text.endIndex ? NSRange(location: range.location + length, length: 0) : nil
-      switch await target.insertOnce(part, nextCaret: nextCaret) {
+      let result = await target.insertOnce(part, nextCaret: nextCaret)
+      switch result {
       case .verified(let written): target = written
-      case .notPosted: return start == text.startIndex ? .notPosted : .posted
-      case .posted: return .posted
-      case .clipboardChanged: return .clipboardChanged
+      case .notPosted where start != text.startIndex, .posted where end != text.endIndex:
+        return .partiallyPosted
+      default: return result
       }
       start = end
     }

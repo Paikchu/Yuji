@@ -18,6 +18,12 @@ info = plistlib.loads((app / "Contents/Info.plist").read_bytes())
 version, build = info["CFBundleShortVersionString"], info["CFBundleVersion"]
 if not re.fullmatch(r"(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)", version) or build != version:
     raise SystemExit("Version and Sparkle build number must match the stable version tag")
+notes_path = Path(__file__).resolve().parents[1] / "docs" / "releases" / f"{version}.md"
+release_notes = os.environ.get("YUJI_RELEASE_SUMMARY", "").strip()
+if not release_notes and notes_path.is_file():
+    release_notes = notes_path.read_text(encoding="utf-8").strip()
+if not release_notes:
+    raise SystemExit(f"Missing release notes for {version}: fill in {notes_path} or set YUJI_RELEASE_SUMMARY")
 base = "https://github.com/Paikchu/Yuji/releases/download/v" + version + "/"
 assets.mkdir(parents=True, exist_ok=True)
 sparkle_version = "2.10.1"
@@ -96,7 +102,8 @@ with tempfile.TemporaryDirectory(prefix='yuji-update-') as tmp:
     ET.SubElement(channel,"title").text = "语记 · macOS 更新"
     item = ET.SubElement(channel,"item")
     ET.SubElement(item,"title").text = "语记 "+version
-    ET.SubElement(item,"description").text = "安装此版本并重新启动语记。个人词典与本地模型将继续使用。"
+    ET.SubElement(item, "description", {f"{{{ns}}}format": "markdown"}).text = release_notes
+    ET.SubElement(item, f"{{{ns}}}fullReleaseNotesLink").text = f"https://github.com/Paikchu/Yuji/releases/tag/v{version}"
     for name,value in [("version",build),("shortVersionString",version),("minimumSystemVersion",info["LSMinimumSystemVersion"])]:
         ET.SubElement(item,f"{{{ns}}}{name}").text = value
     ET.SubElement(item,"enclosure",{"url":base+package.name,"type":"application/octet-stream",

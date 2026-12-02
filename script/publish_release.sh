@@ -11,9 +11,18 @@ cat >"$notes" <<'BODY'
 适用于 Apple Silicon Mac，macOS 15 或以上。首次打开后请选择并下载本地模型。
 
 BODY
-if [[ -n "${YUJI_RELEASE_SUMMARY:-}" ]]; then
-  printf '%s\n\n' "$YUJI_RELEASE_SUMMARY" >>"$notes"
-fi
+python3 - "$assets/appcast.xml" "$tag" >>"$notes" <<'PY'
+import sys
+import xml.etree.ElementTree as ET
+
+feed = ET.parse(sys.argv[1])
+version = sys.argv[2][1:]
+sparkle = {"sparkle": "http://www.andymatuschak.org/xml-namespaces/sparkle"}
+summary = feed.findtext(f"channel/item[sparkle:shortVersionString='{version}']/description", namespaces=sparkle)
+if not summary or not summary.strip():
+    raise SystemExit(f"Missing release notes for {version} in the signed appcast")
+print(summary.strip(), end="\n\n")
+PY
 printf '下载 **Yuji-arm64.dmg**，双击打开，将「语记」拖到 Applications。\n' >>"$notes"
 cat >>"$notes" <<'BODY'
 

@@ -39,6 +39,11 @@ let now = { ProcessInfo.processInfo.systemUptime }
           userInfo: [NSLocalizedDescriptionKey: message])
       }
     }
+    func requireSilentDelivery(_ result: DraftDelivery) async throws {
+      overlay.finish(result)
+      try await Task.sleep(for: .milliseconds(250))
+      try require(!overlay.panel.isVisible, "Speech bar stayed open after pasting the draft")
+    }
 
     let sample = "请检查 API 文档。\nPlease review the docs."
     overlay.show(.thinking)
@@ -157,6 +162,7 @@ let now = { ProcessInfo.processInfo.systemUptime }
       systemBoard.clearContents()
       systemBoard.writeObjects([seed, extra])
       ownedVersion = systemBoard.changeCount
+      overlay.show(.thinking)
       let first = Task { @MainActor in try await DraftDelivery.deliver(text) }
       let deadline = ContinuousClock.now + .seconds(2)
       while systemBoard.string(forType: .string) != text && ContinuousClock.now < deadline {
@@ -168,8 +174,7 @@ let now = { ProcessInfo.processInfo.systemUptime }
       guard case .pasteRequested = result, case .pasteRequested = second else {
         throw VoiceError("Expected two dispatched pastes")
       }
-      overlay.finish(result)
-      try require(overlay.bar.accessibilityLabel() == "已请求粘贴，可在识别历史查看", "Incorrect status")
+      try await requireSilentDelivery(result)
       try require(received() == text + "下一句", "Drafts not delivered once in order")
       let restored = systemBoard.pasteboardItems ?? []
       try require(restored.count == 2 && restored[0].string(forType: .string) == "原剪贴板"
@@ -223,15 +228,16 @@ let now = { ProcessInfo.processInfo.systemUptime }
         }
       }
       let original = clipboardData()
+      overlay.show(.thinking)
       let success = try await DraftDelivery.deliver("Original editor text", clipboard: board)
-      guard case .inserted = success else { throw CocoaError(.fileWriteUnknown) }
-      overlay.finish(success)
+      guard case .inserted = success else { throw VoiceError("First native draft was not inserted") }
+      try await requireSilentDelivery(success)
       try require(
         board.string(forType: .string) == sample
           && clipboardData() == original,
         "Successful native insertion replaced a clipboard")
       let next = try await DraftDelivery.deliver(" followed by a draft", clipboard: board)
-      guard case .inserted = next else { throw CocoaError(.fileWriteUnknown) }
+      guard case .inserted = next else { throw VoiceError("Second native draft was not inserted") }
       overlay.finish(next)
       try require(
         board.string(forType: .string) == sample
