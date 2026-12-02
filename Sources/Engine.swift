@@ -36,7 +36,9 @@ actor SpeechEngine {
     GPU.clearCache()
   }
   func read(_ audio: [Float], terms: [String]) async throws -> Transcript {
-    guard !audio.isEmpty else { return Transcript(text: "", language: "") }
+    guard try await SpeechActivity.containsSpeech(in: audio) else {
+      return Transcript(text: "", language: "")
+    }
     let m = try await model()
     let output = m.generateSingleChunk(
       audio: MLXArray(audio), maxTokens: max(40, Int(Double(audio.count) / 16000 * 12) + 24),

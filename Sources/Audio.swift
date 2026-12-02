@@ -1,6 +1,61 @@
 import AVFoundation
 import Accelerate
 import AudioToolbox
+import SoundAnalysis
+
+final class SpeechActivity: NSObject, SNResultsObserving {
+  private let (detections, continuation) = AsyncThrowingStream<Void, Error>.makeStream(
+    bufferingPolicy: .bufferingOldest(1))
+
+  static func containsSpeech(in samples: [Float]) async throws -> Bool {
+    guard samples.count >= 1600 else { return false }
+    let peak = vDSP.maximumMagnitude(samples)
+    guard peak > 0.003 else { return false }
+
+    let sampleRate = 16_000
+    let window = sampleRate / 2
+    let hop = window / 2
+    let request = try SNClassifySoundRequest(classifierIdentifier: .version1)
+    request.windowDuration = CMTime(value: Int64(window), timescale: Int32(sampleRate))
+    request.overlapFactor = 0.5
+
+    // A short word at either end still needs a complete classifier window.
+    let length = max(window, (samples.count + hop - 1) / hop * hop)
+    let format = AVAudioFormat(standardFormatWithSampleRate: Double(sampleRate), channels: 1)!
+    let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(length))!
+    buffer.frameLength = buffer.frameCapacity
+    let channel = buffer.floatChannelData![0]
+    // Boost quiet microphones for the classifier only. ASR receives the original samples.
+    var gain = max(1, 0.1 / peak)
+    vDSP_vsmul(samples, 1, &gain, channel, 1, vDSP_Length(samples.count))
+    channel.advanced(by: samples.count).initialize(repeating: 0, count: length - samples.count)
+
+    let analyzer = SNAudioStreamAnalyzer(format: format)
+    let observer = SpeechActivity()
+    try analyzer.add(request, withObserver: observer)
+    defer { withExtendedLifetime(observer) { analyzer.removeAllRequests() } }
+    analyzer.analyze(buffer, atAudioFramePosition: 0)
+    analyzer.completeAnalysis()
+    var results = observer.detections.makeAsyncIterator()
+    return try await results.next() != nil
+  }
+
+  func request(_ request: SNRequest, didProduce result: SNResult) {
+    guard let result = result as? SNClassificationResult else { return }
+    for label in ["speech", "whispering", "shout"] {
+      if let voice = result.classification(forIdentifier: label), voice.confidence >= 0.5 {
+        continuation.yield(())
+        continuation.finish()
+        return
+      }
+    }
+  }
+
+  func requestDidComplete(_ request: SNRequest) { continuation.finish() }
+  func request(_ request: SNRequest, didFailWithError error: Error) {
+    continuation.finish(throwing: error)
+  }
+}
 
 final class AudioStream {
   private let lock = NSLock()

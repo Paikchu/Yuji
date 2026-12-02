@@ -323,7 +323,7 @@ private enum CapturePurpose {
     RunLoop.main.add(meter!, forMode: .common)
   }
   private func enqueue(_ audio: [Float], _ s: Capture) {
-    guard audio.count >= 1600 else { return }
+    guard !audio.isEmpty else { return }
     let previous = s.pipeline
     let engine = speech
     var words = s.vocab.recognitionTerms(app: s.app, context: s.recognitionContext)
@@ -334,10 +334,8 @@ private enum CapturePurpose {
     s.pipeline = Task {
       var all = try await previous?.value ?? []
       try Task.checkCancellation()
-      if audio.contains(where: { abs($0) > 0.003 }) {
-        let t = try await engine.read(audio, terms: terms)
-        if !t.text.isEmpty { all.append(t) }
-      }
+      let transcript = try await engine.read(audio, terms: terms)
+      if !transcript.text.isEmpty { all.append(transcript) }
       return all
     }
   }

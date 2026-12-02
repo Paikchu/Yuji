@@ -21,7 +21,7 @@ struct Evaluation {
         text: BilingualText.canonicalTerms(transcript.text, terms: terms),
         language: transcript.language)
       let result: String
-      if entry["rawOnly"] as? Bool == true {
+      if normalized.text.isEmpty || entry["rawOnly"] as? Bool == true {
         result = normalized.text
       } else if mode == .rewrite {
         guard let source = entry["source"] as? String, !source.isEmpty else {
