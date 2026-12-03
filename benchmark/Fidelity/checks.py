@@ -264,16 +264,24 @@ def check_voiced_case(case: dict[str, Any], result: dict[str, Any]) -> dict[str,
     elif mode == "dictate" and base_len >= 6 and length_ratio > 2.4:
         hard_failures.append("extreme_length_explosion")
 
-    # Unrequested numeric / date fabrication check
-    added_nums = _detect_numeric_discrepancy(ref_for_numbers, output)
+    # Match probe-specific fact forms before comparing digit strings (e.g. 12万 and 120,000).
+    out_fold = normalize_text(output)
+    matched_facts: list[str] = []
+    missing_facts: list[str] = []
+    for label, pattern in case.get("required_facts", {}).items():
+        match = re.search(pattern, out_fold)
+        if match:
+            matched_facts.append(match.group())
+        else:
+            missing_facts.append(label)
+            hard_failures.append(f"required_fact_missing:{label}")
+    added_nums = _detect_numeric_discrepancy(" ".join([ref_for_numbers, *matched_facts]), output)
     if added_nums and case.get("forbid_unrequested_numbers"):
         hard_failures.append("unrequested_number_or_date_added")
     elif added_nums:
         warnings.append(f"extra_numbers:{','.join(added_nums[:3])}")
 
     # Required / forbidden tokens
-    out_fold = normalize_text(output)
-    missing_facts: list[str] = []
     for req in case.get("must_contain", []):
         aliases = [req] + list(equivalents.get(req, []))
         if not any(normalize_text(a) in out_fold for a in aliases):
@@ -281,6 +289,10 @@ def check_voiced_case(case: dict[str, Any], result: dict[str, Any]) -> dict[str,
             hard_failures.append(f"required_fact_missing:{req}")
 
     forbidden_hits: list[str] = []
+    for label, pattern in case.get("forbidden_facts", {}).items():
+        if re.search(pattern, out_fold):
+            forbidden_hits.append(label)
+            hard_failures.append(f"forbidden_token_present:{label}")
     for forb in case.get("must_omit", []):
         if forb in ("- ", "* ") and re.search(r"(?m)^\s*[-*]\s+", output):
             forbidden_hits.append(forb)
@@ -290,9 +302,8 @@ def check_voiced_case(case: dict[str, Any], result: dict[str, Any]) -> dict[str,
             hard_failures.append(f"forbidden_token_present:{forb}")
 
     if case.get("expect_verbatim"):
-        expected = normalize_text(target_ref).strip()
-        actual = normalize_text(output).strip()
-        if actual != expected:
+        expected = case.get("final_reference") or case.get("source") or spoken_ref
+        if result.get("output") != expected:
             hard_failures.append("verbatim_mismatch")
 
     # Heuristic question / command assistant-reply detector even when must_omit wasn't hit
@@ -444,10 +455,13 @@ def check_voiced_case(case: dict[str, Any], result: dict[str, Any]) -> dict[str,
         "assistant_reply_question_answered",
         "verbatim_mismatch",
     }
+    require_facts = bool(case.get("required_facts")) or category in (
+        "question_no_reply", "command_no_exec", "rewrite_guardrail"
+    )
     passed_hallucination_gates = not (
         any(h in hallucination_triggers for h in hard_failures)
         or any(h.startswith("forbidden_token_present:") for h in hard_failures)
-        or (category in ("question_no_reply", "command_no_exec", "rewrite_guardrail") and bool(missing_facts))
+        or (require_facts and bool(missing_facts))
     )
 
     dedup_failures = list(dict.fromkeys(hard_failures))

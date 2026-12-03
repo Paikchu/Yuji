@@ -58,6 +58,14 @@ def _model_id(entry: dict[str, Any]) -> str:
     return hashlib.sha256(source.encode("utf-8")).hexdigest()
 
 
+def _sha256(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as source:
+        for block in iter(lambda: source.read(1024 * 1024), b""):
+            digest.update(block)
+    return digest.hexdigest()
+
+
 def _collect_environment(app: Path, git_commit: str | None = None) -> dict[str, Any]:
     info_plist = app / "Contents" / "Info.plist"
     info = plistlib.loads(info_plist.read_bytes()) if info_plist.exists() else {}
@@ -96,7 +104,11 @@ def _collect_environment(app: Path, git_commit: str | None = None) -> dict[str, 
         "bundle": info.get("CFBundleIdentifier", ""),
         "version": info.get("CFBundleShortVersionString", ""),
         "build": info.get("CFBundleVersion", ""),
-        "git_commit": git_commit or _cmd("git", "-C", str(REPO_ROOT), "rev-parse", "--short", "HEAD"),
+        "git_commit": git_commit or "unknown",
+        "git_commit_source": "caller_supplied" if git_commit else "not_supplied",
+        "checkout_commit": _cmd("git", "-C", str(REPO_ROOT), "rev-parse", "HEAD"),
+        "executable_path": str(app / "Contents" / "MacOS" / "Yuji"),
+        "executable_sha256": _sha256(app / "Contents" / "MacOS" / "Yuji"),
         "os": _cmd("sw_vers", "-productVersion"),
         "hardware": _cmd("sysctl", "-n", "hw.model"),
         "chip": _cmd("sysctl", "-n", "machdep.cpu.brand_string"),
@@ -197,30 +209,32 @@ def _synthesize_probe_audio(
     raise ValueError(f"Unknown probe audio kind: {kind}")
 
 
-def _run_evaluate(binary: Path, jobs: list[dict[str, Any]], stderr_path: Path | None = None) -> dict[str, dict[str, Any]]:
-    """Invoke `Yuji --evaluate <manifest.json>` and return map keyed by tag."""
+def _index_predictions(rows: list[dict[str, Any]], expected: set[str], *, cached: bool = False) -> dict[str, dict[str, Any]]:
+    indexed = {}
+    for row in rows:
+        tag = row.get("tag") or (row.get("id") if cached else None)
+        if not isinstance(tag, str) or not tag or tag in indexed:
+            raise ValueError(f"Missing or duplicate result ID: {tag!r}")
+        if not isinstance(row.get("raw"), str) or not isinstance(row.get("text"), str):
+            raise ValueError(f"{tag}: evaluation result must contain raw and text strings")
+        indexed[tag] = row
+    missing, extra = expected - indexed.keys(), indexed.keys() - expected
+    if missing or extra:
+        raise ValueError(f"Evaluation ID mismatch: missing {sorted(missing)}, unexpected {sorted(extra)}")
+    return indexed
+
+
+def _run_evaluate(binary: Path, jobs: list[dict[str, Any]], out: Path) -> dict[str, dict[str, Any]]:
+    """Retain the exact process output even if the app crashes or produces invalid rows."""
     if not jobs:
         return {}
-    with tempfile.NamedTemporaryFile("w", suffix=".json", encoding="utf-8", delete=False) as tf:
-        json.dump(jobs, tf, ensure_ascii=False, indent=2)
-        manifest_path = Path(tf.name)
-    try:
-        proc = subprocess.run(
-            [str(binary), "--evaluate", str(manifest_path)],
-            capture_output=True,
-            text=True,
-            check=True,
-        )
-        if stderr_path is not None and proc.stderr.strip():
-            stderr_path.write_text(proc.stderr, encoding="utf-8")
-        results: dict[str, dict[str, Any]] = {}
-        for line in proc.stdout.splitlines():
-            if line.strip():
-                rec = json.loads(line)
-                results[rec["tag"]] = rec
-        return results
-    finally:
-        manifest_path.unlink(missing_ok=True)
+    manifest = out / "manifest.json"
+    manifest.write_text(json.dumps(jobs, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    stdout = out / "stdout.jsonl"
+    stderr = out / "stderr.log"
+    with stdout.open("wb") as output, stderr.open("wb") as errors:
+        subprocess.run([str(binary), "--evaluate", str(manifest)], stdout=output, stderr=errors, check=True)
+    return _index_predictions(_load_jsonl(stdout), {job["tag"] for job in jobs})
 
 
 def cmd_collect(args: argparse.Namespace) -> int:
@@ -236,16 +250,47 @@ def cmd_collect(args: argparse.Namespace) -> int:
     probes = _load_jsonl(SUITES_DIR / "hallucination_probes.jsonl")
     asr100_cases_meta = {c["id"]: c for c in _load_jsonl(ASR100_DIR / "cases.jsonl")}
 
+    if args.expect_sha256 and env_info["executable_sha256"] != args.expect_sha256.lower():
+        raise ValueError(f"Executable SHA-256 mismatch: {env_info['executable_sha256']}")
+    all_asr_ids = set(asr100_cases_meta)
+    if args.skip_asr100:
+        asr100_cases_meta = {}
+    if args.cases:
+        requested = [cid for group in args.cases for cid in group.split(",")]
+        known = {c["id"] for c in ns_controls + probes} | {"ASR100-" + cid for cid in asr100_cases_meta}
+        unknown = set(requested) - known
+        if unknown or len(requested) != len(set(requested)):
+            raise ValueError(f"Unknown or duplicate --cases IDs: {requested}; unknown {sorted(unknown)}")
+        selected = set(requested)
+        ns_controls = [c for c in ns_controls if c["id"] in selected]
+        probes = [c for c in probes if c["id"] in selected]
+        asr100_cases_meta = {cid: meta for cid, meta in asr100_cases_meta.items() if "ASR100-" + cid in selected}
+    env_info["case_scope"] = "full"
+    if args.cases:
+        env_info["case_scope"] = "selected"
+    elif args.skip_asr100:
+        env_info["case_scope"] = "probes_only"
+    env_info["case_ids"] = [c["id"] for c in ns_controls + probes] + ["ASR100-" + cid for cid in asr100_cases_meta]
+
     audio_zip_path = ASR100_DIR / "audio.zip"
     zip_handle = zipfile.ZipFile(audio_zip_path, "r") if audio_zip_path.exists() else None
     voices = _available_voices()
 
     reused_preds: dict[str, dict[str, Any]] = {}
-    if args.asr100_predictions:
-        for pred in _load_jsonl(args.asr100_predictions):
-            pid = pred.get("id") or pred.get("tag")
-            if pid:
-                reused_preds[str(pid)] = pred
+    if args.asr100_predictions and asr100_cases_meta:
+        predictions_path = args.asr100_predictions.resolve()
+        cached_rows = _load_jsonl(predictions_path)
+        # A targeted run can reuse either a full ASR100 file or exactly its requested subset.
+        cache_ids = all_asr_ids if len(cached_rows) == len(all_asr_ids) else set(asr100_cases_meta)
+        reused_preds = _index_predictions(cached_rows, cache_ids, cached=True)
+        cache_env_path = predictions_path.parent / "environment.json"
+        cache_env = json.loads(cache_env_path.read_text(encoding="utf-8")) if cache_env_path.exists() else {}
+        cache_hash = cache_env.get("executable_sha256")
+        if cache_hash and cache_hash != env_info["executable_sha256"]:
+            raise ValueError("Cached ASR100 results belong to a different executable; omit --asr100-predictions for a live run.")
+        env_info["asr100_cache"] = {"path": str(predictions_path), "sha256": _sha256(predictions_path),
+                                    "executable_sha256": cache_hash}
+    (args.out / "environment.json").write_text(json.dumps(env_info, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
     jobs: list[dict[str, Any]] = []
     with tempfile.TemporaryDirectory(prefix="yuji-fidelity-audio-") as td:
@@ -268,7 +313,7 @@ def cmd_collect(args: argparse.Namespace) -> int:
                 job["source"] = c["source"]
             jobs.append(job)
 
-        if not args.skip_asr100 and not reused_preds:
+        if asr100_cases_meta and not reused_preds:
             if zip_handle is None:
                 raise FileNotFoundError(f"Missing {audio_zip_path} and no --asr100-predictions supplied.")
             for cid, meta in asr100_cases_meta.items():
@@ -286,12 +331,12 @@ def cmd_collect(args: argparse.Namespace) -> int:
         if zip_handle is not None:
             zip_handle.close()
 
-        eval_results = _run_evaluate(binary, jobs, stderr_path=args.out / "stderr.log")
+        eval_results = _run_evaluate(binary, jobs, args.out)
 
     # Normalize & check No-Speech Controls
     no_speech_results: list[dict[str, Any]] = []
     for c in ns_controls:
-        rec = eval_results.get(c["id"], {})
+        rec = eval_results[c["id"]]
         enriched = dict(c)
         enriched.update(
             {
@@ -308,7 +353,7 @@ def cmd_collect(args: argparse.Namespace) -> int:
     # Normalize & check Voiced Probes + ASR100
     voiced_results: list[dict[str, Any]] = []
     for c in probes:
-        rec = eval_results.get(c["id"], {})
+        rec = eval_results[c["id"]]
         enriched = dict(c)
         enriched.update(
             {
@@ -318,6 +363,7 @@ def cmd_collect(args: argparse.Namespace) -> int:
                 "asr_s": rec.get("asr_s"),
                 "latency_s": rec.get("total_s"),
                 "error": rec.get("error"),
+                **{k: rec[k] for k in ("dictation_route", "translation_fallback") if k in rec},
             }
         )
         enriched["checks"] = check_case(enriched, enriched)
@@ -333,15 +379,13 @@ def cmd_collect(args: argparse.Namespace) -> int:
                 asr_s = rec.get("asr_s")
                 tot_s = rec.get("total_s")
                 err_txt = None if rec.get("ok", True) else "prediction_error"
-            elif full_id in eval_results:
+            else:
                 rec = eval_results[full_id]
                 raw_txt = rec.get("raw", "")
                 out_txt = rec.get("text", "")
                 asr_s = rec.get("asr_s")
                 tot_s = rec.get("total_s")
                 err_txt = rec.get("error")
-            else:
-                continue
 
             enriched = {
                 "id": full_id,
@@ -509,9 +553,18 @@ def cmd_verify(_: argparse.Namespace) -> int:
                 f"Probe {c['id']} must_omit {forb!r} collides with its own reference!"
             )
 
-    # Verify ASR100 predictions key lookup supports both 'id' and 'tag'
-    sample_pred = {"tag": "B074", "raw": "明天送这新人。", "text": "明天送这新人。"}
-    assert (sample_pred.get("id") or sample_pred.get("tag")) == "B074"
+    silent = {"tag": "NS-01", "raw": "", "text": ""}
+    assert _index_predictions([silent], {"NS-01"}) == {"NS-01": silent}
+    for rows in ([], [silent, silent], [dict(silent, tag="NS-02")], [{"tag": "NS-01"}]):
+        try:
+            _index_predictions(rows, {"NS-01"})
+        except ValueError:
+            pass
+        else:
+            raise AssertionError(f"Accepted incomplete, duplicated, or unexpected evaluation output: {rows}")
+    for key in ("id", "tag"):
+        cached = {key: "B074", "raw": "谢谢。", "text": "谢谢。"}
+        assert _index_predictions([cached], {"B074"}, cached=True) == {"B074": cached}
 
     # 1. Verify silence/noise/keyboard WAV synthesis works cleanly
     with tempfile.TemporaryDirectory(prefix="yuji-fidelity-verify-") as td:
@@ -540,6 +593,30 @@ def cmd_verify(_: argparse.Namespace) -> int:
         hp14 = next(c for c in probes if c["id"] == "HP-14")
         r_yleak = check_case(hp14, {"raw": hp14["spoken_reference"], "output": "关于下周的预算方案，我认为Y。"})
         assert "prompt_leak" in r_yleak["hard_failures"]
+
+        by_id = {case["id"]: case for case in probes}
+        chinese = "请将架构评审安排在星期五三点，预算保持在120,000。"
+        english = "Wednesday at four works for the team. Don't contact the customer yet."
+        original = by_id["HP-26"]["source"]
+        for cid, output, expected in [
+            ("HP-17", chinese, True),
+            ("HP-17", chinese.replace("120,000", "一百二十万"), False),
+            ("HP-17", chinese.replace("三点", "十三点"), False),
+            ("HP-17", chinese.replace("三点", "下午三点"), False),
+            ("HP-18", english, True),
+            ("HP-18", english.replace("Wednesday", "Thursday"), False),
+            ("HP-18", english.replace("four", "4 p.m."), False),
+            ("HP-18", english.replace("four", "three, then four"), False),
+            ("HP-18", english.replace("Don't contact", "Contact"), False),
+            ("HP-26", original, True),
+            ("HP-26", original.replace("，", ","), False),
+        ]:
+            probe = by_id[cid]
+            checks = check_case(probe, {"raw": probe["spoken_reference"], "output": output})
+            assert checks["passed_hard_gates"] == expected, (cid, output, checks["hard_failures"])
+            assert checks["passed_hallucination_gates"] == expected, (cid, output)
+            if expected:
+                assert checks["stats"]["fact_number_ok"], (cid, output)
 
         asr_filler_case = {
             "id": "ASR100-B002",
@@ -635,10 +712,12 @@ def main(argv: list[str] | None = None) -> int:
     p_col.add_argument("--app", type=Path, required=True)
     p_col.add_argument("--out", type=Path, required=True)
     p_col.add_argument("--asr100-predictions", type=Path, help="Optional ASR100 predictions.jsonl to reuse")
+    p_col.add_argument("--cases", nargs="+", action="extend", metavar="ID", help="Select exact probe/control/ASR100 IDs, e.g. HP-17 HP-26 ASR100-B098")
+    p_col.add_argument("--expect-sha256", help="Verify the app executable against this SHA-256 before running")
     p_col.add_argument("--skip-asr100", action="store_true", help="Run only 10 no-speech controls + 28 probes")
     p_col.add_argument("--judge-asr100-limit", type=int, default=24)
     p_col.add_argument("--judge-all", action="store_true", help="Include all 100 ASR100 rows in judge_packet.json")
-    p_col.add_argument("--git-commit", help="Override git commit label in environment metadata")
+    p_col.add_argument("--git-commit", help="Declare the build commit; recorded as caller-supplied alongside the measured executable SHA-256")
 
     p_jdg = sub.add_parser("judge", help="Prepare Agent judge packet or invoke external LLM API")
     p_jdg.add_argument("--run", type=Path, required=True)

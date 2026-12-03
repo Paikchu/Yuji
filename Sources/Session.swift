@@ -385,8 +385,9 @@ private enum CapturePurpose {
       case .voice(let mode):
         let record = self.lexicon.record(raw: sourceText, mode: mode, app: s.app)
         let hints = s.vocab.hints(app: s.app, text: raw.text)
-        let text = try await self.writer.write(raw, mode: mode, hints: hints)
-        try await self.deliver(text, record: record, learn: mode)
+        let draft = try await self.writer.routedDraft(raw, mode: mode, hints: hints)
+        try await self.deliver(draft.text, record: record, learn: mode,
+          translationFallback: draft.route == .translationFallback)
       case .skill(let skill):
         try await self.generate(skill, input: raw.text, raw: sourceText, app: s.app, caret: s.caret)
       }
@@ -413,6 +414,14 @@ private enum CapturePurpose {
     overlay.show(.rewriting)
     let record = lexicon.record(raw: raw, mode: .rewrite, app: capture.app)
     let text = try await writer.rewrite(selection.text, instruction: instruction)
+    try Task.checkCancellation()
+    if text == selection.text {
+      if let record { lexicon.saveDraft(text, id: record) }
+      working = nil
+      overlay.hide()
+      scheduleIdle()
+      return
+    }
     try await deliver(text, record: record, selection: selection)
   }
 
@@ -470,7 +479,7 @@ private enum CapturePurpose {
 
   private func deliver(
     _ text: String, record: Int64?, selection: RewriteSelection? = nil, caret: EditTarget? = nil,
-    learn: VoiceMode? = nil
+    learn: VoiceMode? = nil, translationFallback: Bool = false
   ) async throws {
     try Task.checkCancellation()
     if let record { lexicon.saveDraft(text, id: record) }
@@ -483,8 +492,8 @@ private enum CapturePurpose {
     }
     try Task.checkCancellation()
     working = nil
-    overlay.finish(delivery)
-    if let learn, case .inserted(let target) = delivery, let record {
+    overlay.finish(delivery, translationFallback: translationFallback)
+    if let learn, !translationFallback, case .inserted(let target) = delivery, let record {
       edits.track(target, text, id: record, mode: learn, lexicon: lexicon)
     }
     scheduleIdle()

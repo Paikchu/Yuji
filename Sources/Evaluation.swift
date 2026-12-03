@@ -15,7 +15,7 @@ struct Evaluation {
       let result = try await writer.routedDraft(Transcript(text: row.raw, language: row.lang),
         mode: .dictate, hints: row.hints ?? "")
       let record: [String: Any] = ["tag": row.tag, "raw": row.raw, "text": result.text,
-        "dictation_route": result.usedWriter ? "writer" : "direct", "draft_s": now() - start]
+        "dictation_route": result.route == .direct ? "direct" : "writer", "draft_s": now() - start]
       FileHandle.standardOutput.write(try JSONSerialization.data(withJSONObject: record) + Data([10]))
     }
   }
@@ -40,6 +40,7 @@ struct Evaluation {
       let result: String
       var dictationTailSeconds: Double?
       var dictationRoute: String?
+      var translationFallback: Bool?
       if transcript.text.isEmpty || rawOnly {
         result = transcript.text
       } else if mode == .rewrite {
@@ -53,7 +54,9 @@ struct Evaluation {
         result = finished.text
         if mode == .dictate {
           dictationTailSeconds = now() - startDraft
-          dictationRoute = finished.usedWriter ? "writer" : "direct"
+          dictationRoute = finished.route == .direct ? "direct" : "writer"
+        } else if mode == .translate {
+          translationFallback = finished.route == .translationFallback
         }
       }
       var rec: [String: Any] = [
@@ -68,6 +71,7 @@ struct Evaluation {
         },
       ]
       if let dictationTailSeconds { rec["tail_writer_s"] = dictationTailSeconds }
+      if let translationFallback { rec["translation_fallback"] = translationFallback }
       if let dictationRoute { rec["dictation_route"] = dictationRoute }
       let json = try JSONSerialization.data(withJSONObject: rec, options: [.sortedKeys])
       FileHandle.standardOutput.write(json)

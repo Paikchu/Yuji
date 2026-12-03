@@ -12,6 +12,7 @@ enum DictationFidelity {
   }()
   private static let word = try! NSRegularExpression(
     pattern: #"\p{Han}|[a-z]+(?:['’][a-z]+)*|"# + numberPattern + #"|[\p{L}\p{N}]"#)
+  private static let sentenceEnd = try! NSRegularExpression(pattern: #"[。！？!?]|(?<![0-9])\.|\.(?![0-9])"#)
   private static let listNumber = try! NSRegularExpression(pattern: #"(?m)^\h*[0-9]+[.)、]\h+"#)
   private static let negative = try! NSRegularExpression(
     pattern: #"不是|不会|不要|不能|没有|不得|不用|不许|不可|别|勿|未|\b(?:no(?=\s+[a-z])|not|never|without|[a-z]+n['’]t)\b"#)
@@ -32,40 +33,71 @@ enum DictationFidelity {
     guard !proposed.isEmpty, matches(negative, in: original) == matches(negative, in: content) else {
       return source
     }
-    if !hints.isEmpty {
-      // A spelling or tone preference does not supply new measurements. Accept numeric
-      // identifiers in the glossary and equivalent spoken percentages such as 百分之十五.
-      let supplied = Set(matches(numbers, in: original) + matches(numbers, in: hints))
-      let added = Set(matches(numbers, in: content)).subtracting(supplied)
-      return added.allSatisfy { spokenPercentage($0, occursIn: original) } ? edited : source
+    var evidence = original
+    var spellings = Set<String>()
+    for hint in hints.precomposedStringWithCompatibilityMapping.lowercased().split(separator: "\n") {
+      let line = String(hint)
+      if line.hasPrefix("in this context the user previously corrected ") {
+        let words = line.dropFirst("in this context the user previously corrected ".count)
+          .components(separatedBy: " to ")
+        if words.count == 2, !words[0].isEmpty, !words[1].isEmpty {
+          evidence = evidence.replacingOccurrences(of: words[0], with: words[1])
+        }
+      } else if line.hasPrefix("preferred spelling") {
+        let names = line.split(separator: ":", maxSplits: 1)
+        if names.count == 2 {
+          spellings.formUnion(names[1].split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) })
+        }
+      }
     }
-    // Plain dictation permits punctuation changes and deletions. New words, values or reordered
-    // facts need evidence beyond a text-only model, so retain the original in those cases.
+    if !hints.isEmpty {
+      for value in Set(proposed.filter { $0.hasSuffix("%") }) {
+        for spoken in matches(chinesePercentage, in: evidence) + matches(englishPercentage, in: evidence)
+        where spokenPercentage(value, matches: spoken) {
+          evidence = evidence.replacingOccurrences(of: spoken, with: value)
+        }
+      }
+    }
+    let tokens = matches(word, in: evidence)
+    let firstEnd = sentenceEnd.firstMatch(in: evidence, range: NSRange(evidence.startIndex..., in: evidence))
+    if let firstEnd, let boundary = Range(firstEnd.range, in: evidence) {
+      let first = matches(word, in: String(evidence[..<boundary.lowerBound]))
+      let rest = matches(word, in: String(evidence[boundary.upperBound...]))
+      if first.count >= 3, !rest.isEmpty, proposed.starts(with: rest.prefix(6)),
+        !proposed.starts(with: first.prefix(6)) {
+        return source
+      }
+    }
+
     var index = 0
-    for token in matches(word, in: original) where token == proposed[index] {
-      index += 1
-      if index == proposed.count { return edited }
+    for token in tokens {
+      let next = proposed[index]
+      let spelling = spellings.contains(next) && next.count >= 4 && token.count >= 4
+        && next.utf8.allSatisfy { (97...122).contains($0) }
+        && token.utf8.allSatisfy { (97...122).contains($0) }
+        && BilingualText.distance(token, next) <= 2
+      if token == next || spelling {
+        index += 1
+        if index == proposed.count { return edited }
+      }
     }
     return source
   }
 
-  private static func spokenPercentage(_ token: String, occursIn original: String) -> Bool {
-    guard token.last == "%" else { return false }
+  private static func spokenPercentage(_ token: String, matches spoken: String) -> Bool {
     let value = String(token.dropLast())
     let decimal = NSDecimalNumber(string: value)
     guard decimal != .notANumber else { return false }
     let formatter = NumberFormatter()
     formatter.numberStyle = .spellOut
-    formatter.locale = Locale(identifier: "zh_CN")
-    let chinese = formatter.string(from: decimal)?.replacingOccurrences(of: "〇", with: "零") ?? value
-    formatter.locale = Locale(identifier: "en_US")
-    let english = formatter.string(from: decimal) ?? value
-    let zh = matches(chinesePercentage, in: original).map {
-      $0.replacingOccurrences(of: "〇", with: "零").filter { !$0.isWhitespace }
+    let chinese = spoken.hasPrefix("百分之")
+    formatter.locale = Locale(identifier: chinese ? "zh_CN" : "en_US")
+    let words = formatter.string(from: decimal)?.replacingOccurrences(of: "〇", with: "零") ?? value
+    if chinese {
+      let compact = spoken.replacingOccurrences(of: "〇", with: "零").filter { !$0.isWhitespace }
+      return compact == "百分之" + words || compact == "百分之" + value
     }
-    let en = matches(englishPercentage, in: original)
-    return zh.contains("百分之" + chinese) || zh.contains("百分之" + value)
-      || en.contains(english + " percent") || en.contains(value + " percent")
+    return spoken == words + " percent" || spoken == value + " percent"
   }
 
   private static func matches(_ pattern: NSRegularExpression, in text: String) -> [String] {

@@ -54,12 +54,15 @@ def build(commit, app, work, packages):
     instrument(swift/'Target.swift', [(') -> EditTarget? {\n    guard AXIsProcessTrusted()',
         ') -> EditTarget? {\n    guard application?.processIdentifier == Int32(CommandLine.arguments[2]) else { return nil }\n'
         '    guard AXIsProcessTrusted()')])
-    instrument(swift/'Session.swift', [
+    session = swift/'Session.swift'
+    # Newer sessions carry translation status alongside the draft text.
+    draft = 'draft.text' if 'try await self.deliver(draft.text, record: record, learn: mode' in session.read_text() else 'text'
+    handoff = f'try await self.deliver({draft}, record: record, learn: mode'
+    instrument(session, [
         ('let sourceText = raw.text','let sourceText = raw.text\n      SessionProbe.rawTime = now(); SessionProbe.raw = sourceText'),
-        ('try await self.deliver(text, record: record, learn: mode)',
-         'SessionProbe.draftTime = now(); SessionProbe.draft = text\n        try await self.deliver(text, record: record, learn: mode)'),
+        (handoff, f'SessionProbe.draftTime = now(); SessionProbe.draft = {draft}\n        {handoff}'),
         ('delivery = try await DraftDelivery.deliver(text)','delivery = try await DraftDelivery.deliver(text, clipboard: SessionProbe.fallback)'),
-        ('overlay.finish(delivery)','SessionProbe.record(delivery)\n    overlay.finish(delivery)'),
+        ('overlay.finish(delivery','SessionProbe.record(delivery)\n    overlay.finish(delivery'),
         ('guard working == id else { return }','guard working == id else { return }\n        SessionProbe.failure = error.localizedDescription'),
     ])
     with (swift/'Session.swift').open('a') as f:

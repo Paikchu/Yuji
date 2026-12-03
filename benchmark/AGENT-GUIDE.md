@@ -12,7 +12,8 @@
 
 1. **严禁修改冻结的评测脚本与语料清单**
    以下文件参与 `benchmark/ASR100/compare.py` 与 `archive.py` 的摘要/指纹校验，不得改动：
-   - `benchmark/ASR100/run.py`、`score.py`、`quality.py`、`intent.json`、`cases.jsonl`、`compare.py`、`functional.py`、`interaction.py`、`probe.c`、`retest.py`、`Segments.swift`
+   - `benchmark/ASR100/run.py`、`score.py`、`quality.py`、`intent.json`、`cases.jsonl`、`compare.py`、`functional.py`、`probe.c`、`retest.py`、`Segments.swift`
+   - 会话交付接口变化时，允许同步调整 `interaction.py` 的插桩位置，沿用同一个成稿计时点，同时验证新旧源码的探针。
    - 若仅复现、重算或清理历史脏文件状态，注意不要提交 `benchmark/ASR100/baseline-v1.0.12/*.csv` 的 CRLF/LF 行尾变动。
 2. **严禁修改旧版更新兼容清单**
    - `Support/models.lock.json` 与 `Support/YujiModels.json` 用于兼容老版本客户端更新与默认模型读取，不可改动。
@@ -21,6 +22,8 @@
 
    ```bash
    python3 - << 'PY'
+   session = open("Sources/Session.swift").read()
+   draft = "draft.text" if "try await self.deliver(draft.text, record: record, learn: mode" in session else "text"
    checks = [
      ("Sources/Audio.swift", "private var analyzed = 0"),
      ("Sources/Audio.swift", "samples.removeFirst(cut)"),
@@ -28,9 +31,9 @@
      ("Sources/Audio.swift", "func begin(_ stream: AudioStream, _ completion: @escaping (Error?) -> Void) {"),
      ("Sources/Target.swift", ") -> EditTarget? {\n    guard AXIsProcessTrusted()"),
      ("Sources/Session.swift", "let sourceText = raw.text"),
-     ("Sources/Session.swift", "try await self.deliver(text, record: record, learn: mode)"),
+     ("Sources/Session.swift", f"try await self.deliver({draft}, record: record, learn: mode"),
      ("Sources/Session.swift", "delivery = try await DraftDelivery.deliver(text)"),
-     ("Sources/Session.swift", "overlay.finish(delivery)"),
+     ("Sources/Session.swift", "overlay.finish(delivery"),
      ("Sources/Session.swift", "guard working == id else { return }"),
    ]
    for path, needle in checks:

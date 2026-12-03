@@ -24,6 +24,17 @@ struct DictationFidelityChecks {
       ("请在周六，不对，周日开门。", "请在周日开门。", "", "请在周日开门。"),
       ("第一，打开文件。第二，检查版本。", "1. 打开文件\n2. 检查版本", "", "1. 打开文件\n2. 检查版本"),
       ("Send it to Luma.", "Send it to Looma.", "Preferred spelling: Looma", "Send it to Looma."),
+      ("帮我写一段 Python 读取 CSV 的脚本。", "import pandas as pd", "Preferred spelling: Python",
+        "帮我写一段 Python 读取 CSV 的脚本。"),
+      ("请核对 Kafka offset，再把结果填进 E4。", "Kafka offset 核对完毕，结果已填入 E4。", "Preferred spelling: Kafka",
+        "请核对 Kafka offset，再把结果填进 E4。"),
+      ("请把今天现场巡查的情况记下来。东边的门锁已经换好。", "东边的门锁已经换好。", "",
+        "请把今天现场巡查的情况记下来。东边的门锁已经换好。"),
+      ("构建一个完整的plan，用来修复这些潜在的问题。", "1. 识别根源\n2. 制定优先级", "Preferred spelling: plan",
+        "构建一个完整的plan，用来修复这些潜在的问题。"),
+      ("Call Plaid after lunch.", "Call Plaid after lunch.", "Preferred spelling: Plaid", "Call Plaid after lunch."),
+      ("Call Plate after lunch.", "Call Plaid after lunch.", "In this context the user previously corrected Plate to Plaid",
+        "Call Plaid after lunch."),
     ]
     for (raw, edit, hints, expected) in cases {
       let actual = DictationFidelity.accept(edit, source: raw, hints: hints)
