@@ -88,12 +88,70 @@ actor SpeechEngine {
   }
 }
 
+// Accessed only in the serial MLXExecutor. Each new request gets its own mutable KV cache.
+private final class WriterSystemPrefixes: @unchecked Sendable {
+  private struct Seed {
+    let ids: [Int32]
+    let states: [[MLXArray]]
+  }
+  private weak var owner: ModelContainer?
+  private var seeds: [String: Seed] = [:]
+
+  func respond(_ text: String, instructions: String, owner: ModelContainer, context: ModelContext,
+    parameters: GenerateParameters) async throws -> String {
+    if self.owner !== owner {
+      self.owner = owner
+      seeds.removeAll()
+    }
+    func input(_ user: String) async throws -> LMInput {
+      try await context.processor.prepare(input: UserInput(chat: [.system(instructions), .user(user)]))
+    }
+    var cache = context.model.newCache(parameters: parameters)
+    guard context.model is Qwen3Model, cache.allSatisfy({ $0 is KVCacheSimple }) else {
+      return try await ChatSession(context, instructions: instructions, generateParameters: parameters)
+        .respond(to: text)
+    }
+    let full = try await input(text)
+    if seeds[instructions] == nil {
+      // Never seed from a user transcript. Refuse reuse unless the real input has the same token prefix.
+      let a = try await input("AX").text.tokens.asArray(Int32.self)
+      let b = try await input("BY").text.tokens.asArray(Int32.self)
+      let ids = zip(a, b).prefix(while: ==).map(\.0)
+      if !ids.isEmpty {
+        let layers = context.model.newCache(parameters: parameters)
+        _ = context.model(MLXArray(ids).expandedDimensions(axis: 0), cache: layers)
+        eval(layers)
+        let states = layers.map { $0.state.map { $0.contiguous() } }
+        eval(states.flatMap { $0 })
+        seeds[instructions] = Seed(ids: ids, states: states)
+      }
+    }
+    let prompt: LMInput
+    if let seed = seeds[instructions], full.text.tokens.size > seed.ids.count,
+      full.text.tokens[..<seed.ids.count].asArray(Int32.self) == seed.ids {
+      for i in cache.indices { cache[i].state = seed.states[i] }
+      prompt = LMInput(tokens: full.text.tokens[seed.ids.count...])
+    } else {
+      prompt = full
+    }
+    var response = ""
+    for await part in try MLXLMCommon.generate(input: prompt, cache: cache, parameters: parameters,
+      context: context) {
+      if let chunk = part.chunk { response += chunk }
+    }
+    Stream().synchronize()
+    return response
+  }
+}
+
 actor Writer {
+  private var fixedSystemPrefixes = WriterSystemPrefixes()
   private var loadedDirectory: URL?
   private var loading: Task<ModelContainer, Error>?
   func container() async throws -> ModelContainer {
     let directory = ModelLibrary.directory(.writer)
     if loadedDirectory == directory, let loading { return try await loading.value }
+    fixedSystemPrefixes = WriterSystemPrefixes()
     loadedDirectory = directory
     let task = Task {
       try await LLMModelFactory.shared.loadContainer(
@@ -112,21 +170,31 @@ actor Writer {
     }
   }
   func releaseModels() {
+    fixedSystemPrefixes = WriterSystemPrefixes()
     loading = nil
     loadedDirectory = nil
     GPU.clearCache()
   }
 
   private func complete(
-    _ text: String, _ instructions: String, maxTokens: Int? = nil, priority: MLXPriority = .high
+    _ text: String, _ instructions: String, maxTokens: Int? = nil, priority: MLXPriority = .high,
+    fixedSystemPrompt: Bool = false
   ) async throws -> String {
     try await MLXExecutor.shared.run(priority: priority) {
       let model = try await self.container()
-      let session = ChatSession(
-        model, instructions: instructions,
-        generateParameters: .init(maxTokens: maxTokens ?? min(8192, max(128, text.utf8.count * 2)), temperature: 0)
-      )
-      let output = try await session.respond(to: text).trimmingCharacters(in: .whitespacesAndNewlines)
+      let parameters = GenerateParameters(maxTokens: maxTokens ?? min(8192, max(128, text.utf8.count * 2)), temperature: 0)
+      let response: String
+      if fixedSystemPrompt {
+        let store = await self.fixedSystemPrefixes
+        response = try await model.perform { context in
+          try await store.respond(text, instructions: instructions, owner: model,
+            context: context, parameters: parameters)
+        }
+      } else {
+        response = try await ChatSession(model, instructions: instructions, generateParameters: parameters)
+          .respond(to: text)
+      }
+      let output = response.trimmingCharacters(in: .whitespacesAndNewlines)
       try Task.checkCancellation()
       guard !output.isEmpty else { throw VoiceError("没有生成文字，请重试。") }
       return output
@@ -230,7 +298,7 @@ actor Writer {
             "Bring a dozen, wait, bring half a dozen." → 1
             "不是下雨，是下雪。" → 0
             "去西站，哦我说错了，去南站。" → 1
-            """, maxTokens: 2, priority: priority)
+            """, maxTokens: 2, priority: priority, fixedSystemPrompt: true)
         if decision == "0" { return segment.text }
       }
       let prompt = """
@@ -244,7 +312,8 @@ actor Writer {
         "不是前台，是后门，后门。" → 不是前台，是后门。
         """
       let limit = min(4096, max(64, Int(Double(segment.text.count) * 1.5) + 40))
-      let edited = try await complete(quoted, prompt + preferences, maxTokens: limit, priority: priority)
+      let edited = try await complete(quoted, prompt + preferences, maxTokens: limit, priority: priority,
+        fixedSystemPrompt: hints.isEmpty)
       return DictationFidelity.accept(edited, source: segment.text, hints: hints)
     } else {
       let target = Self.targetLanguage(segment)
