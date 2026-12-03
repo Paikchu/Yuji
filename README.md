@@ -34,4 +34,4 @@
 
 使用默认快捷键时，请在「系统设置 → 键盘」中，将「按下 🌐 键时」（或「按下 Fn 键时」）设为「不执行任何操作」，避免触发系统听写或表情面板。
 
-语记的成稿与写入体验由 ASR100 验证，通用识别由 AISHELL-1 和 ASCEND 官方测试集评估。[v1.0.13 Benchmark 结果总报告](docs/benchmarks/2026-12-03-v1.0.13.md) · [Benchmark 复测与发布流程](docs/benchmarks/README.md)
+语记的成稿与写入体验由 ASR100 验证，通用识别由 AISHELL-1 和 ASCEND 官方测试集评估。[v1.0.13 Benchmark 结果总报告](docs/benchmarks/2026-12-03-v1.0.13.md) · [Benchmark 复测与发布流程](docs/benchmarks/README.md) · [参数与效果对比](docs/benchmarks/COMPARISON.md) · [Agent 评测指引](docs/benchmarks/AGENT-GUIDE.md)

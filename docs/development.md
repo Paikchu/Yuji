@@ -33,6 +33,8 @@ App 只打包模型目录、旧版更新清单和语音分词器模板。默认�
 | 参数 | 用途 |
 |---|---|
 | --evaluate 清单.json | 本地音频转写、整理、翻译或改写，记录识别时间和模型总时间 |
+| --check-pipeline | 验证分块流式成稿、内存档位与缓存清理逻辑 |
+| --install-model 查询词 | 按名称关键字下载、SHA-256 与加载探针校验并选中对应模型 |
 | --check-skill-matching Verification/SkillMatching.json | 用本地模型核对点名、语义匹配、候选选择和普通改写，并抽查生成的文字。清单可用 file 指定本地音频。 |
 | --check-learning 临时目录 | 在独立的临时 SQLite 库验证词典、上下文、按应用学习和删除 |
 | --overlay-replay 音频文件 输出目录 | 只用文件驱动录音条，保存状态截图和动画回调时间 |
@@ -40,6 +42,8 @@ App 只打包模型目录、旧版更新清单和语音分词器模板。默认�
 | --check-placement 清单.json 输出.json | 在 bundle ID 为 local.yuji.acceptance 的临时外部编辑器中测实际写回 |
 | --check-codex-placement 清单.json 输出.json | 对当前空白 Codex 消息框进行单条音频验收。验证完整文字出现后只删除本次测试内容，记录草稿恢复结果，全程不发送。 |
 | --launch-check 输出.json | 记录菜单栏、热键及权限状态后退出，用于启动计时 |
+
+Benchmark 执行规范与跨版本参数对比总账见 [Benchmark Agent 执行指引](benchmarks/AGENT-GUIDE.md) 与 [版本参数与效果对比总账](benchmarks/COMPARISON.md)。
 
 开源代码与模型的来源、修改和许可证在仓库的 Support/Notices 及 App 内 Licenses 目录中。
 
