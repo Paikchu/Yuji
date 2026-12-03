@@ -43,6 +43,18 @@ if arguments.count == 2, ["--evaluate", "--evaluate-drafts"].contains(arguments[
   }
   dispatchMain()
 }
+if arguments.first == "--benchmark-comprehensive", arguments.count == 2 {
+  Task {
+    do {
+      try await ComprehensiveBenchmark.run(arguments[1])
+      exit(0)
+    } catch {
+      FileHandle.standardError.write(Data((error.localizedDescription + "\n").utf8))
+      exit(1)
+    }
+  }
+  dispatchMain()
+}
 if arguments.first == "--check-skill-matching", arguments.count == 2 {
   Task {
     do {

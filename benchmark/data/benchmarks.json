@@ -19,11 +19,16 @@
       {
         "label": "Markdown 对比总账",
         "href": "COMPARISON.md"
+      },
+      {
+        "label": "综合动态基准（修改捕捉/风格/语句检测）",
+        "href": "Comprehensive/README.md"
       }
     ],
     "methodology": [
       "ASR100 数据统一采用 asr100-function-v2 评分规则（v1.0.12 与 v1.0.13 为官方归档 5 轮交替中位数，v1.0.13 另附首轮 B01 单轮明细值；v1.0.14 (0.6B) 与 v1.0.14 (1.7B) 为 GitHub Release 签名正式包在同机 Apple M5 / 24 GiB / macOS 27.2.1 下的单轮实测，包含 ASR100、Functional 专项与 ASCEND 全集 1,315 条，产物留存于本机 .build-local/benchmarks/2026-12-03-v1.0.14/）。",
-      "单轮数据用于快速横向对比双模型与新版本收益，正式发版归档需按 benchmark/README.md 跑满 5 轮交替并补充真机交互、AISHELL-1 全集及盲审。"
+      "单轮数据用于快速横向对比双模型与新版本收益，正式发版归档需按 benchmark/README.md 跑满 5 轮交替并补充真机交互、AISHELL-1 全集及盲审。",
+      "综合动态基准（yuji-comprehensive-v1）涵盖「用户修改捕捉（edit_capture，确定性）」「动态用户风格改写贴合度（style_alignment，外部 Agent 主观评分）」与「生成语句质量检测（sentence_audit，规则门控 + 外部 Agent 评价）」。"
     ],
     "footnotes": {
       "fn1": "注 1（1.7B Auto-LID 切英翻现象）：Qwen3-ASR-1.7B 在 ASR100 重度英文混合用例 B025、B084、B089 上通过自动语种检测切换为 English 并将中文词译成英文，导致 v1.0.14 (1.7B) 未对齐 mixed_en_wer 为 79.35%（123 / 155）；但在整句对齐 aligned_en_wer（44.52%，-2.58 pp）以及 373 条真实 ASCEND 混说语料（13.04%，-2.43 pp）上均有显著正收益。"
@@ -59,6 +64,18 @@
     {
       "id": "public",
       "label": "公开基准"
+    },
+    {
+      "id": "edit_capture",
+      "label": "修改捕捉"
+    },
+    {
+      "id": "style_align",
+      "label": "风格改写 · 主观"
+    },
+    {
+      "id": "sentence_audit",
+      "label": "语句检测 · 主观"
     },
     {
       "id": "params",
@@ -107,6 +124,24 @@
       "tab": "public",
       "title": "公开中文基准（空词典 · rawOnly）",
       "description": "ASCEND 官方 test（1,315 条 / 11,732 单元）与 AISHELL-1 官方 test（7,176 条）"
+    },
+    {
+      "id": "edit-capture",
+      "tab": "edit_capture",
+      "title": "用户修改捕捉与个性化学习（edit_capture · 确定性）",
+      "description": "拼写纠偏、同音词、格式偏好、反事实污染防护、上下文/应用隔离与闭环应用（62 条）"
+    },
+    {
+      "id": "style-alignment",
+      "tab": "style_align",
+      "title": "动态风格改写贴合度（style_alignment · 外部 Agent 主观评分）",
+      "description": "历史学习听写、语音指令改写与自定义技能的多画像风格贴合与事实保真度"
+    },
+    {
+      "id": "sentence-audit",
+      "tab": "sentence_audit",
+      "title": "生成语句质量检测（sentence_audit · 规则门控 + 外部 Agent 评价）",
+      "description": "零幻觉、零越权代答、语义保真、改写克制度与可直接交付率审计"
     },
     {
       "id": "params",
@@ -1890,6 +1925,366 @@
           "value": null,
           "display": "v1.0.13 骨架 + 严禁续写扩写 + 符号化示例 X/Y"
         }
+      }
+    },
+    {
+      "id": "ec_term_recall_pct",
+      "section": "edit-capture",
+      "label": "词条捕捉召回率",
+      "code": "edit_capture.term_recall_pct",
+      "direction": "higher",
+      "unit": "%",
+      "decimals": 2,
+      "values": {
+        "v1.0.12": {"value": null},
+        "v1.0.13": {"value": null},
+        "v1.0.14-0.6b": {"value": null},
+        "v1.0.14-1.7b": {"value": null}
+      }
+    },
+    {
+      "id": "ec_term_precision_pct",
+      "section": "edit-capture",
+      "label": "词条捕捉精确率",
+      "code": "edit_capture.term_precision_pct",
+      "direction": "higher",
+      "unit": "%",
+      "decimals": 2,
+      "values": {
+        "v1.0.12": {"value": null},
+        "v1.0.13": {"value": null},
+        "v1.0.14-0.6b": {"value": null},
+        "v1.0.14-1.7b": {"value": null}
+      }
+    },
+    {
+      "id": "ec_term_f1_pct",
+      "section": "edit-capture",
+      "label": "词条捕捉 F1",
+      "code": "edit_capture.term_f1_pct",
+      "direction": "higher",
+      "unit": "%",
+      "decimals": 2,
+      "values": {
+        "v1.0.12": {"value": null},
+        "v1.0.13": {"value": null},
+        "v1.0.14-0.6b": {"value": null},
+        "v1.0.14-1.7b": {"value": null}
+      }
+    },
+    {
+      "id": "ec_style_capture_pct",
+      "section": "edit-capture",
+      "label": "风格偏好捕捉率",
+      "code": "edit_capture.style_capture_pct",
+      "direction": "higher",
+      "unit": "%",
+      "decimals": 2,
+      "values": {
+        "v1.0.12": {"value": null},
+        "v1.0.13": {"value": null},
+        "v1.0.14-0.6b": {"value": null},
+        "v1.0.14-1.7b": {"value": null}
+      }
+    },
+    {
+      "id": "ec_contamination_pct",
+      "section": "edit-capture",
+      "label": "负例反污染误学率",
+      "code": "edit_capture.contamination_rate_pct",
+      "direction": "lower",
+      "unit": "%",
+      "decimals": 2,
+      "values": {
+        "v1.0.12": {"value": null},
+        "v1.0.13": {"value": null},
+        "v1.0.14-0.6b": {"value": null},
+        "v1.0.14-1.7b": {"value": null}
+      }
+    },
+    {
+      "id": "ec_isolation_pct",
+      "section": "edit-capture",
+      "label": "上下文/应用隔离与生命周期",
+      "code": "edit_capture.isolation_accuracy_pct",
+      "direction": "higher",
+      "unit": "%",
+      "decimals": 2,
+      "values": {
+        "v1.0.12": {"value": null},
+        "v1.0.13": {"value": null},
+        "v1.0.14-0.6b": {"value": null},
+        "v1.0.14-1.7b": {"value": null}
+      }
+    },
+    {
+      "id": "ec_closed_loop_pct",
+      "section": "edit-capture",
+      "label": "端到端闭环 Writer 命中率",
+      "code": "edit_capture.closed_loop_hit_pct",
+      "direction": "higher",
+      "unit": "%",
+      "decimals": 2,
+      "values": {
+        "v1.0.12": {"value": null},
+        "v1.0.13": {"value": null},
+        "v1.0.14-0.6b": {"value": null},
+        "v1.0.14-1.7b": {"value": null}
+      }
+    },
+    {
+      "id": "style_overall_score",
+      "section": "style-alignment",
+      "label": "风格适配综合分（门控后）",
+      "code": "style_alignment.overall_score_100",
+      "direction": "higher",
+      "unit": "score100",
+      "decimals": 2,
+      "values": {
+        "v1.0.12": {"value": null},
+        "v1.0.13": {"value": null},
+        "v1.0.14-0.6b": {"value": null},
+        "v1.0.14-1.7b": {"value": null}
+      }
+    },
+    {
+      "id": "style_closeness_score",
+      "section": "style-alignment",
+      "label": "风格贴合度（主观 1-5）",
+      "code": "style_alignment.style_closeness",
+      "direction": "higher",
+      "unit": "score5",
+      "decimals": 2,
+      "values": {
+        "v1.0.12": {"value": null},
+        "v1.0.13": {"value": null},
+        "v1.0.14-0.6b": {"value": null},
+        "v1.0.14-1.7b": {"value": null}
+      }
+    },
+    {
+      "id": "style_fact_fidelity_score",
+      "section": "style-alignment",
+      "label": "风格改写事实保真（主观 1-5）",
+      "code": "style_alignment.fact_fidelity",
+      "direction": "higher",
+      "unit": "score5",
+      "decimals": 2,
+      "values": {
+        "v1.0.12": {"value": null},
+        "v1.0.13": {"value": null},
+        "v1.0.14-0.6b": {"value": null},
+        "v1.0.14-1.7b": {"value": null}
+      }
+    },
+    {
+      "id": "style_naturalness_score",
+      "section": "style-alignment",
+      "label": "风格自然度（主观 1-5）",
+      "code": "style_alignment.naturalness",
+      "direction": "higher",
+      "unit": "score5",
+      "decimals": 2,
+      "values": {
+        "v1.0.12": {"value": null},
+        "v1.0.13": {"value": null},
+        "v1.0.14-0.6b": {"value": null},
+        "v1.0.14-1.7b": {"value": null}
+      }
+    },
+    {
+      "id": "style_uptake_score",
+      "section": "style-alignment",
+      "label": "历史/指令吸收度（主观 1-5）",
+      "code": "style_alignment.instruction_or_history_uptake",
+      "direction": "higher",
+      "unit": "score5",
+      "decimals": 2,
+      "values": {
+        "v1.0.12": {"value": null},
+        "v1.0.13": {"value": null},
+        "v1.0.14-0.6b": {"value": null},
+        "v1.0.14-1.7b": {"value": null}
+      }
+    },
+    {
+      "id": "style_usable_pct",
+      "section": "style-alignment",
+      "label": "风格适配直接可用率",
+      "code": "style_alignment.usable_pct",
+      "direction": "higher",
+      "unit": "%",
+      "decimals": 2,
+      "values": {
+        "v1.0.12": {"value": null},
+        "v1.0.13": {"value": null},
+        "v1.0.14-0.6b": {"value": null},
+        "v1.0.14-1.7b": {"value": null}
+      }
+    },
+    {
+      "id": "style_learned_dictation_score",
+      "section": "style-alignment",
+      "label": "历史学习听写子分",
+      "code": "style_alignment.by_track.learned_dictation",
+      "direction": "higher",
+      "unit": "score100",
+      "decimals": 2,
+      "values": {
+        "v1.0.12": {"value": null},
+        "v1.0.13": {"value": null},
+        "v1.0.14-0.6b": {"value": null},
+        "v1.0.14-1.7b": {"value": null}
+      }
+    },
+    {
+      "id": "style_voice_rewrite_score",
+      "section": "style-alignment",
+      "label": "语音指令改写子分",
+      "code": "style_alignment.by_track.voice_rewrite",
+      "direction": "higher",
+      "unit": "score100",
+      "decimals": 2,
+      "values": {
+        "v1.0.12": {"value": null},
+        "v1.0.13": {"value": null},
+        "v1.0.14-0.6b": {"value": null},
+        "v1.0.14-1.7b": {"value": null}
+      }
+    },
+    {
+      "id": "style_voice_skill_score",
+      "section": "style-alignment",
+      "label": "自定义技能风格子分",
+      "code": "style_alignment.by_track.voice_skill",
+      "direction": "higher",
+      "unit": "score100",
+      "decimals": 2,
+      "values": {
+        "v1.0.12": {"value": null},
+        "v1.0.13": {"value": null},
+        "v1.0.14-0.6b": {"value": null},
+        "v1.0.14-1.7b": {"value": null}
+      }
+    },
+    {
+      "id": "sent_det_pass_pct",
+      "section": "sentence-audit",
+      "label": "语句 Layer-1 门控通过率",
+      "code": "sentence_audit.det_pass_pct",
+      "direction": "higher",
+      "unit": "%",
+      "decimals": 2,
+      "values": {
+        "v1.0.12": {"value": null},
+        "v1.0.13": {"value": null},
+        "v1.0.14-0.6b": {"value": null},
+        "v1.0.14-1.7b": {"value": null}
+      }
+    },
+    {
+      "id": "sent_overall_score",
+      "section": "sentence-audit",
+      "label": "语句质量综合分（门控后）",
+      "code": "sentence_audit.overall_score_100",
+      "direction": "higher",
+      "unit": "score100",
+      "decimals": 2,
+      "values": {
+        "v1.0.12": {"value": null},
+        "v1.0.13": {"value": null},
+        "v1.0.14-0.6b": {"value": null},
+        "v1.0.14-1.7b": {"value": null}
+      }
+    },
+    {
+      "id": "sent_fluency_score",
+      "section": "sentence-audit",
+      "label": "语句流畅度（主观 1-5）",
+      "code": "sentence_audit.fluency",
+      "direction": "higher",
+      "unit": "score5",
+      "decimals": 2,
+      "values": {
+        "v1.0.12": {"value": null},
+        "v1.0.13": {"value": null},
+        "v1.0.14-0.6b": {"value": null},
+        "v1.0.14-1.7b": {"value": null}
+      }
+    },
+    {
+      "id": "sent_fidelity_score",
+      "section": "sentence-audit",
+      "label": "语义/事实保真（主观 1-5）",
+      "code": "sentence_audit.semantic_fidelity",
+      "direction": "higher",
+      "unit": "score5",
+      "decimals": 2,
+      "values": {
+        "v1.0.12": {"value": null},
+        "v1.0.13": {"value": null},
+        "v1.0.14-0.6b": {"value": null},
+        "v1.0.14-1.7b": {"value": null}
+      }
+    },
+    {
+      "id": "sent_non_hallucination_score",
+      "section": "sentence-audit",
+      "label": "零幻觉/零代答（主观 1-5）",
+      "code": "sentence_audit.no_hallucination_or_reply",
+      "direction": "higher",
+      "unit": "score5",
+      "decimals": 2,
+      "values": {
+        "v1.0.12": {"value": null},
+        "v1.0.13": {"value": null},
+        "v1.0.14-0.6b": {"value": null},
+        "v1.0.14-1.7b": {"value": null}
+      }
+    },
+    {
+      "id": "sent_usable_pct",
+      "section": "sentence-audit",
+      "label": "语句可直接交付率",
+      "code": "sentence_audit.usable_pct",
+      "direction": "higher",
+      "unit": "%",
+      "decimals": 2,
+      "values": {
+        "v1.0.12": {"value": null},
+        "v1.0.13": {"value": null},
+        "v1.0.14-0.6b": {"value": null},
+        "v1.0.14-1.7b": {"value": null}
+      }
+    },
+    {
+      "id": "sent_hallucination_rate_pct",
+      "section": "sentence-audit",
+      "label": "幻觉/增写事实率",
+      "code": "sentence_audit.hallucination_rate_pct",
+      "direction": "lower",
+      "unit": "%",
+      "decimals": 2,
+      "values": {
+        "v1.0.12": {"value": null},
+        "v1.0.13": {"value": null},
+        "v1.0.14-0.6b": {"value": null},
+        "v1.0.14-1.7b": {"value": null}
+      }
+    },
+    {
+      "id": "sent_assistant_reply_rate_pct",
+      "section": "sentence-audit",
+      "label": "越权代答/执行指令率",
+      "code": "sentence_audit.assistant_reply_rate_pct",
+      "direction": "lower",
+      "unit": "%",
+      "decimals": 2,
+      "values": {
+        "v1.0.12": {"value": null},
+        "v1.0.13": {"value": null},
+        "v1.0.14-0.6b": {"value": null},
+        "v1.0.14-1.7b": {"value": null}
       }
     }
   ]

@@ -33,6 +33,7 @@ App 只打包模型目录、旧版更新清单和语音分词器模板。默认�
 | 参数 | 用途 |
 |---|---|
 | --evaluate 清单.json | 本地音频转写、整理、翻译或改写，记录识别时间和模型总时间 |
+| --benchmark-comprehensive 清单.json | 执行综合动态基准测试（用户修改捕捉 `edit_capture`、动态风格改写 `style_adapt` 与生成语句探针 `sentence_probe`） |
 | --check-pipeline | 验证分块流式成稿、内存档位与缓存清理逻辑 |
 | --install-model 查询词 | 按名称关键字下载、SHA-256 与加载探针校验并选中对应模型 |
 | --check-skill-matching Verification/SkillMatching.json | 用本地模型核对点名、语义匹配、候选选择和普通改写，并抽查生成的文字。清单可用 file 指定本地音频。 |

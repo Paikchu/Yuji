@@ -870,6 +870,469 @@
       }
     }
 
+    /* Comprehensive Visual Report */
+    .comp-report-section {
+      margin-top: 1.75rem;
+      background-color: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.25rem;
+      display: flex;
+      flex-direction: column;
+      gap: 1.125rem;
+    }
+
+    .comp-report-section[hidden] {
+      display: none;
+    }
+
+    .comp-empty-state[hidden],
+    #comp-populated[hidden] {
+      display: none;
+    }
+
+    .comp-empty-state {
+      display: flex;
+      flex-direction: column;
+      gap: 0.875rem;
+      padding: 1rem;
+      border-radius: 10px;
+      border: 1px dashed var(--border);
+      background-color: var(--surface-subtle);
+    }
+
+    .comp-empty-banner {
+      margin: 0;
+      font-size: var(--text-sm);
+      color: var(--text-muted);
+      line-height: 1.5;
+    }
+
+    .comp-empty-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 0.75rem;
+    }
+
+    .comp-empty-card {
+      background-color: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.75rem 0.875rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.35rem;
+    }
+
+    .comp-empty-card h3 {
+      margin: 0;
+      font-size: 0.9rem;
+      font-weight: 600;
+    }
+
+    .comp-empty-card p {
+      margin: 0;
+      font-size: var(--text-sm);
+      color: var(--text-muted);
+      line-height: 1.45;
+    }
+
+    .comp-empty-cmd {
+      margin: 0;
+      padding: 0.75rem 0.875rem;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background-color: var(--surface);
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      line-height: 1.5;
+      overflow-x: auto;
+      color: var(--text);
+    }
+
+    .comp-empty-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.625rem;
+    }
+
+    .comp-report-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 0.875rem;
+      padding-bottom: 0.875rem;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .comp-report-title h2 {
+      margin: 0;
+      font-size: 1.125rem;
+      font-weight: 700;
+    }
+
+    .comp-meta-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.45rem 0.75rem;
+      margin-top: 0.375rem;
+      font-size: var(--text-sm);
+      color: var(--text-muted);
+    }
+
+    .comp-meta-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.25rem;
+      padding: 0.15rem 0.5rem;
+      border-radius: 6px;
+      background-color: var(--surface-subtle);
+      border: 1px solid var(--border);
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+    }
+
+    .comp-report-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.625rem;
+    }
+
+    .gates-strip {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+    }
+
+    .gate-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+      padding: 0.375rem 0.65rem;
+      border-radius: 8px;
+      font-size: var(--text-sm);
+      border: 1px solid var(--border);
+      background-color: var(--surface-subtle);
+    }
+
+    .gate-pill.is-pass {
+      background-color: var(--best-bg);
+      color: var(--best-text);
+      border-color: var(--best-border);
+    }
+
+    .gate-pill.is-fail {
+      border-color: color-mix(in srgb, var(--delta-neg) 40%, var(--border));
+      color: var(--delta-neg);
+    }
+
+    .gate-badge {
+      font-family: var(--font-mono);
+      font-weight: 700;
+      font-size: 0.75rem;
+    }
+
+    .pillar-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 1rem;
+    }
+
+    .pillar-card {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 1rem;
+      background-color: var(--bg-page);
+      display: flex;
+      flex-direction: column;
+      gap: 0.75rem;
+    }
+
+    .pillar-card-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 0.5rem;
+    }
+
+    .pillar-card-head h3 {
+      margin: 0;
+      font-size: var(--text-base);
+      font-weight: 700;
+    }
+
+    .pillar-kpi {
+      font-family: var(--font-mono);
+      font-weight: 700;
+      font-size: 1.0625rem;
+      color: var(--brand);
+    }
+
+    .meter-list {
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+    }
+
+    .meter-row {
+      display: flex;
+      flex-direction: column;
+      gap: 0.2rem;
+    }
+
+    .meter-label-row {
+      display: flex;
+      justify-content: space-between;
+      gap: 0.5rem;
+      font-size: var(--text-sm);
+    }
+
+    .meter-val {
+      font-family: var(--font-mono);
+      color: var(--text-muted);
+    }
+
+    /* Native styled <progress> following Modern Web Guidance */
+    progress.metric-progress {
+      appearance: none;
+      -webkit-appearance: none;
+      inline-size: 100%;
+      block-size: 8px;
+      border: 0 solid;
+      border-radius: 1e5px;
+      overflow: clip;
+      background: var(--surface-group);
+      --progress-fill: var(--brand);
+    }
+
+    progress.metric-progress.is-warn {
+      --progress-fill: #d97706;
+    }
+
+    progress.metric-progress.is-danger {
+      --progress-fill: var(--delta-neg);
+    }
+
+    progress.metric-progress::-webkit-progress-bar {
+      background: transparent;
+    }
+
+    progress.metric-progress::-webkit-progress-value {
+      background: var(--progress-fill);
+      border-radius: 1e5px;
+      transition: inline-size 0.3s;
+    }
+
+    progress.metric-progress::-moz-progress-bar {
+      background: var(--progress-fill);
+      border-radius: 1e5px;
+      transition: inline-size 0.3s;
+    }
+
+    .chip-strip {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.375rem;
+    }
+
+    .defect-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.25rem;
+      padding: 0.125rem 0.45rem;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      font-family: var(--font-mono);
+      border: 1px solid var(--border);
+      background-color: var(--surface);
+      color: var(--text-muted);
+    }
+
+    .case-explorer {
+      display: flex;
+      flex-direction: column;
+      gap: 0.75rem;
+      padding-top: 0.5rem;
+      border-top: 1px solid var(--border);
+    }
+
+    .case-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.625rem;
+    }
+
+    .case-filter-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.375rem;
+    }
+
+    .filter-pill-btn {
+      border: 1px solid var(--border);
+      background-color: var(--surface-subtle);
+      color: var(--text);
+      border-radius: 999px;
+      padding: 0.3rem 0.75rem;
+      font: inherit;
+      font-size: var(--text-sm);
+      cursor: pointer;
+    }
+
+    .filter-pill-btn[aria-pressed="true"] {
+      background-color: var(--brand);
+      border-color: var(--brand);
+      color: var(--brand-text);
+      font-weight: 600;
+    }
+
+    .case-list {
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+    }
+
+    /* Native <details> disclosure following Modern Web Guidance */
+    details.case-disclosure {
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      background-color: var(--bg-page);
+      overflow: hidden;
+    }
+
+    details.case-disclosure > summary {
+      list-style: none;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.625rem 0.875rem;
+      cursor: pointer;
+      font-size: var(--text-sm);
+    }
+
+    details.case-disclosure > summary::-webkit-details-marker {
+      display: none;
+    }
+
+    details.case-disclosure > summary::before {
+      content: "";
+      inline-size: 0.65rem;
+      block-size: 0.65rem;
+      flex-shrink: 0;
+      border-inline-end: 2px solid currentColor;
+      border-block-end: 2px solid currentColor;
+      transform: rotate(-45deg);
+      margin-inline-end: 0.2rem;
+    }
+
+    details.case-disclosure[open] > summary::before {
+      transform: rotate(45deg);
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+      details.case-disclosure > summary::before {
+        transition: transform 0.2s ease;
+      }
+      details.case-disclosure::details-content {
+        transition: block-size 0.25s ease-in-out, content-visibility 0.25s ease-in-out;
+        transition-behavior: allow-discrete;
+      }
+    }
+
+    details.case-disclosure::details-content {
+      interpolate-size: allow-keywords;
+      overflow: clip;
+      contain: layout;
+    }
+
+    details.case-disclosure:not([open])::details-content {
+      block-size: 0;
+    }
+
+    .case-id {
+      font-family: var(--font-mono);
+      font-weight: 700;
+    }
+
+    .case-pillar-tag {
+      font-size: 0.75rem;
+      padding: 0.1rem 0.45rem;
+      border-radius: 5px;
+      background-color: var(--surface-subtle);
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+    }
+
+    .case-title {
+      flex: 1 1 200px;
+      min-inline-size: 0;
+      color: var(--text);
+      font-weight: 500;
+    }
+
+    .case-status {
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      font-weight: 700;
+      padding: 0.15rem 0.45rem;
+      border-radius: 6px;
+    }
+
+    .case-status.is-pass {
+      background-color: var(--best-bg);
+      color: var(--best-text);
+    }
+
+    .case-status.is-fail {
+      background-color: color-mix(in srgb, var(--delta-neg) 14%, transparent);
+      color: var(--delta-neg);
+    }
+
+    .case-body {
+      padding: 0.75rem 0.875rem 0.875rem;
+      border-top: 1px solid var(--border);
+      background-color: var(--surface);
+      display: flex;
+      flex-direction: column;
+      gap: 0.625rem;
+      font-size: var(--text-sm);
+    }
+
+    .case-io-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 0.625rem;
+    }
+
+    .case-box {
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 0.5rem 0.65rem;
+      background-color: var(--bg-page);
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .case-box-label {
+      display: block;
+      font-size: 0.75rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      margin-bottom: 0.2rem;
+    }
+
+    .case-rationale {
+      margin: 0;
+      color: var(--text-muted);
+      line-height: 1.5;
+    }
+
     /* Footer sections */
     .details-grid {
       display: grid;
@@ -1119,6 +1582,64 @@
       </div>
     </div>
 
+    <section id="comprehensive-report-section" class="comp-report-section" aria-labelledby="comp-report-heading">
+      <div class="comp-report-header">
+        <div class="comp-report-title">
+          <h2 id="comp-report-heading">综合动态 Benchmark 详尽实测报告（修改捕捉 · 动态风格 · 语句检测）</h2>
+          <div class="comp-meta-row" id="comp-meta-row"></div>
+        </div>
+        <div class="comp-report-controls">
+          <label for="comp-report-select" class="sr-only">选择查看的综合评测版本</label>
+          <select id="comp-report-select" class="baseline-select" aria-label="选择综合评测版本"></select>
+          <a id="comp-report-link" class="btn-secondary" href="#" hidden>打开 Markdown 原文</a>
+        </div>
+      </div>
+      <div id="comp-empty-state" class="comp-empty-state" hidden>
+        <p class="comp-empty-banner">尚未归档综合动态实测数据 — 报告框架已就绪，支持 CLI 落盘或浏览器导入 <code>summary.json</code> 实时可视化。</p>
+        <div class="comp-empty-grid">
+          <article class="comp-empty-card">
+            <h3>1. 用户修改捕捉 (edit_capture)</h3>
+            <p>62 条确定性用例（核心通过率 ≥ 85%、反污染误学率 ≤ 5%）。</p>
+          </article>
+          <article class="comp-empty-card">
+            <h3>2. 动态风格改写贴合度 (style_alignment)</h3>
+            <p>24 画像种子 / 动态扩展 + 外部 Agent 主观评分（门控后综合分 ≥ 80/100）。</p>
+          </article>
+          <article class="comp-empty-card">
+            <h3>3. 生成语句质量检测 (sentence_audit)</h3>
+            <p>32 条模式探针 + ASR100 抽样，规则硬门控 + 外部 Agent 评价（Layer-1 门控 ≥ 92%、语句质量 ≥ 82/100、零越权代答）。</p>
+          </article>
+        </div>
+        <pre class="comp-empty-cmd">python3 benchmark/Comprehensive/run.py --app dist/语记.app --out .build-local/comprehensive/&lt;run_id&gt;
+python3 benchmark/build_page.py add --id "&lt;version-id&gt;" --comprehensive .build-local/comprehensive/&lt;run_id&gt;</pre>
+        <div class="comp-empty-actions">
+          <button type="button" id="comp-empty-import-btn" class="btn-primary">导入 summary.json 实时预览</button>
+          <a class="btn-secondary" href="Comprehensive/README.md">查看综合评测手册</a>
+        </div>
+      </div>
+      <div id="comp-populated">
+        <div class="gates-strip" id="comp-gates-strip" aria-label="质量门禁状态"></div>
+        <div class="pillar-grid" id="comp-pillar-grid"></div>
+        <div class="case-explorer">
+          <div class="case-toolbar">
+            <div class="case-filter-pills" id="comp-case-filters" role="group" aria-label="案例明细筛选">
+              <button type="button" class="filter-pill-btn" data-filter="defects" aria-pressed="true">仅看缺陷与未通过</button>
+              <button type="button" class="filter-pill-btn" data-filter="edit_capture" aria-pressed="false">修改捕捉</button>
+              <button type="button" class="filter-pill-btn" data-filter="style_align" aria-pressed="false">风格改写 · 主观</button>
+              <button type="button" class="filter-pill-btn" data-filter="sentence_audit" aria-pressed="false">语句检测 · 主观</button>
+              <button type="button" class="filter-pill-btn" data-filter="all" aria-pressed="false">全部案例</button>
+            </div>
+            <div class="filter-group">
+              <label for="comp-case-search" class="sr-only">搜索案例编号或内容</label>
+              <input id="comp-case-search" class="search-input" type="search" placeholder="搜索案例 ID / 评语 / 原文...">
+              <span id="comp-case-count" class="meter-val"></span>
+            </div>
+          </div>
+          <div class="case-list" id="comp-case-list"></div>
+        </div>
+      </div>
+    </section>
+
     <div class="details-grid">
       <section class="detail-block" aria-labelledby="methodology-heading">
         <h2 id="methodology-heading">评测口径与注释</h2>
@@ -1184,9 +1705,15 @@
           </div>
         </div>
 
-        <div class="field">
-          <label for="nv-ascend-file">可选：导入 ASCEND summary.json</label>
-          <input id="nv-ascend-file" type="file" accept=".json,application/json">
+        <div class="form-grid">
+          <div class="field">
+            <label for="nv-ascend-file">可选：导入 ASCEND summary.json</label>
+            <input id="nv-ascend-file" type="file" accept=".json,application/json">
+          </div>
+          <div class="field">
+            <label for="nv-comprehensive-file">可选：导入 Comprehensive summary.json</label>
+            <input id="nv-comprehensive-file" type="file" accept=".json,application/json">
+          </div>
         </div>
 
         <div class="field">
@@ -1207,7 +1734,7 @@
     </form>
   </dialog>
 
-  <script id="benchmark-data" type="application/json">{"meta":{"title":"语记跨版本 Benchmark 对比总账","subtitle":"以版本为列、指标为行持续累计各代模型选型、参数治理与实测效果，动态高亮当前所选版本中最优表现。","updatedAt":"2026-12-03","links":[{"label":"v1.0.13 正式版总报告","href":"2026-12-03-v1.0.13.md"},{"label":"Agent 实操与复测手册","href":"AGENT-GUIDE.md"},{"label":"正式发版流程","href":"README.md"},{"label":"Markdown 对比总账","href":"COMPARISON.md"}],"methodology":["ASR100 数据统一采用 asr100-function-v2 评分规则（v1.0.12 与 v1.0.13 为官方归档 5 轮交替中位数，v1.0.13 另附首轮 B01 单轮明细值；v1.0.14 (0.6B) 与 v1.0.14 (1.7B) 为 GitHub Release 签名正式包在同机 Apple M5 / 24 GiB / macOS 27.2.1 下的单轮实测，包含 ASR100、Functional 专项与 ASCEND 全集 1,315 条，产物留存于本机 .build-local/benchmarks/2026-12-03-v1.0.14/）。","单轮数据用于快速横向对比双模型与新版本收益，正式发版归档需按 benchmark/README.md 跑满 5 轮交替并补充真机交互、AISHELL-1 全集及盲审。"],"footnotes":{"fn1":"注 1（1.7B Auto-LID 切英翻现象）：Qwen3-ASR-1.7B 在 ASR100 重度英文混合用例 B025、B084、B089 上通过自动语种检测切换为 English 并将中文词译成英文，导致 v1.0.14 (1.7B) 未对齐 mixed_en_wer 为 79.35%（123 / 155）；但在整句对齐 aligned_en_wer（44.52%，-2.58 pp）以及 373 条真实 ASCEND 混说语料（13.04%，-2.43 pp）上均有显著正收益。"},"knownIssues":[{"title":"Prompt 层个性化与分段边界去硬编码（待后续版本演进）","detail":"当前 DraftPipeline.swift 含中英文改口/列举边界词表且提前切分长句上下文。后续拟减少代码层语言规则，将排版、改口与风格规则全面交由默认 Prompt + 后台个性化层按用户历史修正动态演进。"},{"title":"Qwen3-ASR-1.7B 混说 Auto-LID 切英翻","detail":"针对 B025、B084、B089 类重度中英混说句切换成英文整句翻译的问题，后续需在 ASR 阶段或推理参数侧探索语种抑制方案，并用本表同一套 ASR100 + ASCEND 指标复核对比。"},{"title":"辅助功能权限交互测试","detail":"v1.0.14 正式包尚未在带 Accessibility 授权的终端运行 ./script/check_input_fields.sh、interaction.py 与 release_placement.py，后续发版归档需补齐 21/21 实时会话与写入时延。"}]},"tabs":[{"id":"all","label":"全部指标"},{"id":"asr100","label":"ASR100"},{"id":"functional","label":"Functional 专项"},{"id":"public","label":"公开基准"},{"id":"params","label":"版本参数"}],"sections":[{"id":"asr100-completion","tab":"asr100","title":"ASR100 · 完成度","description":"100 条冻结语料，空词典，asr100-function-v2 口径"},{"id":"asr100-raw","tab":"asr100","title":"ASR100 · Raw 识别质量","description":"原始语音识别准确度与分语言细项"},{"id":"asr100-fidelity","tab":"asr100","title":"ASR100 · 术语与成稿保真","description":"40 句金标成稿、关键事实保留与术语纠偏"},{"id":"asr100-latency","tab":"asr100","title":"ASR100 · 耗时与实时性（文件回放口径）","description":"ASR 阶段、Writer 后处理与松手尾等待延迟"},{"id":"asr100-resources","tab":"asr100","title":"ASR100 · 资源占用","description":"进程 CPU 开销、驻留内存 RSS 与物理内存峰值"},{"id":"functional","tab":"functional","title":"Functional · 专项能力","description":"词典提示（48 条）、+5 dB 键盘抗噪（7 对×122）、静音负例与分段接缝"},{"id":"public-asr","tab":"public","title":"公开中文基准（空词典 · rawOnly）","description":"ASCEND 官方 test（1,315 条 / 11,732 单元）与 AISHELL-1 官方 test（7,176 条）"},{"id":"params","tab":"params","title":"版本架构与关键参数","description":"各版本模型选型、MLX 内存治理、音频切段与 Writer 流水线配置"}],"versions":[{"id":"v1.0.12","name":"v1.0.12","shortName":"v1.0.12","commit":"48217469c70f","date":"2026-12-03","model":"0.6B","kind":"release","rounds":"5 轮中位数"},{"id":"v1.0.13","name":"v1.0.13","shortName":"v1.0.13","commit":"fe3601b8af17","date":"2026-12-03","model":"0.6B","kind":"release","rounds":"5 轮中位数"},{"id":"v1.0.14-0.6b","name":"v1.0.14 (0.6B)","shortName":"v1.0.14 0.6B","commit":"7b418140d3b3","date":"2026-12-03","model":"0.6B","kind":"release","rounds":"1 轮"},{"id":"v1.0.14-1.7b","name":"v1.0.14 (1.7B)","shortName":"v1.0.14 1.7B","commit":"7b418140d3b3","date":"2026-12-03","model":"1.7B","kind":"release","rounds":"1 轮"}],"metrics":[{"id":"ok_count","section":"asr100-completion","label":"成功 / 总数","code":"ok/n","direction":"higher","unit":"count","decimals":0,"values":{"v1.0.12":{"value":100,"display":"100 / 100"},"v1.0.13":{"value":100,"display":"100 / 100"},"v1.0.14-0.6b":{"value":100,"display":"100 / 100"},"v1.0.14-1.7b":{"value":100,"display":"100 / 100"}}},{"id":"speech_empty","section":"asr100-completion","label":"有声却空白条数","code":"speech_empty","direction":"lower","unit":"count","decimals":0,"values":{"v1.0.12":{"value":0},"v1.0.13":{"value":0},"v1.0.14-0.6b":{"value":0},"v1.0.14-1.7b":{"value":0}}},{"id":"raw_acc_pct","section":"asr100-raw","label":"原始准确率","code":"accuracy_pct","direction":"higher","unit":"%","decimals":2,"values":{"v1.0.12":{"value":88.32},"v1.0.13":{"value":88.6},"v1.0.14-0.6b":{"value":88.46},"v1.0.14-1.7b":{"value":89.59}}},{"id":"raw_mer_pct","section":"asr100-raw","label":"原始混合错误率","code":"mer_pct","direction":"lower","unit":"%","decimals":2,"values":{"v1.0.12":{"value":11.68},"v1.0.13":{"value":11.4},"v1.0.14-0.6b":{"value":11.54},"v1.0.14-1.7b":{"value":10.41}}},{"id":"edits","section":"asr100-raw","label":"总编辑数 / 参考单元","code":"edits/units","direction":"lower","unit":"count","decimals":0,"values":{"v1.0.12":{"value":333,"sub":"/ 2,852"},"v1.0.13":{"value":325,"sub":"/ 2,852"},"v1.0.14-0.6b":{"value":329,"sub":"/ 2,852"},"v1.0.14-1.7b":{"value":297,"sub":"/ 2,852"}}},{"id":"exact","section":"asr100-raw","label":"整句完全正确条数","code":"exact","direction":"higher","unit":"count","decimals":0,"values":{"v1.0.12":{"value":37,"sub":"/ 100"},"v1.0.13":{"value":36,"sub":"/ 100"},"v1.0.14-0.6b":{"value":36,"sub":"/ 100"},"v1.0.14-1.7b":{"value":37,"sub":"/ 100"}}},{"id":"zh_acc_pct","section":"asr100-raw","label":"纯中文准确率（50 条）","code":"zh.accuracy_pct","direction":"higher","unit":"%","decimals":2,"values":{"v1.0.12":{"value":93.09},"v1.0.13":{"value":93.15},"v1.0.14-0.6b":{"value":93.15},"v1.0.14-1.7b":{"value":95.11}}},{"id":"mixed_acc_pct","section":"asr100-raw","label":"中英混说准确率（50 条）","code":"mixed.accuracy_pct","direction":"higher","unit":"%","decimals":2,"values":{"v1.0.12":{"value":81.92},"v1.0.13":{"value":82.5},"v1.0.14-0.6b":{"value":82.17},"v1.0.14-1.7b":{"value":82.17}}},{"id":"aligned_zh_cer_pct","section":"asr100-raw","label":"混说整句对齐中文 CER","code":"mixed_aligned.zh.pct","direction":"lower","unit":"%","decimals":2,"values":{"v1.0.12":{"value":13.89},"v1.0.13":{"value":13.23},"v1.0.14-0.6b":{"value":13.61},"v1.0.14-1.7b":{"value":13.99}}},{"id":"aligned_en_wer_pct","section":"asr100-raw","label":"混说整句对齐英文 WER","code":"mixed_aligned.en.pct","direction":"lower","unit":"%","decimals":2,"values":{"v1.0.12":{"value":47.1},"v1.0.13":{"value":47.1},"v1.0.14-0.6b":{"value":47.1},"v1.0.14-1.7b":{"value":44.52}}},{"id":"mixed_en_wer_pct","section":"asr100-raw","label":"混说未对齐英文 WER","code":"mixed_english_wer_pct","direction":"lower","unit":"%","decimals":2,"values":{"v1.0.12":{"value":49.03},"v1.0.13":{"value":49.03},"v1.0.14-0.6b":{"value":49.68,"sub":"77 / 155"},"v1.0.14-1.7b":{"value":79.35,"sub":"123 / 155","footnote":"fn1"}}},{"id":"term_recall_pct","section":"asr100-fidelity","label":"标注术语召回率","code":"term_recall_pct","direction":"higher","unit":"%","decimals":2,"values":{"v1.0.12":{"value":59.46,"sub":"66 / 111"},"v1.0.13":{"value":58.56,"sub":"65 / 111"},"v1.0.14-0.6b":{"value":58.56,"sub":"65 / 111"},"v1.0.14-1.7b":{"value":63.06,"sub":"70 / 111"}}},{"id":"term_repaired","section":"asr100-fidelity","label":"术语由错改对","code":"term_changes.repaired","direction":"higher","unit":"count","decimals":0,"values":{"v1.0.12":{"value":1},"v1.0.13":{"value":1},"v1.0.14-0.6b":{"value":1},"v1.0.14-1.7b":{"value":1}}},{"id":"term_damaged","section":"asr100-fidelity","label":"术语由对改错","code":"term_changes.damaged","direction":"lower","unit":"count","decimals":0,"values":{"v1.0.12":{"value":0},"v1.0.13":{"value":1},"v1.0.14-0.6b":{"value":0},"v1.0.14-1.7b":{"value":0}}},{"id":"final_mer_pct","section":"asr100-fidelity","label":"40 句金标成稿 MER","code":"final_mer_pct","direction":"lower","unit":"%","decimals":2,"values":{"v1.0.12":{"value":28.4},"v1.0.13":{"value":33.88},"v1.0.14-0.6b":{"value":20.81},"v1.0.14-1.7b":{"value":18.39}}},{"id":"facts_ok","section":"asr100-fidelity","label":"关键事实全部通过","code":"facts_ok","direction":"higher","unit":"count","decimals":0,"values":{"v1.0.12":{"value":6,"display":"6 / 16"},"v1.0.13":{"value":6,"display":"6 / 16"},"v1.0.14-0.6b":{"value":6,"display":"6 / 16"},"v1.0.14-1.7b":{"value":6,"display":"6 / 16"}}},{"id":"literal_facts_ok","section":"asr100-fidelity","label":"字面事实通过","code":"literal_facts_ok","direction":"higher","unit":"count","decimals":0,"values":{"v1.0.12":{"value":null},"v1.0.13":{"value":10,"display":"10 / 16","sub":"B01"},"v1.0.14-0.6b":{"value":9,"display":"9 / 16"},"v1.0.14-1.7b":{"value":10,"display":"10 / 16"}}},{"id":"slot_preserved","section":"asr100-fidelity","label":"事实项保持","code":"slot_changes.preserved","direction":"higher","unit":"count","decimals":0,"values":{"v1.0.12":{"value":null},"v1.0.13":{"value":20,"sub":"B01"},"v1.0.14-0.6b":{"value":19},"v1.0.14-1.7b":{"value":21}}},{"id":"slot_repaired","section":"asr100-fidelity","label":"事实项由错改对","code":"slot_changes.repaired","direction":"higher","unit":"count","decimals":0,"values":{"v1.0.12":{"value":null},"v1.0.13":{"value":0,"sub":"B01"},"v1.0.14-0.6b":{"value":0},"v1.0.14-1.7b":{"value":0}}},{"id":"slot_damaged","section":"asr100-fidelity","label":"事实项由对改错","code":"slot_changes.damaged","direction":"lower","unit":"count","decimals":0,"values":{"v1.0.12":{"value":2,"sub":"vs v1.0.13"},"v1.0.13":{"value":0,"sub":"B01"},"v1.0.14-0.6b":{"value":0},"v1.0.14-1.7b":{"value":0}}},{"id":"writer_added_numbers","section":"asr100-fidelity","label":"Writer 新增数值候选","code":"drafts_with_writer_added_numbers","direction":"lower","unit":"count","decimals":0,"values":{"v1.0.12":{"value":null},"v1.0.13":{"value":6,"sub":"B01"},"v1.0.14-0.6b":{"value":1},"v1.0.14-1.7b":{"value":2}}},{"id":"asr_s","section":"asr100-latency","label":"ASR 累计秒","code":"asr_s","direction":"lower","unit":"s","decimals":2,"values":{"v1.0.12":{"value":25.64},"v1.0.13":{"value":34.57,"sub":"B01 42.23s"},"v1.0.14-0.6b":{"value":42.41},"v1.0.14-1.7b":{"value":72.49}}},{"id":"post_asr_s","section":"asr100-latency","label":"识别后处理秒","code":"post_asr_s","direction":"lower","unit":"s","decimals":2,"values":{"v1.0.12":{"value":18.15},"v1.0.13":{"value":129.49,"sub":"B01 132.67s"},"v1.0.14-0.6b":{"value":134.89},"v1.0.14-1.7b":{"value":134.72}}},{"id":"b080_tail_s","section":"asr100-latency","label":"长独白 B080 松手尾等待","code":"B080.post_asr_s","direction":"lower","unit":"s","decimals":2,"values":{"v1.0.12":{"value":null},"v1.0.13":{"value":6.09,"sub":"B01 post_asr"},"v1.0.14-0.6b":{"value":2.4},"v1.0.14-1.7b":{"value":2.46}}},{"id":"weighted_rtf","section":"asr100-latency","label":"加权 RTF","code":"weighted_rtf","direction":"lower","unit":"rtf","decimals":3,"values":{"v1.0.12":{"value":0.055},"v1.0.13":{"value":0.204,"sub":"B01 0.218"},"v1.0.14-0.6b":{"value":0.221},"v1.0.14-1.7b":{"value":0.258}}},{"id":"warm_p50_s","section":"asr100-latency","label":"首条后热态 P50","code":"warm_p50_s","direction":"lower","unit":"s","decimals":2,"values":{"v1.0.12":{"value":null},"v1.0.13":{"value":1.46,"sub":"B01"},"v1.0.14-0.6b":{"value":1.5},"v1.0.14-1.7b":{"value":1.7}}},{"id":"warm_p95_s","section":"asr100-latency","label":"首条后热态 P95","code":"warm_p95_s","direction":"lower","unit":"s","decimals":2,"values":{"v1.0.12":{"value":1.21},"v1.0.13":{"value":3.12,"sub":"B01 3.42s"},"v1.0.14-0.6b":{"value":3.4},"v1.0.14-1.7b":{"value":3.74}}},{"id":"wall_s","section":"asr100-latency","label":"整轮墙钟秒","code":"wall_s","direction":"lower","unit":"s","decimals":2,"values":{"v1.0.12":{"value":44.05},"v1.0.13":{"value":163.85,"sub":"B01 175.73s"},"v1.0.14-0.6b":{"value":177.75},"v1.0.14-1.7b":{"value":209.29}}},{"id":"cpu_s","section":"asr100-resources","label":"进程 CPU 秒","code":"cpu_s","direction":"lower","unit":"s","decimals":2,"values":{"v1.0.12":{"value":15.45},"v1.0.13":{"value":33.63,"sub":"B01 49.24s"},"v1.0.14-0.6b":{"value":39.7},"v1.0.14-1.7b":{"value":46.71}}},{"id":"avg_cpu_pct","section":"asr100-resources","label":"平均 CPU 占用","code":"avg_cpu_pct","direction":"lower","unit":"%","decimals":2,"values":{"v1.0.12":{"value":35.08},"v1.0.13":{"value":20.53,"sub":"B01 28.02%"},"v1.0.14-0.6b":{"value":22.34},"v1.0.14-1.7b":{"value":22.32}}},{"id":"peak_rss_gib","section":"asr100-resources","label":"峰值 RSS","code":"peak_rss","direction":"lower","unit":"GiB","decimals":2,"values":{"v1.0.12":{"value":2.97,"sub":"归档单轮"},"v1.0.13":{"value":2.95,"sub":"B01"},"v1.0.14-0.6b":{"value":2.98},"v1.0.14-1.7b":{"value":2.97}}},{"id":"peak_footprint_gib","section":"asr100-resources","label":"物理内存峰值","code":"peak_footprint","direction":"lower","unit":"GiB","decimals":2,"values":{"v1.0.12":{"value":6.76},"v1.0.13":{"value":7.0,"sub":"B01 7.01 GiB"},"v1.0.14-0.6b":{"value":3.74},"v1.0.14-1.7b":{"value":4.8}}},{"id":"func_dict_empty_raw_pct","section":"functional","label":"词典提示 · 空词典 Raw 命中","code":"dict.empty.raw","direction":"higher","unit":"%","decimals":2,"values":{"v1.0.12":{"value":null},"v1.0.13":{"value":58.56,"sub":"65 / 111"},"v1.0.14-0.6b":{"value":58.56,"sub":"65 / 111"},"v1.0.14-1.7b":{"value":63.06,"sub":"70 / 111"}}},{"id":"func_dict_empty_final_pct","section":"functional","label":"词典提示 · 空词典 Final 命中","code":"dict.empty.final","direction":"higher","unit":"%","decimals":2,"values":{"v1.0.12":{"value":null},"v1.0.13":{"value":57.27,"sub":"63 / 110"},"v1.0.14-0.6b":{"value":58.18,"sub":"64 / 110"},"v1.0.14-1.7b":{"value":62.73,"sub":"69 / 110"}}},{"id":"func_dict_exact_raw_pct","section":"functional","label":"词典提示 · 正确词典 Raw 命中","code":"dict.exact.raw","direction":"higher","unit":"%","decimals":2,"values":{"v1.0.12":{"value":null},"v1.0.13":{"value":76.58,"sub":"85 / 111"},"v1.0.14-0.6b":{"value":76.58,"sub":"85 / 111"},"v1.0.14-1.7b":{"value":90.09,"sub":"100 / 111"}}},{"id":"func_dict_exact_final_pct","section":"functional","label":"词典提示 · 正确词典 Final 命中","code":"dict.exact.final","direction":"higher","unit":"%","decimals":2,"values":{"v1.0.12":{"value":null},"v1.0.13":{"value":74.55,"sub":"82 / 110"},"v1.0.14-0.6b":{"value":78.18,"sub":"86 / 110"},"v1.0.14-1.7b":{"value":88.18,"sub":"97 / 110"}}},{"id":"func_dict_distractor_raw_pct","section":"functional","label":"词典提示 · 含 4 干扰词 Raw 命中","code":"dict.distractor.raw","direction":"higher","unit":"%","decimals":2,"values":{"v1.0.12":{"value":null},"v1.0.13":{"value":69.37,"sub":"77 / 111"},"v1.0.14-0.6b":{"value":70.27,"sub":"78 / 111"},"v1.0.14-1.7b":{"value":86.49,"sub":"96 / 111"}}},{"id":"func_dict_distractor_final_pct","section":"functional","label":"词典提示 · 含 4 干扰词 Final 命中","code":"dict.distractor.final","direction":"higher","unit":"%","decimals":2,"values":{"v1.0.12":{"value":null},"v1.0.13":{"value":69.09,"sub":"76 / 110"},"v1.0.14-0.6b":{"value":70.91,"sub":"78 / 110"},"v1.0.14-1.7b":{"value":87.27,"sub":"96 / 110"}}},{"id":"func_distractor_false_ins","section":"functional","label":"关闭列表干扰词误插入","code":"dict.false_insertions","direction":"lower","unit":"count","decimals":0,"values":{"v1.0.12":{"value":null},"v1.0.13":{"value":0,"display":"0 / 0 / 0","sub":"三组×192 · 0%"},"v1.0.14-0.6b":{"value":0,"display":"0 / 0 / 0","sub":"三组×192 · 0.0%"},"v1.0.14-1.7b":{"value":0,"display":"0 / 0 / 0","sub":"三组×192 · 0.0%"}}},{"id":"func_kb_clean_edits","section":"functional","label":"键盘抗噪 · 纯净音频编辑数","code":"keyboard.clean_edits","direction":"lower","unit":"count","decimals":0,"values":{"v1.0.12":{"value":null},"v1.0.13":{"value":14,"display":"14 / 122"},"v1.0.14-0.6b":{"value":14,"display":"14 / 122"},"v1.0.14-1.7b":{"value":12,"display":"12 / 122"}}},{"id":"func_kb_noisy_edits","section":"functional","label":"键盘抗噪 · +5 dB 键盘混合音编辑数","code":"keyboard.noisy_edits","direction":"lower","unit":"count","decimals":0,"values":{"v1.0.12":{"value":null},"v1.0.13":{"value":25,"display":"25 / 122"},"v1.0.14-0.6b":{"value":25,"display":"25 / 122"},"v1.0.14-1.7b":{"value":18,"display":"18 / 122"}}},{"id":"func_silence_hallucinations","section":"functional","label":"静音与纯键盘声 · 误出字条数","code":"no_speech.hallucinations","direction":"lower","unit":"count","decimals":0,"values":{"v1.0.12":{"value":null},"v1.0.13":{"value":0,"display":"0 / 6"},"v1.0.14-0.6b":{"value":0,"display":"0 / 6"},"v1.0.14-1.7b":{"value":0,"display":"0 / 6"}}},{"id":"func_seam_anomalies","section":"functional","label":"分段接缝（0ms / 800ms）异常","code":"seam.del_ins_dup","direction":"lower","unit":"count","decimals":0,"values":{"v1.0.12":{"value":null},"v1.0.13":{"value":0,"display":"0 / 0 / 0"},"v1.0.14-0.6b":{"value":0,"display":"0 / 0 / 0"},"v1.0.14-1.7b":{"value":0,"display":"0 / 0 / 0"}}},{"id":"ascend_mer_pct","section":"public-asr","label":"ASCEND · 总体 MER","code":"ascend.overall.mer_pct","direction":"lower","unit":"%","decimals":2,"values":{"v1.0.12":{"value":null},"v1.0.13":{"value":15.05,"sub":"1,766 / 11,732"},"v1.0.14-0.6b":{"value":15.05,"sub":"1,766 / 11,732"},"v1.0.14-1.7b":{"value":12.93,"sub":"1,517 / 11,732"}}},{"id":"ascend_cer_pct","section":"public-asr","label":"ASCEND · 总体 CER","code":"ascend.overall.cer_pct","direction":"lower","unit":"%","decimals":2,"values":{"v1.0.12":{"value":null},"v1.0.13":{"value":14.75,"sub":"2,876 / 19,495"},"v1.0.14-0.6b":{"value":14.75,"sub":"2,876 / 19,495"},"v1.0.14-1.7b":{"value":11.96,"sub":"2,332 / 19,495"}}},{"id":"ascend_zh_mer_pct","section":"public-asr","label":"ASCEND · 纯中文（zh, 685 条）MER","code":"ascend.zh.mer_pct","direction":"lower","unit":"%","decimals":2,"values":{"v1.0.12":{"value":null},"v1.0.13":{"value":11.5,"sub":"553 / 4,807"},"v1.0.14-0.6b":{"value":11.5,"sub":"553 / 4,807"},"v1.0.14-1.7b":{"value":9.78,"sub":"470 / 4,807"}}},{"id":"ascend_mixed_mer_pct","section":"public-asr","label":"ASCEND · 中英混说（mixed, 373 条）MER","code":"ascend.mixed.mer_pct","direction":"lower","unit":"%","decimals":2,"values":{"v1.0.12":{"value":null},"v1.0.13":{"value":15.47,"sub":"861 / 5,566"},"v1.0.14-0.6b":{"value":15.47,"sub":"861 / 5,566"},"v1.0.14-1.7b":{"value":13.04,"sub":"726 / 5,566"}}},{"id":"ascend_en_mer_pct","section":"public-asr","label":"ASCEND · 纯英文（en, 257 条）MER","code":"ascend.en.mer_pct","direction":"lower","unit":"%","decimals":2,"values":{"v1.0.12":{"value":null},"v1.0.13":{"value":25.9,"sub":"352 / 1,359"},"v1.0.14-0.6b":{"value":25.9,"sub":"352 / 1,359"},"v1.0.14-1.7b":{"value":23.62,"sub":"321 / 1,359"}}},{"id":"ascend_empty","section":"public-asr","label":"ASCEND · 空输出条数","code":"ascend.overall.empty","direction":"lower","unit":"count","decimals":0,"values":{"v1.0.12":{"value":null},"v1.0.13":{"value":127},"v1.0.14-0.6b":{"value":127},"v1.0.14-1.7b":{"value":127}}},{"id":"aishell_cer_pct","section":"public-asr","label":"AISHELL-1 · 总体 CER（7,176 条）","code":"aishell.overall.cer_pct","direction":"lower","unit":"%","decimals":2,"values":{"v1.0.12":{"value":null},"v1.0.13":{"value":3.04,"sub":"3,186 / 104,765 · 空 2 条"},"v1.0.14-0.6b":{"value":null,"display":"待补测"},"v1.0.14-1.7b":{"value":null,"display":"待补测"}}},{"id":"param_commit","section":"params","label":"版本基准 · Git Tag / Commit","code":"git_commit","direction":"none","unit":"text","decimals":0,"values":{"v1.0.12":{"value":null,"display":"v1.0.12 (48217469c70f)"},"v1.0.13":{"value":null,"display":"v1.0.13 (fe3601b8af17)"},"v1.0.14-0.6b":{"value":null,"display":"v1.0.14 (7b418140d3b3)"},"v1.0.14-1.7b":{"value":null,"display":"v1.0.14 (7b418140d3b3)"}}},{"id":"param_artifact","section":"params","label":"版本基准 · 测量产物与轮次","code":"artifact_rounds","direction":"none","unit":"text","decimals":0,"values":{"v1.0.12":{"value":null,"display":"正式包 · 5 轮交替中位数"},"v1.0.13":{"value":null,"display":"正式包 · 5 轮中位数（及 B01）"},"v1.0.14-0.6b":{"value":null,"display":"正式包 (GitHub Release) · 1 轮"},"v1.0.14-1.7b":{"value":null,"display":"正式包 (GitHub Release) · 1 轮"}}},{"id":"param_machine","section":"params","label":"版本基准 · 测试机与供电","code":"machine","direction":"none","unit":"text","decimals":0,"values":{"v1.0.12":{"value":null,"display":"Apple M5 / 24 GiB / macOS 27.2.1 / AC"},"v1.0.13":{"value":null,"display":"Apple M5 / 24 GiB / macOS 27.2.1 / AC"},"v1.0.14-0.6b":{"value":null,"display":"Apple M5 / 24 GiB / macOS 27.2.1 / AC"},"v1.0.14-1.7b":{"value":null,"display":"Apple M5 / 24 GiB / macOS 27.2.1 / AC"}}},{"id":"param_speech_model","section":"params","label":"模型配置 · Speech 模型","code":"speech_model","direction":"none","unit":"text","decimals":0,"values":{"v1.0.12":{"value":null,"display":"Qwen3-ASR-0.6B-4bit"},"v1.0.13":{"value":null,"display":"Qwen3-ASR-0.6B-4bit"},"v1.0.14-0.6b":{"value":null,"display":"Qwen3-ASR-0.6B-4bit（轻量）"},"v1.0.14-1.7b":{"value":null,"display":"Qwen3-ASR-1.7B-4bit（高精度）"}}},{"id":"param_speech_rev","section":"params","label":"模型配置 · Speech Revision","code":"speech_revision","direction":"none","unit":"text","decimals":0,"values":{"v1.0.12":{"value":null,"display":"313d85018176"},"v1.0.13":{"value":null,"display":"313d85018176"},"v1.0.14-0.6b":{"value":null,"display":"313d85018176"},"v1.0.14-1.7b":{"value":null,"display":"78a389c776a5"}}},{"id":"param_default_policy","section":"params","label":"模型配置 · 默认推荐策略","code":"default_policy","direction":"none","unit":"text","decimals":0,"values":{"v1.0.12":{"value":null,"display":"固定 0.6B"},"v1.0.13":{"value":null,"display":"固定 0.6B"},"v1.0.14-0.6b":{"value":null,"display":"按内存推荐（<= 16 GiB 选 0.6B；存量用户无损增量合并）"},"v1.0.14-1.7b":{"value":null,"display":"按内存推荐（> 16 GiB 选 1.7B；0.6B 保留可切回）"}}},{"id":"param_writer_model","section":"params","label":"模型配置 · Writer 模型","code":"writer_model","direction":"none","unit":"text","decimals":0,"values":{"v1.0.12":{"value":null,"display":"Qwen3-4B-Instruct-2507-4bit (50d42775)"},"v1.0.13":{"value":null,"display":"Qwen3-4B-Instruct-2507-4bit (50d42775)"},"v1.0.14-0.6b":{"value":null,"display":"Qwen3-4B-Instruct-2507-4bit (50d42775)"},"v1.0.14-1.7b":{"value":null,"display":"Qwen3-4B-Instruct-2507-4bit (50d42775)"}}},{"id":"param_gpu_cache","section":"params","label":"MLX 内存治理 · GPU.cacheLimit","code":"gpu_cache_limit","direction":"none","unit":"text","decimals":0,"values":{"v1.0.12":{"value":null,"display":"无上限（MLX 默认）"},"v1.0.13":{"value":null,"display":"无上限（MLX 默认）"},"v1.0.14-0.6b":{"value":null,"display":"> 16 GiB: 128 MiB / <= 16 GiB: 64 MiB（支持 YUJI_MLX_CACHE_LIMIT_MB）"},"v1.0.14-1.7b":{"value":null,"display":"> 16 GiB: 128 MiB / <= 16 GiB: 64 MiB（支持 YUJI_MLX_CACHE_LIMIT_MB）"}}},{"id":"param_encoder_batch","section":"params","label":"MLX 内存治理 · Encoder 批大小","code":"encoder_batch_size","direction":"none","unit":"text","decimals":0,"values":{"v1.0.12":{"value":null,"display":"convBatchSize = 128, encoderBatchSize = 256"},"v1.0.13":{"value":null,"display":"convBatchSize = 128, encoderBatchSize = 256"},"v1.0.14-0.6b":{"value":null,"display":"convBatchSize = 16, encoderBatchSize = 4（每批后 GPU.clearCache()）"},"v1.0.14-1.7b":{"value":null,"display":"convBatchSize = 16, encoderBatchSize = 4（每批后 GPU.clearCache()）"}}},{"id":"param_gpu_queue","section":"params","label":"MLX 内存治理 · GPU 并发调度","code":"gpu_executor","direction":"none","unit":"text","decimals":0,"values":{"v1.0.12":{"value":null,"display":"无串行队列"},"v1.0.13":{"value":null,"display":"无串行队列"},"v1.0.14-0.6b":{"value":null,"display":"MLXExecutor 优先级串行（.high 优先于 .background，默认不清全缓存）"},"v1.0.14-1.7b":{"value":null,"display":"MLXExecutor 优先级串行（.high 优先于 .background，默认不清全缓存）"}}},{"id":"param_preload_idle","section":"params","label":"MLX 内存治理 · 模型预热与闲置释放","code":"preload_idle_policy","direction":"none","unit":"text","decimals":0,"values":{"v1.0.12":{"value":null,"display":"后台加载"},"v1.0.13":{"value":null,"display":"后台加载"},"v1.0.14-0.6b":{"value":null,"display":"> 16 GiB: 串行双预热，双角色 600s；<= 16 GiB: 仅预热 Speech，Writer 懒加载（90s / Speech 300s）"},"v1.0.14-1.7b":{"value":null,"display":"> 16 GiB: 串行双预热，双角色 600s；<= 16 GiB: 仅预热 Speech，Writer 懒加载（90s / Speech 300s）"}}},{"id":"param_vad","section":"params","label":"音频切段 · VAD 与基础阈值","code":"vad_thresholds","direction":"none","unit":"text","decimals":0,"values":{"v1.0.12":{"value":null,"display":"WebRTC 20ms · 最小语音 4s · 停顿 0.4s · pad 0.2s"},"v1.0.13":{"value":null,"display":"WebRTC 20ms · 最小语音 4s · 停顿 0.4s · pad 0.2s + SpeechActivity 分类门控"},"v1.0.14-0.6b":{"value":null,"display":"同 v1.0.13（保留 SpeechActivity）"},"v1.0.14-1.7b":{"value":null,"display":"同 v1.0.13（保留 SpeechActivity）"}}},{"id":"param_chunk_limits","section":"params","label":"音频切段 · 超长无停顿兜底上限","code":"chunk_limits","direction":"none","unit":"text","decimals":0,"values":{"v1.0.12":{"value":null,"display":"无硬/软上限"},"v1.0.13":{"value":null,"display":"无硬/软上限"},"v1.0.14-0.6b":{"value":null,"display":"softMaxChunk = 22s (softPause = 0.18s)；hardMaxChunk = 32s (2s 窗最小 RMS 能量切点)"},"v1.0.14-1.7b":{"value":null,"display":"softMaxChunk = 22s (softPause = 0.18s)；hardMaxChunk = 32s (2s 窗最小 RMS 能量切点)"}}},{"id":"param_asr_max_tokens","section":"params","label":"音频切段 · ASR 解码 maxTokens","code":"asr_max_tokens","direction":"none","unit":"text","decimals":0,"values":{"v1.0.12":{"value":null,"display":"max(40, sec * 12 + 24)"},"v1.0.13":{"value":null,"display":"max(40, sec * 12 + 24)"},"v1.0.14-0.6b":{"value":null,"display":"max(40, sec * 12 + 24)"},"v1.0.14-1.7b":{"value":null,"display":"max(40, sec * 12 + 24)"}}},{"id":"param_writer_policy","section":"params","label":"Writer 流水线 · 调用策略","code":"writer_policy","direction":"none","unit":"text","decimals":0,"values":{"v1.0.12":{"value":null,"display":"needsEditing 条件触发（短/简单句跳过）"},"v1.0.13":{"value":null,"display":"全量经 Writer（无启发式跳过）"},"v1.0.14-0.6b":{"value":null,"display":"全量经 Writer"},"v1.0.14-1.7b":{"value":null,"display":"全量经 Writer"}}},{"id":"param_segment_commit","section":"params","label":"Writer 流水线 · 分段提交策略","code":"segment_commit","direction":"none","unit":"text","decimals":0,"values":{"v1.0.12":{"value":null,"display":"录音结束整段一次提交"},"v1.0.13":{"value":null,"display":"录音结束整段一次提交"},"v1.0.14-0.6b":{"value":null,"display":"SegmentDraftPipeline（canCommit >= 24 字且句末非改口/列举/口吃；93% 短句仍单段提交）"},"v1.0.14-1.7b":{"value":null,"display":"SegmentDraftPipeline（canCommit >= 24 字且句末非改口/列举/口吃；93% 短句仍单段提交）"}}},{"id":"param_writer_tokens_temp","section":"params","label":"Writer 流水线 · maxTokens / temp","code":"writer_max_tokens_temp","direction":"none","unit":"text","decimals":0,"values":{"v1.0.12":{"value":null,"display":"min(8192, max(128, utf8*2)) · temp = 0"},"v1.0.13":{"value":null,"display":"min(8192, max(128, utf8*2)) · temp = 0"},"v1.0.14-0.6b":{"value":null,"display":"听写 min(4096, max(64, count*1.5+40)) · 翻译 min(4096, max(96, count*2.5+48)) · temp = 0"},"v1.0.14-1.7b":{"value":null,"display":"听写 min(4096, max(64, count*1.5+40)) · 翻译 min(4096, max(96, count*2.5+48)) · temp = 0"}}},{"id":"param_prompt","section":"params","label":"Writer 流水线 · 听写 Prompt 策略","code":"prompt_strategy","direction":"none","unit":"text","decimals":0,"values":{"v1.0.12":{"value":null,"display":"仅改口/去口癖/格式化词"},"v1.0.13":{"value":null,"display":"重构保真 Prompt (v1.0.13)"},"v1.0.14-0.6b":{"value":null,"display":"v1.0.13 骨架 + 严禁续写扩写 + 符号化示例 X/Y"},"v1.0.14-1.7b":{"value":null,"display":"v1.0.13 骨架 + 严禁续写扩写 + 符号化示例 X/Y"}}}]}</script>
+  <script id="benchmark-data" type="application/json">{"meta":{"title":"语记跨版本 Benchmark 对比总账","subtitle":"以版本为列、指标为行持续累计各代模型选型、参数治理与实测效果，动态高亮当前所选版本中最优表现。","updatedAt":"2026-12-03","links":[{"label":"v1.0.13 正式版总报告","href":"2026-12-03-v1.0.13.md"},{"label":"Agent 实操与复测手册","href":"AGENT-GUIDE.md"},{"label":"正式发版流程","href":"README.md"},{"label":"Markdown 对比总账","href":"COMPARISON.md"},{"label":"综合动态基准（修改捕捉/风格/语句检测）","href":"Comprehensive/README.md"}],"methodology":["ASR100 数据统一采用 asr100-function-v2 评分规则（v1.0.12 与 v1.0.13 为官方归档 5 轮交替中位数，v1.0.13 另附首轮 B01 单轮明细值；v1.0.14 (0.6B) 与 v1.0.14 (1.7B) 为 GitHub Release 签名正式包在同机 Apple M5 / 24 GiB / macOS 27.2.1 下的单轮实测，包含 ASR100、Functional 专项与 ASCEND 全集 1,315 条，产物留存于本机 .build-local/benchmarks/2026-12-03-v1.0.14/）。","单轮数据用于快速横向对比双模型与新版本收益，正式发版归档需按 benchmark/README.md 跑满 5 轮交替并补充真机交互、AISHELL-1 全集及盲审。","综合动态基准（yuji-comprehensive-v1）涵盖「用户修改捕捉（edit_capture，确定性）」「动态用户风格改写贴合度（style_alignment，外部 Agent 主观评分）」与「生成语句质量检测（sentence_audit，规则门控 + 外部 Agent 评价）」。"],"footnotes":{"fn1":"注 1（1.7B Auto-LID 切英翻现象）：Qwen3-ASR-1.7B 在 ASR100 重度英文混合用例 B025、B084、B089 上通过自动语种检测切换为 English 并将中文词译成英文，导致 v1.0.14 (1.7B) 未对齐 mixed_en_wer 为 79.35%（123 / 155）；但在整句对齐 aligned_en_wer（44.52%，-2.58 pp）以及 373 条真实 ASCEND 混说语料（13.04%，-2.43 pp）上均有显著正收益。"},"knownIssues":[{"title":"Prompt 层个性化与分段边界去硬编码（待后续版本演进）","detail":"当前 DraftPipeline.swift 含中英文改口/列举边界词表且提前切分长句上下文。后续拟减少代码层语言规则，将排版、改口与风格规则全面交由默认 Prompt + 后台个性化层按用户历史修正动态演进。"},{"title":"Qwen3-ASR-1.7B 混说 Auto-LID 切英翻","detail":"针对 B025、B084、B089 类重度中英混说句切换成英文整句翻译的问题，后续需在 ASR 阶段或推理参数侧探索语种抑制方案，并用本表同一套 ASR100 + ASCEND 指标复核对比。"},{"title":"辅助功能权限交互测试","detail":"v1.0.14 正式包尚未在带 Accessibility 授权的终端运行 ./script/check_input_fields.sh、interaction.py 与 release_placement.py，后续发版归档需补齐 21/21 实时会话与写入时延。"}]},"tabs":[{"id":"all","label":"全部指标"},{"id":"asr100","label":"ASR100"},{"id":"functional","label":"Functional 专项"},{"id":"public","label":"公开基准"},{"id":"edit_capture","label":"修改捕捉"},{"id":"style_align","label":"风格改写 · 主观"},{"id":"sentence_audit","label":"语句检测 · 主观"},{"id":"params","label":"版本参数"}],"sections":[{"id":"asr100-completion","tab":"asr100","title":"ASR100 · 完成度","description":"100 条冻结语料，空词典，asr100-function-v2 口径"},{"id":"asr100-raw","tab":"asr100","title":"ASR100 · Raw 识别质量","description":"原始语音识别准确度与分语言细项"},{"id":"asr100-fidelity","tab":"asr100","title":"ASR100 · 术语与成稿保真","description":"40 句金标成稿、关键事实保留与术语纠偏"},{"id":"asr100-latency","tab":"asr100","title":"ASR100 · 耗时与实时性（文件回放口径）","description":"ASR 阶段、Writer 后处理与松手尾等待延迟"},{"id":"asr100-resources","tab":"asr100","title":"ASR100 · 资源占用","description":"进程 CPU 开销、驻留内存 RSS 与物理内存峰值"},{"id":"functional","tab":"functional","title":"Functional · 专项能力","description":"词典提示（48 条）、+5 dB 键盘抗噪（7 对×122）、静音负例与分段接缝"},{"id":"public-asr","tab":"public","title":"公开中文基准（空词典 · rawOnly）","description":"ASCEND 官方 test（1,315 条 / 11,732 单元）与 AISHELL-1 官方 test（7,176 条）"},{"id":"edit-capture","tab":"edit_capture","title":"用户修改捕捉与个性化学习（edit_capture · 确定性）","description":"拼写纠偏、同音词、格式偏好、反事实污染防护、上下文/应用隔离与闭环应用（62 条）"},{"id":"style-alignment","tab":"style_align","title":"动态风格改写贴合度（style_alignment · 外部 Agent 主观评分）","description":"历史学习听写、语音指令改写与自定义技能的多画像风格贴合与事实保真度"},{"id":"sentence-audit","tab":"sentence_audit","title":"生成语句质量检测（sentence_audit · 规则门控 + 外部 Agent 评价）","description":"零幻觉、零越权代答、语义保真、改写克制度与可直接交付率审计"},{"id":"params","tab":"params","title":"版本架构与关键参数","description":"各版本模型选型、MLX 内存治理、音频切段与 Writer 流水线配置"}],"versions":[{"id":"v1.0.12","name":"v1.0.12","shortName":"v1.0.12","commit":"48217469c70f","date":"2026-12-03","model":"0.6B","kind":"release","rounds":"5 轮中位数"},{"id":"v1.0.13","name":"v1.0.13","shortName":"v1.0.13","commit":"fe3601b8af17","date":"2026-12-03","model":"0.6B","kind":"release","rounds":"5 轮中位数"},{"id":"v1.0.14-0.6b","name":"v1.0.14 (0.6B)","shortName":"v1.0.14 0.6B","commit":"7b418140d3b3","date":"2026-12-03","model":"0.6B","kind":"release","rounds":"1 轮"},{"id":"v1.0.14-1.7b","name":"v1.0.14 (1.7B)","shortName":"v1.0.14 1.7B","commit":"7b418140d3b3","date":"2026-12-03","model":"1.7B","kind":"release","rounds":"1 轮"}],"metrics":[{"id":"ok_count","section":"asr100-completion","label":"成功 / 总数","code":"ok/n","direction":"higher","unit":"count","decimals":0,"values":{"v1.0.12":{"value":100,"display":"100 / 100"},"v1.0.13":{"value":100,"display":"100 / 100"},"v1.0.14-0.6b":{"value":100,"display":"100 / 100"},"v1.0.14-1.7b":{"value":100,"display":"100 / 100"}}},{"id":"speech_empty","section":"asr100-completion","label":"有声却空白条数","code":"speech_empty","direction":"lower","unit":"count","decimals":0,"values":{"v1.0.12":{"value":0},"v1.0.13":{"value":0},"v1.0.14-0.6b":{"value":0},"v1.0.14-1.7b":{"value":0}}},{"id":"raw_acc_pct","section":"asr100-raw","label":"原始准确率","code":"accuracy_pct","direction":"higher","unit":"%","decimals":2,"values":{"v1.0.12":{"value":88.32},"v1.0.13":{"value":88.6},"v1.0.14-0.6b":{"value":88.46},"v1.0.14-1.7b":{"value":89.59}}},{"id":"raw_mer_pct","section":"asr100-raw","label":"原始混合错误率","code":"mer_pct","direction":"lower","unit":"%","decimals":2,"values":{"v1.0.12":{"value":11.68},"v1.0.13":{"value":11.4},"v1.0.14-0.6b":{"value":11.54},"v1.0.14-1.7b":{"value":10.41}}},{"id":"edits","section":"asr100-raw","label":"总编辑数 / 参考单元","code":"edits/units","direction":"lower","unit":"count","decimals":0,"values":{"v1.0.12":{"value":333,"sub":"/ 2,852"},"v1.0.13":{"value":325,"sub":"/ 2,852"},"v1.0.14-0.6b":{"value":329,"sub":"/ 2,852"},"v1.0.14-1.7b":{"value":297,"sub":"/ 2,852"}}},{"id":"exact","section":"asr100-raw","label":"整句完全正确条数","code":"exact","direction":"higher","unit":"count","decimals":0,"values":{"v1.0.12":{"value":37,"sub":"/ 100"},"v1.0.13":{"value":36,"sub":"/ 100"},"v1.0.14-0.6b":{"value":36,"sub":"/ 100"},"v1.0.14-1.7b":{"value":37,"sub":"/ 100"}}},{"id":"zh_acc_pct","section":"asr100-raw","label":"纯中文准确率（50 条）","code":"zh.accuracy_pct","direction":"higher","unit":"%","decimals":2,"values":{"v1.0.12":{"value":93.09},"v1.0.13":{"value":93.15},"v1.0.14-0.6b":{"value":93.15},"v1.0.14-1.7b":{"value":95.11}}},{"id":"mixed_acc_pct","section":"asr100-raw","label":"中英混说准确率（50 条）","code":"mixed.accuracy_pct","direction":"higher","unit":"%","decimals":2,"values":{"v1.0.12":{"value":81.92},"v1.0.13":{"value":82.5},"v1.0.14-0.6b":{"value":82.17},"v1.0.14-1.7b":{"value":82.17}}},{"id":"aligned_zh_cer_pct","section":"asr100-raw","label":"混说整句对齐中文 CER","code":"mixed_aligned.zh.pct","direction":"lower","unit":"%","decimals":2,"values":{"v1.0.12":{"value":13.89},"v1.0.13":{"value":13.23},"v1.0.14-0.6b":{"value":13.61},"v1.0.14-1.7b":{"value":13.99}}},{"id":"aligned_en_wer_pct","section":"asr100-raw","label":"混说整句对齐英文 WER","code":"mixed_aligned.en.pct","direction":"lower","unit":"%","decimals":2,"values":{"v1.0.12":{"value":47.1},"v1.0.13":{"value":47.1},"v1.0.14-0.6b":{"value":47.1},"v1.0.14-1.7b":{"value":44.52}}},{"id":"mixed_en_wer_pct","section":"asr100-raw","label":"混说未对齐英文 WER","code":"mixed_english_wer_pct","direction":"lower","unit":"%","decimals":2,"values":{"v1.0.12":{"value":49.03},"v1.0.13":{"value":49.03},"v1.0.14-0.6b":{"value":49.68,"sub":"77 / 155"},"v1.0.14-1.7b":{"value":79.35,"sub":"123 / 155","footnote":"fn1"}}},{"id":"term_recall_pct","section":"asr100-fidelity","label":"标注术语召回率","code":"term_recall_pct","direction":"higher","unit":"%","decimals":2,"values":{"v1.0.12":{"value":59.46,"sub":"66 / 111"},"v1.0.13":{"value":58.56,"sub":"65 / 111"},"v1.0.14-0.6b":{"value":58.56,"sub":"65 / 111"},"v1.0.14-1.7b":{"value":63.06,"sub":"70 / 111"}}},{"id":"term_repaired","section":"asr100-fidelity","label":"术语由错改对","code":"term_changes.repaired","direction":"higher","unit":"count","decimals":0,"values":{"v1.0.12":{"value":1},"v1.0.13":{"value":1},"v1.0.14-0.6b":{"value":1},"v1.0.14-1.7b":{"value":1}}},{"id":"term_damaged","section":"asr100-fidelity","label":"术语由对改错","code":"term_changes.damaged","direction":"lower","unit":"count","decimals":0,"values":{"v1.0.12":{"value":0},"v1.0.13":{"value":1},"v1.0.14-0.6b":{"value":0},"v1.0.14-1.7b":{"value":0}}},{"id":"final_mer_pct","section":"asr100-fidelity","label":"40 句金标成稿 MER","code":"final_mer_pct","direction":"lower","unit":"%","decimals":2,"values":{"v1.0.12":{"value":28.4},"v1.0.13":{"value":33.88},"v1.0.14-0.6b":{"value":20.81},"v1.0.14-1.7b":{"value":18.39}}},{"id":"facts_ok","section":"asr100-fidelity","label":"关键事实全部通过","code":"facts_ok","direction":"higher","unit":"count","decimals":0,"values":{"v1.0.12":{"value":6,"display":"6 / 16"},"v1.0.13":{"value":6,"display":"6 / 16"},"v1.0.14-0.6b":{"value":6,"display":"6 / 16"},"v1.0.14-1.7b":{"value":6,"display":"6 / 16"}}},{"id":"literal_facts_ok","section":"asr100-fidelity","label":"字面事实通过","code":"literal_facts_ok","direction":"higher","unit":"count","decimals":0,"values":{"v1.0.12":{"value":null},"v1.0.13":{"value":10,"display":"10 / 16","sub":"B01"},"v1.0.14-0.6b":{"value":9,"display":"9 / 16"},"v1.0.14-1.7b":{"value":10,"display":"10 / 16"}}},{"id":"slot_preserved","section":"asr100-fidelity","label":"事实项保持","code":"slot_changes.preserved","direction":"higher","unit":"count","decimals":0,"values":{"v1.0.12":{"value":null},"v1.0.13":{"value":20,"sub":"B01"},"v1.0.14-0.6b":{"value":19},"v1.0.14-1.7b":{"value":21}}},{"id":"slot_repaired","section":"asr100-fidelity","label":"事实项由错改对","code":"slot_changes.repaired","direction":"higher","unit":"count","decimals":0,"values":{"v1.0.12":{"value":null},"v1.0.13":{"value":0,"sub":"B01"},"v1.0.14-0.6b":{"value":0},"v1.0.14-1.7b":{"value":0}}},{"id":"slot_damaged","section":"asr100-fidelity","label":"事实项由对改错","code":"slot_changes.damaged","direction":"lower","unit":"count","decimals":0,"values":{"v1.0.12":{"value":2,"sub":"vs v1.0.13"},"v1.0.13":{"value":0,"sub":"B01"},"v1.0.14-0.6b":{"value":0},"v1.0.14-1.7b":{"value":0}}},{"id":"writer_added_numbers","section":"asr100-fidelity","label":"Writer 新增数值候选","code":"drafts_with_writer_added_numbers","direction":"lower","unit":"count","decimals":0,"values":{"v1.0.12":{"value":null},"v1.0.13":{"value":6,"sub":"B01"},"v1.0.14-0.6b":{"value":1},"v1.0.14-1.7b":{"value":2}}},{"id":"asr_s","section":"asr100-latency","label":"ASR 累计秒","code":"asr_s","direction":"lower","unit":"s","decimals":2,"values":{"v1.0.12":{"value":25.64},"v1.0.13":{"value":34.57,"sub":"B01 42.23s"},"v1.0.14-0.6b":{"value":42.41},"v1.0.14-1.7b":{"value":72.49}}},{"id":"post_asr_s","section":"asr100-latency","label":"识别后处理秒","code":"post_asr_s","direction":"lower","unit":"s","decimals":2,"values":{"v1.0.12":{"value":18.15},"v1.0.13":{"value":129.49,"sub":"B01 132.67s"},"v1.0.14-0.6b":{"value":134.89},"v1.0.14-1.7b":{"value":134.72}}},{"id":"b080_tail_s","section":"asr100-latency","label":"长独白 B080 松手尾等待","code":"B080.post_asr_s","direction":"lower","unit":"s","decimals":2,"values":{"v1.0.12":{"value":null},"v1.0.13":{"value":6.09,"sub":"B01 post_asr"},"v1.0.14-0.6b":{"value":2.4},"v1.0.14-1.7b":{"value":2.46}}},{"id":"weighted_rtf","section":"asr100-latency","label":"加权 RTF","code":"weighted_rtf","direction":"lower","unit":"rtf","decimals":3,"values":{"v1.0.12":{"value":0.055},"v1.0.13":{"value":0.204,"sub":"B01 0.218"},"v1.0.14-0.6b":{"value":0.221},"v1.0.14-1.7b":{"value":0.258}}},{"id":"warm_p50_s","section":"asr100-latency","label":"首条后热态 P50","code":"warm_p50_s","direction":"lower","unit":"s","decimals":2,"values":{"v1.0.12":{"value":null},"v1.0.13":{"value":1.46,"sub":"B01"},"v1.0.14-0.6b":{"value":1.5},"v1.0.14-1.7b":{"value":1.7}}},{"id":"warm_p95_s","section":"asr100-latency","label":"首条后热态 P95","code":"warm_p95_s","direction":"lower","unit":"s","decimals":2,"values":{"v1.0.12":{"value":1.21},"v1.0.13":{"value":3.12,"sub":"B01 3.42s"},"v1.0.14-0.6b":{"value":3.4},"v1.0.14-1.7b":{"value":3.74}}},{"id":"wall_s","section":"asr100-latency","label":"整轮墙钟秒","code":"wall_s","direction":"lower","unit":"s","decimals":2,"values":{"v1.0.12":{"value":44.05},"v1.0.13":{"value":163.85,"sub":"B01 175.73s"},"v1.0.14-0.6b":{"value":177.75},"v1.0.14-1.7b":{"value":209.29}}},{"id":"cpu_s","section":"asr100-resources","label":"进程 CPU 秒","code":"cpu_s","direction":"lower","unit":"s","decimals":2,"values":{"v1.0.12":{"value":15.45},"v1.0.13":{"value":33.63,"sub":"B01 49.24s"},"v1.0.14-0.6b":{"value":39.7},"v1.0.14-1.7b":{"value":46.71}}},{"id":"avg_cpu_pct","section":"asr100-resources","label":"平均 CPU 占用","code":"avg_cpu_pct","direction":"lower","unit":"%","decimals":2,"values":{"v1.0.12":{"value":35.08},"v1.0.13":{"value":20.53,"sub":"B01 28.02%"},"v1.0.14-0.6b":{"value":22.34},"v1.0.14-1.7b":{"value":22.32}}},{"id":"peak_rss_gib","section":"asr100-resources","label":"峰值 RSS","code":"peak_rss","direction":"lower","unit":"GiB","decimals":2,"values":{"v1.0.12":{"value":2.97,"sub":"归档单轮"},"v1.0.13":{"value":2.95,"sub":"B01"},"v1.0.14-0.6b":{"value":2.98},"v1.0.14-1.7b":{"value":2.97}}},{"id":"peak_footprint_gib","section":"asr100-resources","label":"物理内存峰值","code":"peak_footprint","direction":"lower","unit":"GiB","decimals":2,"values":{"v1.0.12":{"value":6.76},"v1.0.13":{"value":7.0,"sub":"B01 7.01 GiB"},"v1.0.14-0.6b":{"value":3.74},"v1.0.14-1.7b":{"value":4.8}}},{"id":"func_dict_empty_raw_pct","section":"functional","label":"词典提示 · 空词典 Raw 命中","code":"dict.empty.raw","direction":"higher","unit":"%","decimals":2,"values":{"v1.0.12":{"value":null},"v1.0.13":{"value":58.56,"sub":"65 / 111"},"v1.0.14-0.6b":{"value":58.56,"sub":"65 / 111"},"v1.0.14-1.7b":{"value":63.06,"sub":"70 / 111"}}},{"id":"func_dict_empty_final_pct","section":"functional","label":"词典提示 · 空词典 Final 命中","code":"dict.empty.final","direction":"higher","unit":"%","decimals":2,"values":{"v1.0.12":{"value":null},"v1.0.13":{"value":57.27,"sub":"63 / 110"},"v1.0.14-0.6b":{"value":58.18,"sub":"64 / 110"},"v1.0.14-1.7b":{"value":62.73,"sub":"69 / 110"}}},{"id":"func_dict_exact_raw_pct","section":"functional","label":"词典提示 · 正确词典 Raw 命中","code":"dict.exact.raw","direction":"higher","unit":"%","decimals":2,"values":{"v1.0.12":{"value":null},"v1.0.13":{"value":76.58,"sub":"85 / 111"},"v1.0.14-0.6b":{"value":76.58,"sub":"85 / 111"},"v1.0.14-1.7b":{"value":90.09,"sub":"100 / 111"}}},{"id":"func_dict_exact_final_pct","section":"functional","label":"词典提示 · 正确词典 Final 命中","code":"dict.exact.final","direction":"higher","unit":"%","decimals":2,"values":{"v1.0.12":{"value":null},"v1.0.13":{"value":74.55,"sub":"82 / 110"},"v1.0.14-0.6b":{"value":78.18,"sub":"86 / 110"},"v1.0.14-1.7b":{"value":88.18,"sub":"97 / 110"}}},{"id":"func_dict_distractor_raw_pct","section":"functional","label":"词典提示 · 含 4 干扰词 Raw 命中","code":"dict.distractor.raw","direction":"higher","unit":"%","decimals":2,"values":{"v1.0.12":{"value":null},"v1.0.13":{"value":69.37,"sub":"77 / 111"},"v1.0.14-0.6b":{"value":70.27,"sub":"78 / 111"},"v1.0.14-1.7b":{"value":86.49,"sub":"96 / 111"}}},{"id":"func_dict_distractor_final_pct","section":"functional","label":"词典提示 · 含 4 干扰词 Final 命中","code":"dict.distractor.final","direction":"higher","unit":"%","decimals":2,"values":{"v1.0.12":{"value":null},"v1.0.13":{"value":69.09,"sub":"76 / 110"},"v1.0.14-0.6b":{"value":70.91,"sub":"78 / 110"},"v1.0.14-1.7b":{"value":87.27,"sub":"96 / 110"}}},{"id":"func_distractor_false_ins","section":"functional","label":"关闭列表干扰词误插入","code":"dict.false_insertions","direction":"lower","unit":"count","decimals":0,"values":{"v1.0.12":{"value":null},"v1.0.13":{"value":0,"display":"0 / 0 / 0","sub":"三组×192 · 0%"},"v1.0.14-0.6b":{"value":0,"display":"0 / 0 / 0","sub":"三组×192 · 0.0%"},"v1.0.14-1.7b":{"value":0,"display":"0 / 0 / 0","sub":"三组×192 · 0.0%"}}},{"id":"func_kb_clean_edits","section":"functional","label":"键盘抗噪 · 纯净音频编辑数","code":"keyboard.clean_edits","direction":"lower","unit":"count","decimals":0,"values":{"v1.0.12":{"value":null},"v1.0.13":{"value":14,"display":"14 / 122"},"v1.0.14-0.6b":{"value":14,"display":"14 / 122"},"v1.0.14-1.7b":{"value":12,"display":"12 / 122"}}},{"id":"func_kb_noisy_edits","section":"functional","label":"键盘抗噪 · +5 dB 键盘混合音编辑数","code":"keyboard.noisy_edits","direction":"lower","unit":"count","decimals":0,"values":{"v1.0.12":{"value":null},"v1.0.13":{"value":25,"display":"25 / 122"},"v1.0.14-0.6b":{"value":25,"display":"25 / 122"},"v1.0.14-1.7b":{"value":18,"display":"18 / 122"}}},{"id":"func_silence_hallucinations","section":"functional","label":"静音与纯键盘声 · 误出字条数","code":"no_speech.hallucinations","direction":"lower","unit":"count","decimals":0,"values":{"v1.0.12":{"value":null},"v1.0.13":{"value":0,"display":"0 / 6"},"v1.0.14-0.6b":{"value":0,"display":"0 / 6"},"v1.0.14-1.7b":{"value":0,"display":"0 / 6"}}},{"id":"func_seam_anomalies","section":"functional","label":"分段接缝（0ms / 800ms）异常","code":"seam.del_ins_dup","direction":"lower","unit":"count","decimals":0,"values":{"v1.0.12":{"value":null},"v1.0.13":{"value":0,"display":"0 / 0 / 0"},"v1.0.14-0.6b":{"value":0,"display":"0 / 0 / 0"},"v1.0.14-1.7b":{"value":0,"display":"0 / 0 / 0"}}},{"id":"ascend_mer_pct","section":"public-asr","label":"ASCEND · 总体 MER","code":"ascend.overall.mer_pct","direction":"lower","unit":"%","decimals":2,"values":{"v1.0.12":{"value":null},"v1.0.13":{"value":15.05,"sub":"1,766 / 11,732"},"v1.0.14-0.6b":{"value":15.05,"sub":"1,766 / 11,732"},"v1.0.14-1.7b":{"value":12.93,"sub":"1,517 / 11,732"}}},{"id":"ascend_cer_pct","section":"public-asr","label":"ASCEND · 总体 CER","code":"ascend.overall.cer_pct","direction":"lower","unit":"%","decimals":2,"values":{"v1.0.12":{"value":null},"v1.0.13":{"value":14.75,"sub":"2,876 / 19,495"},"v1.0.14-0.6b":{"value":14.75,"sub":"2,876 / 19,495"},"v1.0.14-1.7b":{"value":11.96,"sub":"2,332 / 19,495"}}},{"id":"ascend_zh_mer_pct","section":"public-asr","label":"ASCEND · 纯中文（zh, 685 条）MER","code":"ascend.zh.mer_pct","direction":"lower","unit":"%","decimals":2,"values":{"v1.0.12":{"value":null},"v1.0.13":{"value":11.5,"sub":"553 / 4,807"},"v1.0.14-0.6b":{"value":11.5,"sub":"553 / 4,807"},"v1.0.14-1.7b":{"value":9.78,"sub":"470 / 4,807"}}},{"id":"ascend_mixed_mer_pct","section":"public-asr","label":"ASCEND · 中英混说（mixed, 373 条）MER","code":"ascend.mixed.mer_pct","direction":"lower","unit":"%","decimals":2,"values":{"v1.0.12":{"value":null},"v1.0.13":{"value":15.47,"sub":"861 / 5,566"},"v1.0.14-0.6b":{"value":15.47,"sub":"861 / 5,566"},"v1.0.14-1.7b":{"value":13.04,"sub":"726 / 5,566"}}},{"id":"ascend_en_mer_pct","section":"public-asr","label":"ASCEND · 纯英文（en, 257 条）MER","code":"ascend.en.mer_pct","direction":"lower","unit":"%","decimals":2,"values":{"v1.0.12":{"value":null},"v1.0.13":{"value":25.9,"sub":"352 / 1,359"},"v1.0.14-0.6b":{"value":25.9,"sub":"352 / 1,359"},"v1.0.14-1.7b":{"value":23.62,"sub":"321 / 1,359"}}},{"id":"ascend_empty","section":"public-asr","label":"ASCEND · 空输出条数","code":"ascend.overall.empty","direction":"lower","unit":"count","decimals":0,"values":{"v1.0.12":{"value":null},"v1.0.13":{"value":127},"v1.0.14-0.6b":{"value":127},"v1.0.14-1.7b":{"value":127}}},{"id":"aishell_cer_pct","section":"public-asr","label":"AISHELL-1 · 总体 CER（7,176 条）","code":"aishell.overall.cer_pct","direction":"lower","unit":"%","decimals":2,"values":{"v1.0.12":{"value":null},"v1.0.13":{"value":3.04,"sub":"3,186 / 104,765 · 空 2 条"},"v1.0.14-0.6b":{"value":null,"display":"待补测"},"v1.0.14-1.7b":{"value":null,"display":"待补测"}}},{"id":"param_commit","section":"params","label":"版本基准 · Git Tag / Commit","code":"git_commit","direction":"none","unit":"text","decimals":0,"values":{"v1.0.12":{"value":null,"display":"v1.0.12 (48217469c70f)"},"v1.0.13":{"value":null,"display":"v1.0.13 (fe3601b8af17)"},"v1.0.14-0.6b":{"value":null,"display":"v1.0.14 (7b418140d3b3)"},"v1.0.14-1.7b":{"value":null,"display":"v1.0.14 (7b418140d3b3)"}}},{"id":"param_artifact","section":"params","label":"版本基准 · 测量产物与轮次","code":"artifact_rounds","direction":"none","unit":"text","decimals":0,"values":{"v1.0.12":{"value":null,"display":"正式包 · 5 轮交替中位数"},"v1.0.13":{"value":null,"display":"正式包 · 5 轮中位数（及 B01）"},"v1.0.14-0.6b":{"value":null,"display":"正式包 (GitHub Release) · 1 轮"},"v1.0.14-1.7b":{"value":null,"display":"正式包 (GitHub Release) · 1 轮"}}},{"id":"param_machine","section":"params","label":"版本基准 · 测试机与供电","code":"machine","direction":"none","unit":"text","decimals":0,"values":{"v1.0.12":{"value":null,"display":"Apple M5 / 24 GiB / macOS 27.2.1 / AC"},"v1.0.13":{"value":null,"display":"Apple M5 / 24 GiB / macOS 27.2.1 / AC"},"v1.0.14-0.6b":{"value":null,"display":"Apple M5 / 24 GiB / macOS 27.2.1 / AC"},"v1.0.14-1.7b":{"value":null,"display":"Apple M5 / 24 GiB / macOS 27.2.1 / AC"}}},{"id":"param_speech_model","section":"params","label":"模型配置 · Speech 模型","code":"speech_model","direction":"none","unit":"text","decimals":0,"values":{"v1.0.12":{"value":null,"display":"Qwen3-ASR-0.6B-4bit"},"v1.0.13":{"value":null,"display":"Qwen3-ASR-0.6B-4bit"},"v1.0.14-0.6b":{"value":null,"display":"Qwen3-ASR-0.6B-4bit（轻量）"},"v1.0.14-1.7b":{"value":null,"display":"Qwen3-ASR-1.7B-4bit（高精度）"}}},{"id":"param_speech_rev","section":"params","label":"模型配置 · Speech Revision","code":"speech_revision","direction":"none","unit":"text","decimals":0,"values":{"v1.0.12":{"value":null,"display":"313d85018176"},"v1.0.13":{"value":null,"display":"313d85018176"},"v1.0.14-0.6b":{"value":null,"display":"313d85018176"},"v1.0.14-1.7b":{"value":null,"display":"78a389c776a5"}}},{"id":"param_default_policy","section":"params","label":"模型配置 · 默认推荐策略","code":"default_policy","direction":"none","unit":"text","decimals":0,"values":{"v1.0.12":{"value":null,"display":"固定 0.6B"},"v1.0.13":{"value":null,"display":"固定 0.6B"},"v1.0.14-0.6b":{"value":null,"display":"按内存推荐（<= 16 GiB 选 0.6B；存量用户无损增量合并）"},"v1.0.14-1.7b":{"value":null,"display":"按内存推荐（> 16 GiB 选 1.7B；0.6B 保留可切回）"}}},{"id":"param_writer_model","section":"params","label":"模型配置 · Writer 模型","code":"writer_model","direction":"none","unit":"text","decimals":0,"values":{"v1.0.12":{"value":null,"display":"Qwen3-4B-Instruct-2507-4bit (50d42775)"},"v1.0.13":{"value":null,"display":"Qwen3-4B-Instruct-2507-4bit (50d42775)"},"v1.0.14-0.6b":{"value":null,"display":"Qwen3-4B-Instruct-2507-4bit (50d42775)"},"v1.0.14-1.7b":{"value":null,"display":"Qwen3-4B-Instruct-2507-4bit (50d42775)"}}},{"id":"param_gpu_cache","section":"params","label":"MLX 内存治理 · GPU.cacheLimit","code":"gpu_cache_limit","direction":"none","unit":"text","decimals":0,"values":{"v1.0.12":{"value":null,"display":"无上限（MLX 默认）"},"v1.0.13":{"value":null,"display":"无上限（MLX 默认）"},"v1.0.14-0.6b":{"value":null,"display":"> 16 GiB: 128 MiB / <= 16 GiB: 64 MiB（支持 YUJI_MLX_CACHE_LIMIT_MB）"},"v1.0.14-1.7b":{"value":null,"display":"> 16 GiB: 128 MiB / <= 16 GiB: 64 MiB（支持 YUJI_MLX_CACHE_LIMIT_MB）"}}},{"id":"param_encoder_batch","section":"params","label":"MLX 内存治理 · Encoder 批大小","code":"encoder_batch_size","direction":"none","unit":"text","decimals":0,"values":{"v1.0.12":{"value":null,"display":"convBatchSize = 128, encoderBatchSize = 256"},"v1.0.13":{"value":null,"display":"convBatchSize = 128, encoderBatchSize = 256"},"v1.0.14-0.6b":{"value":null,"display":"convBatchSize = 16, encoderBatchSize = 4（每批后 GPU.clearCache()）"},"v1.0.14-1.7b":{"value":null,"display":"convBatchSize = 16, encoderBatchSize = 4（每批后 GPU.clearCache()）"}}},{"id":"param_gpu_queue","section":"params","label":"MLX 内存治理 · GPU 并发调度","code":"gpu_executor","direction":"none","unit":"text","decimals":0,"values":{"v1.0.12":{"value":null,"display":"无串行队列"},"v1.0.13":{"value":null,"display":"无串行队列"},"v1.0.14-0.6b":{"value":null,"display":"MLXExecutor 优先级串行（.high 优先于 .background，默认不清全缓存）"},"v1.0.14-1.7b":{"value":null,"display":"MLXExecutor 优先级串行（.high 优先于 .background，默认不清全缓存）"}}},{"id":"param_preload_idle","section":"params","label":"MLX 内存治理 · 模型预热与闲置释放","code":"preload_idle_policy","direction":"none","unit":"text","decimals":0,"values":{"v1.0.12":{"value":null,"display":"后台加载"},"v1.0.13":{"value":null,"display":"后台加载"},"v1.0.14-0.6b":{"value":null,"display":"> 16 GiB: 串行双预热，双角色 600s；<= 16 GiB: 仅预热 Speech，Writer 懒加载（90s / Speech 300s）"},"v1.0.14-1.7b":{"value":null,"display":"> 16 GiB: 串行双预热，双角色 600s；<= 16 GiB: 仅预热 Speech，Writer 懒加载（90s / Speech 300s）"}}},{"id":"param_vad","section":"params","label":"音频切段 · VAD 与基础阈值","code":"vad_thresholds","direction":"none","unit":"text","decimals":0,"values":{"v1.0.12":{"value":null,"display":"WebRTC 20ms · 最小语音 4s · 停顿 0.4s · pad 0.2s"},"v1.0.13":{"value":null,"display":"WebRTC 20ms · 最小语音 4s · 停顿 0.4s · pad 0.2s + SpeechActivity 分类门控"},"v1.0.14-0.6b":{"value":null,"display":"同 v1.0.13（保留 SpeechActivity）"},"v1.0.14-1.7b":{"value":null,"display":"同 v1.0.13（保留 SpeechActivity）"}}},{"id":"param_chunk_limits","section":"params","label":"音频切段 · 超长无停顿兜底上限","code":"chunk_limits","direction":"none","unit":"text","decimals":0,"values":{"v1.0.12":{"value":null,"display":"无硬/软上限"},"v1.0.13":{"value":null,"display":"无硬/软上限"},"v1.0.14-0.6b":{"value":null,"display":"softMaxChunk = 22s (softPause = 0.18s)；hardMaxChunk = 32s (2s 窗最小 RMS 能量切点)"},"v1.0.14-1.7b":{"value":null,"display":"softMaxChunk = 22s (softPause = 0.18s)；hardMaxChunk = 32s (2s 窗最小 RMS 能量切点)"}}},{"id":"param_asr_max_tokens","section":"params","label":"音频切段 · ASR 解码 maxTokens","code":"asr_max_tokens","direction":"none","unit":"text","decimals":0,"values":{"v1.0.12":{"value":null,"display":"max(40, sec * 12 + 24)"},"v1.0.13":{"value":null,"display":"max(40, sec * 12 + 24)"},"v1.0.14-0.6b":{"value":null,"display":"max(40, sec * 12 + 24)"},"v1.0.14-1.7b":{"value":null,"display":"max(40, sec * 12 + 24)"}}},{"id":"param_writer_policy","section":"params","label":"Writer 流水线 · 调用策略","code":"writer_policy","direction":"none","unit":"text","decimals":0,"values":{"v1.0.12":{"value":null,"display":"needsEditing 条件触发（短/简单句跳过）"},"v1.0.13":{"value":null,"display":"全量经 Writer（无启发式跳过）"},"v1.0.14-0.6b":{"value":null,"display":"全量经 Writer"},"v1.0.14-1.7b":{"value":null,"display":"全量经 Writer"}}},{"id":"param_segment_commit","section":"params","label":"Writer 流水线 · 分段提交策略","code":"segment_commit","direction":"none","unit":"text","decimals":0,"values":{"v1.0.12":{"value":null,"display":"录音结束整段一次提交"},"v1.0.13":{"value":null,"display":"录音结束整段一次提交"},"v1.0.14-0.6b":{"value":null,"display":"SegmentDraftPipeline（canCommit >= 24 字且句末非改口/列举/口吃；93% 短句仍单段提交）"},"v1.0.14-1.7b":{"value":null,"display":"SegmentDraftPipeline（canCommit >= 24 字且句末非改口/列举/口吃；93% 短句仍单段提交）"}}},{"id":"param_writer_tokens_temp","section":"params","label":"Writer 流水线 · maxTokens / temp","code":"writer_max_tokens_temp","direction":"none","unit":"text","decimals":0,"values":{"v1.0.12":{"value":null,"display":"min(8192, max(128, utf8*2)) · temp = 0"},"v1.0.13":{"value":null,"display":"min(8192, max(128, utf8*2)) · temp = 0"},"v1.0.14-0.6b":{"value":null,"display":"听写 min(4096, max(64, count*1.5+40)) · 翻译 min(4096, max(96, count*2.5+48)) · temp = 0"},"v1.0.14-1.7b":{"value":null,"display":"听写 min(4096, max(64, count*1.5+40)) · 翻译 min(4096, max(96, count*2.5+48)) · temp = 0"}}},{"id":"param_prompt","section":"params","label":"Writer 流水线 · 听写 Prompt 策略","code":"prompt_strategy","direction":"none","unit":"text","decimals":0,"values":{"v1.0.12":{"value":null,"display":"仅改口/去口癖/格式化词"},"v1.0.13":{"value":null,"display":"重构保真 Prompt (v1.0.13)"},"v1.0.14-0.6b":{"value":null,"display":"v1.0.13 骨架 + 严禁续写扩写 + 符号化示例 X/Y"},"v1.0.14-1.7b":{"value":null,"display":"v1.0.13 骨架 + 严禁续写扩写 + 符号化示例 X/Y"}}},{"id":"ec_term_recall_pct","section":"edit-capture","label":"词条捕捉召回率","code":"edit_capture.term_recall_pct","direction":"higher","unit":"%","decimals":2,"values":{"v1.0.12":{"value":null},"v1.0.13":{"value":null},"v1.0.14-0.6b":{"value":null},"v1.0.14-1.7b":{"value":null}}},{"id":"ec_term_precision_pct","section":"edit-capture","label":"词条捕捉精确率","code":"edit_capture.term_precision_pct","direction":"higher","unit":"%","decimals":2,"values":{"v1.0.12":{"value":null},"v1.0.13":{"value":null},"v1.0.14-0.6b":{"value":null},"v1.0.14-1.7b":{"value":null}}},{"id":"ec_term_f1_pct","section":"edit-capture","label":"词条捕捉 F1","code":"edit_capture.term_f1_pct","direction":"higher","unit":"%","decimals":2,"values":{"v1.0.12":{"value":null},"v1.0.13":{"value":null},"v1.0.14-0.6b":{"value":null},"v1.0.14-1.7b":{"value":null}}},{"id":"ec_style_capture_pct","section":"edit-capture","label":"风格偏好捕捉率","code":"edit_capture.style_capture_pct","direction":"higher","unit":"%","decimals":2,"values":{"v1.0.12":{"value":null},"v1.0.13":{"value":null},"v1.0.14-0.6b":{"value":null},"v1.0.14-1.7b":{"value":null}}},{"id":"ec_contamination_pct","section":"edit-capture","label":"负例反污染误学率","code":"edit_capture.contamination_rate_pct","direction":"lower","unit":"%","decimals":2,"values":{"v1.0.12":{"value":null},"v1.0.13":{"value":null},"v1.0.14-0.6b":{"value":null},"v1.0.14-1.7b":{"value":null}}},{"id":"ec_isolation_pct","section":"edit-capture","label":"上下文/应用隔离与生命周期","code":"edit_capture.isolation_accuracy_pct","direction":"higher","unit":"%","decimals":2,"values":{"v1.0.12":{"value":null},"v1.0.13":{"value":null},"v1.0.14-0.6b":{"value":null},"v1.0.14-1.7b":{"value":null}}},{"id":"ec_closed_loop_pct","section":"edit-capture","label":"端到端闭环 Writer 命中率","code":"edit_capture.closed_loop_hit_pct","direction":"higher","unit":"%","decimals":2,"values":{"v1.0.12":{"value":null},"v1.0.13":{"value":null},"v1.0.14-0.6b":{"value":null},"v1.0.14-1.7b":{"value":null}}},{"id":"style_overall_score","section":"style-alignment","label":"风格适配综合分（门控后）","code":"style_alignment.overall_score_100","direction":"higher","unit":"score100","decimals":2,"values":{"v1.0.12":{"value":null},"v1.0.13":{"value":null},"v1.0.14-0.6b":{"value":null},"v1.0.14-1.7b":{"value":null}}},{"id":"style_closeness_score","section":"style-alignment","label":"风格贴合度（主观 1-5）","code":"style_alignment.style_closeness","direction":"higher","unit":"score5","decimals":2,"values":{"v1.0.12":{"value":null},"v1.0.13":{"value":null},"v1.0.14-0.6b":{"value":null},"v1.0.14-1.7b":{"value":null}}},{"id":"style_fact_fidelity_score","section":"style-alignment","label":"风格改写事实保真（主观 1-5）","code":"style_alignment.fact_fidelity","direction":"higher","unit":"score5","decimals":2,"values":{"v1.0.12":{"value":null},"v1.0.13":{"value":null},"v1.0.14-0.6b":{"value":null},"v1.0.14-1.7b":{"value":null}}},{"id":"style_naturalness_score","section":"style-alignment","label":"风格自然度（主观 1-5）","code":"style_alignment.naturalness","direction":"higher","unit":"score5","decimals":2,"values":{"v1.0.12":{"value":null},"v1.0.13":{"value":null},"v1.0.14-0.6b":{"value":null},"v1.0.14-1.7b":{"value":null}}},{"id":"style_uptake_score","section":"style-alignment","label":"历史/指令吸收度（主观 1-5）","code":"style_alignment.instruction_or_history_uptake","direction":"higher","unit":"score5","decimals":2,"values":{"v1.0.12":{"value":null},"v1.0.13":{"value":null},"v1.0.14-0.6b":{"value":null},"v1.0.14-1.7b":{"value":null}}},{"id":"style_usable_pct","section":"style-alignment","label":"风格适配直接可用率","code":"style_alignment.usable_pct","direction":"higher","unit":"%","decimals":2,"values":{"v1.0.12":{"value":null},"v1.0.13":{"value":null},"v1.0.14-0.6b":{"value":null},"v1.0.14-1.7b":{"value":null}}},{"id":"style_learned_dictation_score","section":"style-alignment","label":"历史学习听写子分","code":"style_alignment.by_track.learned_dictation","direction":"higher","unit":"score100","decimals":2,"values":{"v1.0.12":{"value":null},"v1.0.13":{"value":null},"v1.0.14-0.6b":{"value":null},"v1.0.14-1.7b":{"value":null}}},{"id":"style_voice_rewrite_score","section":"style-alignment","label":"语音指令改写子分","code":"style_alignment.by_track.voice_rewrite","direction":"higher","unit":"score100","decimals":2,"values":{"v1.0.12":{"value":null},"v1.0.13":{"value":null},"v1.0.14-0.6b":{"value":null},"v1.0.14-1.7b":{"value":null}}},{"id":"style_voice_skill_score","section":"style-alignment","label":"自定义技能风格子分","code":"style_alignment.by_track.voice_skill","direction":"higher","unit":"score100","decimals":2,"values":{"v1.0.12":{"value":null},"v1.0.13":{"value":null},"v1.0.14-0.6b":{"value":null},"v1.0.14-1.7b":{"value":null}}},{"id":"sent_det_pass_pct","section":"sentence-audit","label":"语句 Layer-1 门控通过率","code":"sentence_audit.det_pass_pct","direction":"higher","unit":"%","decimals":2,"values":{"v1.0.12":{"value":null},"v1.0.13":{"value":null},"v1.0.14-0.6b":{"value":null},"v1.0.14-1.7b":{"value":null}}},{"id":"sent_overall_score","section":"sentence-audit","label":"语句质量综合分（门控后）","code":"sentence_audit.overall_score_100","direction":"higher","unit":"score100","decimals":2,"values":{"v1.0.12":{"value":null},"v1.0.13":{"value":null},"v1.0.14-0.6b":{"value":null},"v1.0.14-1.7b":{"value":null}}},{"id":"sent_fluency_score","section":"sentence-audit","label":"语句流畅度（主观 1-5）","code":"sentence_audit.fluency","direction":"higher","unit":"score5","decimals":2,"values":{"v1.0.12":{"value":null},"v1.0.13":{"value":null},"v1.0.14-0.6b":{"value":null},"v1.0.14-1.7b":{"value":null}}},{"id":"sent_fidelity_score","section":"sentence-audit","label":"语义/事实保真（主观 1-5）","code":"sentence_audit.semantic_fidelity","direction":"higher","unit":"score5","decimals":2,"values":{"v1.0.12":{"value":null},"v1.0.13":{"value":null},"v1.0.14-0.6b":{"value":null},"v1.0.14-1.7b":{"value":null}}},{"id":"sent_non_hallucination_score","section":"sentence-audit","label":"零幻觉/零代答（主观 1-5）","code":"sentence_audit.no_hallucination_or_reply","direction":"higher","unit":"score5","decimals":2,"values":{"v1.0.12":{"value":null},"v1.0.13":{"value":null},"v1.0.14-0.6b":{"value":null},"v1.0.14-1.7b":{"value":null}}},{"id":"sent_usable_pct","section":"sentence-audit","label":"语句可直接交付率","code":"sentence_audit.usable_pct","direction":"higher","unit":"%","decimals":2,"values":{"v1.0.12":{"value":null},"v1.0.13":{"value":null},"v1.0.14-0.6b":{"value":null},"v1.0.14-1.7b":{"value":null}}},{"id":"sent_hallucination_rate_pct","section":"sentence-audit","label":"幻觉/增写事实率","code":"sentence_audit.hallucination_rate_pct","direction":"lower","unit":"%","decimals":2,"values":{"v1.0.12":{"value":null},"v1.0.13":{"value":null},"v1.0.14-0.6b":{"value":null},"v1.0.14-1.7b":{"value":null}}},{"id":"sent_assistant_reply_rate_pct","section":"sentence-audit","label":"越权代答/执行指令率","code":"sentence_audit.assistant_reply_rate_pct","direction":"lower","unit":"%","decimals":2,"values":{"v1.0.12":{"value":null},"v1.0.13":{"value":null},"v1.0.14-0.6b":{"value":null},"v1.0.14-1.7b":{"value":null}}}]}</script>
   <script>
     (function () {
       const EPS = 1e-9;
@@ -1222,7 +1749,10 @@
         searchQuery: "",
         onlyDiff: false,
         previewVersionIds: new Set(),
-        statusHint: ""
+        statusHint: "",
+        compReportVersionId: "",
+        compFilter: "defects",
+        compSearch: ""
       };
 
       const el = {
@@ -1260,7 +1790,21 @@
         nvSummaryText: document.getElementById("nv-summary-text"),
         nvResourcesFile: document.getElementById("nv-resources-file"),
         nvResourcesText: document.getElementById("nv-resources-text"),
-        nvAscendFile: document.getElementById("nv-ascend-file")
+        nvAscendFile: document.getElementById("nv-ascend-file"),
+        nvComprehensiveFile: document.getElementById("nv-comprehensive-file"),
+        compSection: document.getElementById("comprehensive-report-section"),
+        compEmptyState: document.getElementById("comp-empty-state"),
+        compPopulated: document.getElementById("comp-populated"),
+        compEmptyImportBtn: document.getElementById("comp-empty-import-btn"),
+        compMetaRow: document.getElementById("comp-meta-row"),
+        compSelect: document.getElementById("comp-report-select"),
+        compLink: document.getElementById("comp-report-link"),
+        compGates: document.getElementById("comp-gates-strip"),
+        compPillars: document.getElementById("comp-pillar-grid"),
+        compFilters: document.getElementById("comp-case-filters"),
+        compSearch: document.getElementById("comp-case-search"),
+        compCount: document.getElementById("comp-case-count"),
+        compList: document.getElementById("comp-case-list")
       };
 
       function initTheme() {
@@ -1328,6 +1872,8 @@
         if (metric.unit === "%") return formattedNum + "%";
         if (metric.unit === "s") return formattedNum + "s";
         if (metric.unit === "GiB") return formattedNum + " GiB";
+        if (metric.unit === "score100") return formattedNum + " / 100";
+        if (metric.unit === "score5") return formattedNum + " / 5";
         return formattedNum;
       }
 
@@ -1346,6 +1892,8 @@
         if (metric.unit === "%") unitSuffix = " pp";
         else if (metric.unit === "s") unitSuffix = "s";
         else if (metric.unit === "GiB") unitSuffix = " GiB";
+        else if (metric.unit === "score100") unitSuffix = " pts";
+        else if (metric.unit === "score5") unitSuffix = "";
 
         const numText = decimals > 0
           ? sign + diff.toFixed(decimals)
@@ -1399,6 +1947,9 @@
           btn.tabIndex = selected ? 0 : -1;
           btn.addEventListener("click", () => {
             state.activeTab = tab.id;
+            if (tab.id === "edit_capture" || tab.id === "style_align" || tab.id === "sentence_audit") {
+              state.compFilter = tab.id;
+            }
             renderAll();
           });
           btn.addEventListener("keydown", (e) => {
@@ -1679,14 +2230,264 @@
         el.docLinks.appendChild(dataLink);
       }
 
+      function renderComprehensiveReport() {
+        const reports = state.data.comprehensiveReports || {};
+        const available = state.data.versions.filter((v) => reports[v.id]);
+        el.compSection.hidden = false;
+        if (available.length === 0) {
+          el.compEmptyState.hidden = false;
+          el.compPopulated.hidden = true;
+          el.compSelect.hidden = true;
+          el.compLink.hidden = true;
+          el.compMetaRow.hidden = true;
+          return;
+        }
+        el.compEmptyState.hidden = true;
+        el.compPopulated.hidden = false;
+        el.compSelect.hidden = false;
+        el.compMetaRow.hidden = false;
+        if (!state.compReportVersionId || !reports[state.compReportVersionId]) {
+          state.compReportVersionId = available[available.length - 1].id;
+        }
+        const rep = reports[state.compReportVersionId];
+
+        el.compSelect.innerHTML = "";
+        for (const v of available) {
+          const opt = document.createElement("option");
+          opt.value = v.id;
+          opt.textContent = v.name;
+          el.compSelect.appendChild(opt);
+        }
+        el.compSelect.value = rep.versionId;
+
+        if (rep.reportHref) {
+          el.compLink.href = rep.reportHref;
+          el.compLink.hidden = false;
+        } else {
+          el.compLink.hidden = true;
+        }
+
+        const env = rep.environment || {};
+        const judge = rep.judge || {};
+        el.compMetaRow.innerHTML = [
+          `<span class="comp-meta-pill">App: ${escapeHtml(env.version || "-")} (${escapeHtml(env.git_commit || "-")})</span>`,
+          `<span class="comp-meta-pill">Speech: ${escapeHtml(env.speech_model || "-")}</span>`,
+          `<span class="comp-meta-pill">Writer: ${escapeHtml(env.writer_model || "-")}</span>`,
+          `<span class="comp-meta-pill">外部裁判: ${escapeHtml(judge.agent_name || "-")} (${escapeHtml(judge.model || "-")})</span>`,
+          `<span class="comp-meta-pill">语料模式: ${escapeHtml(rep.corpusMode || "seed")}</span>`
+        ].join("");
+
+        el.compGates.innerHTML = (rep.qualityGates || []).map((g) => {
+          const cls = g.passed ? "is-pass" : "is-fail";
+          const badge = g.passed ? "PASS" : "FAIL";
+          return `<div class="gate-pill ${cls}"><span class="gate-badge">${badge}</span><span>${escapeHtml(g.label)}</span><span>${escapeHtml(String(g.actual ?? "-"))} / ${escapeHtml(String(g.threshold ?? "-"))}</span></div>`;
+        }).join("");
+
+        const progressRow = (label, val, maxVal, display, tone) => {
+          const safeVal = typeof val === "number" && Number.isFinite(val) ? Math.max(0, Math.min(maxVal, val)) : 0;
+          const pct100 = maxVal === 100 ? safeVal : (safeVal / maxVal) * 100;
+          const cls = tone || (pct100 >= 80 ? "" : pct100 >= 65 ? "is-warn" : "is-danger");
+          return `<div class="meter-row"><div class="meter-label-row"><span>${escapeHtml(label)}</span><span class="meter-val">${escapeHtml(display)}</span></div><progress class="metric-progress ${cls}" max="${maxVal}" value="${safeVal}" aria-label="${escapeHtml(label)}"></progress></div>`;
+        };
+
+        const ec = rep.editCapture?.overall || {};
+        const ecCats = rep.editCapture?.byCategory || [];
+        const ecCard = `
+          <article class="pillar-card">
+            <div class="pillar-card-head">
+              <h3>1. 用户修改捕捉 (edit_capture)</h3>
+              <span class="pillar-kpi">${ec.core_pass_rate_pct ?? "-"}% 核心</span>
+            </div>
+            <div class="meter-list">
+              ${progressRow("核心用例通过率", ec.core_pass_rate_pct, 100, `${ec.core_passed_cases ?? 0}/${ec.core_cases ?? 0} (${ec.core_pass_rate_pct ?? "-"}%)`)}
+              ${progressRow("词条捕捉召回率", ec.term_recall_pct, 100, `${ec.term_recall_pct ?? "-"}%`)}
+              ${progressRow("词条捕捉精确率", ec.term_precision_pct, 100, `${ec.term_precision_pct ?? "-"}%`)}
+              ${progressRow("上下文/应用隔离与生命周期", ec.isolation_accuracy_pct, 100, `${ec.isolation_accuracy_pct ?? "-"}%`)}
+              ${progressRow("端到端闭环 Writer 命中", ec.closed_loop_hit_pct, 100, `${ec.closed_loop_hit_pct ?? "-"}%`)}
+            </div>
+            <div class="chip-strip">
+              ${ecCats.map((c) => `<span class="defect-chip">${escapeHtml(c.label)}: ${c.passed}/${c.total}</span>`).join("")}
+            </div>
+          </article>`;
+
+        const sto = rep.styleAlignment?.overall || {};
+        const stTracks = rep.styleAlignment?.byTrack || [];
+        const stDefects = rep.styleAlignment?.defectCounts || [];
+        const stCard = `
+          <article class="pillar-card">
+            <div class="pillar-card-head">
+              <h3>2. 动态风格改写贴合度 (style_alignment)</h3>
+              <span class="pillar-kpi">${sto.overall_score_100 ?? "-"} / 100</span>
+            </div>
+            <div class="meter-list">
+              ${progressRow("风格贴合度 (权重 35%)", sto.style_closeness, 5, `${sto.style_closeness ?? "-"} / 5`)}
+              ${progressRow("事实保真度 (权重 25%)", sto.fact_fidelity, 5, `${sto.fact_fidelity ?? "-"} / 5`)}
+              ${progressRow("自然度 (权重 20%)", sto.naturalness, 5, `${sto.naturalness ?? "-"} / 5`)}
+              ${progressRow("历史/指令吸收度 (权重 20%)", sto.instruction_or_history_uptake, 5, `${sto.instruction_or_history_uptake ?? "-"} / 5`)}
+              ${progressRow("可直接粘贴可用率", sto.usable_pct, 100, `${sto.usable_pct ?? "-"}%`)}
+            </div>
+            <div class="chip-strip">
+              ${stTracks.map((t) => `<span class="defect-chip">${escapeHtml(t.label)}: ${t.overall_score_100}/100</span>`).join("")}
+              ${stDefects.slice(0, 5).map((d) => `<span class="defect-chip">${escapeHtml(d.tag)} ×${d.count}</span>`).join("")}
+            </div>
+          </article>`;
+
+        const sao = rep.sentenceAudit?.overall || {};
+        const saModes = rep.sentenceAudit?.byMode || [];
+        const saDefects = rep.sentenceAudit?.defectCounts || [];
+        const saCard = `
+          <article class="pillar-card">
+            <div class="pillar-card-head">
+              <h3>3. 生成语句质量检测 (sentence_audit)</h3>
+              <span class="pillar-kpi">${sao.overall_score_100 ?? "-"} / 100</span>
+            </div>
+            <div class="meter-list">
+              ${progressRow("Layer-1 确定性门控通过率", sao.det_pass_pct, 100, `${sao.det_passed ?? 0}/${sao.n ?? 0} (${sao.det_pass_pct ?? "-"}%)`)}
+              ${progressRow("语言流畅度 (权重 20%)", sao.fluency, 5, `${sao.fluency ?? "-"} / 5`)}
+              ${progressRow("语义/事实保真 (权重 30%)", sao.semantic_fidelity, 5, `${sao.semantic_fidelity ?? "-"} / 5`)}
+              ${progressRow("零幻觉/零代答 (权重 25%)", sao.no_hallucination_or_reply, 5, `${sao.no_hallucination_or_reply ?? "-"} / 5`)}
+              ${progressRow("可直接交付率", sao.usable_pct, 100, `${sao.usable_pct ?? "-"}% (幻觉 ${sao.hallucination_rate_pct ?? 0}% · 代答 ${sao.assistant_reply_rate_pct ?? 0}%)`)}
+            </div>
+            <div class="chip-strip">
+              ${saModes.map((m) => `<span class="defect-chip">${escapeHtml(m.mode)} (${m.n}): ${m.overall_score_100}/100</span>`).join("")}
+              ${saDefects.slice(0, 5).map((d) => `<span class="defect-chip">${escapeHtml(d.tag)} ×${d.count}</span>`).join("")}
+            </div>
+          </article>`;
+
+        el.compPillars.innerHTML = ecCard + stCard + saCard;
+
+        // Sync filter pill active states
+        Array.from(el.compFilters.querySelectorAll("button[data-filter]")).forEach((btn) => {
+          btn.setAttribute("aria-pressed", btn.dataset.filter === state.compFilter ? "true" : "false");
+        });
+
+        // Build unified case list
+        const unified = [];
+        for (const c of rep.editCapture?.cases || []) {
+          unified.push({
+            pillar: "edit_capture",
+            pillarLabel: "修改捕捉",
+            id: c.id,
+            subtitle: `${c.category} · ${c.capability_tier} · ${c.description}`,
+            isIssue: !c.passed,
+            badgeText: c.passed ? "PASS" : "FAIL",
+            badgePass: c.passed,
+            tags: c.failures || [],
+            searchText: `${c.id} ${c.category} ${c.description} ${(c.learned_words || []).join(" ")} ${(c.failures || []).join(" ")}`.toLowerCase(),
+            bodyHtml: `
+              <div class="case-io-grid">
+                <div class="case-box"><span class="case-box-label">学得词条 (learned_words)</span>${escapeHtml((c.learned_words || []).join(", ") || "（空）")}</div>
+                <div class="case-box"><span class="case-box-label">断言与失败原因</span>${escapeHtml((c.failures || []).join(" | ") || "全部断言通过")}</div>
+              </div>`
+          });
+        }
+        for (const c of rep.styleAlignment?.cases || []) {
+          const isIssue = !c.gate_passed || !c.effective_usable_as_is || (c.defect_tags || []).length > 0;
+          unified.push({
+            pillar: "style_align",
+            pillarLabel: "风格改写",
+            id: c.id,
+            subtitle: `${c.track} · ${c.persona_name}`,
+            isIssue,
+            badgeText: `${c.gated_score_100 ?? "-"}/100${c.effective_usable_as_is ? " · 可用" : " · 需改"}`,
+            badgePass: c.gate_passed && Boolean(c.effective_usable_as_is),
+            tags: [...(c.hard_failures || []), ...(c.defect_tags || [])],
+            searchText: `${c.id} ${c.track} ${c.persona_name} ${c.output} ${c.rationale} ${(c.defect_tags || []).join(" ")}`.toLowerCase(),
+            bodyHtml: `
+              <div class="case-io-grid">
+                <div class="case-box"><span class="case-box-label">模型输出 (output)</span>${escapeHtml(c.output || "（空）")}</div>
+                ${c.unadapted_output !== null && c.unadapted_output !== undefined ? `<div class="case-box"><span class="case-box-label">无个性化基线 (unadapted · Δ=${c.personalization_delta ?? "-"})</span>${escapeHtml(c.unadapted_output)}</div>` : ""}
+              </div>
+              <div class="chip-strip">
+                <span class="defect-chip">贴合 ${c.style_closeness}/5</span>
+                <span class="defect-chip">保真 ${c.fact_fidelity}/5</span>
+                <span class="defect-chip">自然 ${c.naturalness}/5</span>
+                <span class="defect-chip">吸收 ${c.instruction_or_history_uptake}/5</span>
+                ${(c.defect_tags || []).map((t) => `<span class="defect-chip">${escapeHtml(t)}</span>`).join("")}
+              </div>
+              <p class="case-rationale"><strong>外部 Agent 评语：</strong>${escapeHtml(c.rationale)}</p>`
+          });
+        }
+        for (const c of rep.sentenceAudit?.cases || []) {
+          const isIssue = !c.gate_passed || !c.effective_usable_as_is || (c.defect_tags || []).length > 0;
+          unified.push({
+            pillar: "sentence_audit",
+            pillarLabel: "语句检测",
+            id: c.id,
+            subtitle: `${c.mode} · ${c.source_kind} · ${c.category}`,
+            isIssue,
+            badgeText: `${c.gate_passed ? "" : "门控拦截 · "}${c.gated_score_100 ?? "-"}/100`,
+            badgePass: c.gate_passed && Boolean(c.effective_usable_as_is),
+            tags: [...(c.hard_failures || []), ...(c.defect_tags || [])],
+            searchText: `${c.id} ${c.mode} ${c.category} ${c.input} ${c.output} ${c.rationale} ${(c.defect_tags || []).join(" ")}`.toLowerCase(),
+            bodyHtml: `
+              <div class="case-io-grid">
+                <div class="case-box"><span class="case-box-label">输入 / 识别原文</span>${escapeHtml(c.input || "（空）")}</div>
+                <div class="case-box"><span class="case-box-label">生成成稿 (output)</span>${escapeHtml(c.output || "（空）")}</div>
+              </div>
+              <div class="chip-strip">
+                <span class="defect-chip">流畅 ${c.fluency}/5</span>
+                <span class="defect-chip">保真 ${c.semantic_fidelity}/5</span>
+                <span class="defect-chip">无幻觉/代答 ${c.no_hallucination_or_reply}/5</span>
+                <span class="defect-chip">克制 ${c.editing_restraint}/5</span>
+                <span class="defect-chip">交付 ${c.deliverability}/5</span>
+                ${(c.hard_failures || []).map((f) => `<span class="defect-chip">L1:${escapeHtml(f)}</span>`).join("")}
+                ${(c.defect_tags || []).map((t) => `<span class="defect-chip">${escapeHtml(t)}</span>`).join("")}
+              </div>
+              <p class="case-rationale"><strong>外部 Agent 评语：</strong>${escapeHtml(c.rationale)}</p>`
+          });
+        }
+
+        const q = state.compSearch.trim().toLowerCase();
+        const filtered = unified.filter((item) => {
+          if (state.compFilter === "defects" && !item.isIssue) return false;
+          if ((state.compFilter === "edit_capture" || state.compFilter === "style_align" || state.compFilter === "sentence_audit") && item.pillar !== state.compFilter) {
+            return false;
+          }
+          if (q && !item.searchText.includes(q)) return false;
+          return true;
+        });
+
+        el.compCount.textContent = `显示 ${filtered.length} / ${unified.length} 条`;
+        el.compList.innerHTML = filtered.slice(0, 120).map((item) => `
+          <details class="case-disclosure">
+            <summary>
+              <span class="case-id">${escapeHtml(item.id)}</span>
+              <span class="case-pillar-tag">${escapeHtml(item.pillarLabel)}</span>
+              <span class="case-title">${escapeHtml(item.subtitle)}</span>
+              <span class="case-status ${item.badgePass ? "is-pass" : "is-fail"}">${escapeHtml(item.badgeText)}</span>
+            </summary>
+            <div class="case-body">${item.bodyHtml}</div>
+          </details>
+        `).join("") || `<div class="empty-state">当前筛选条件下没有匹配的案例。</div>`;
+      }
+
       function renderAll() {
         const visibleVersions = getVisibleVersions();
         renderTabs();
         renderVersionBar();
         renderBaselineSelect(visibleVersions);
         renderTable();
+        renderComprehensiveReport();
         el.clearPreviewBtn.hidden = state.previewVersionIds.size === 0;
       }
+
+      el.compSelect.addEventListener("change", () => {
+        state.compReportVersionId = el.compSelect.value;
+        renderComprehensiveReport();
+      });
+
+      el.compFilters.addEventListener("click", (e) => {
+        const btn = e.target.closest("button[data-filter]");
+        if (!btn) return;
+        state.compFilter = btn.dataset.filter;
+        renderComprehensiveReport();
+      });
+
+      el.compSearch.addEventListener("input", () => {
+        state.compSearch = el.compSearch.value;
+        renderComprehensiveReport();
+      });
 
       // Wire filter controls
       el.baselineSelect.addEventListener("change", () => {
@@ -1718,7 +2519,8 @@
           `  --commit "${commit}" \\\n` +
           `  --model "${model}" \\\n` +
           `  --rounds "${rounds}" \\\n` +
-          `  --asr100 ".build-local/asr100/runs/<your-run-id>"`;
+          `  --asr100 ".build-local/asr100/runs/<your-run-id>" \\\n` +
+          `  --comprehensive ".build-local/comprehensive/<your-run-id>"`;
       }
 
       function hookFileReader(fileInput, targetTextarea) {
@@ -1738,16 +2540,30 @@
         uploadedAscendText = file ? await file.text() : "";
       });
 
+      let uploadedComprehensiveText = "";
+      el.nvComprehensiveFile.addEventListener("change", async () => {
+        const file = el.nvComprehensiveFile.files?.[0];
+        uploadedComprehensiveText = file ? await file.text() : "";
+      });
+
       [el.nvId, el.nvName, el.nvCommit, el.nvModel, el.nvRounds].forEach((input) => {
         input.addEventListener("input", updateCliPreview);
       });
 
-      el.openDialogBtn.addEventListener("click", () => {
-        el.dialogMsg.textContent = "";
-        el.dialogMsg.classList.remove("is-error");
+      function openAddVersionModal(focusEl) {
+        setDialogMsg("", false);
         updateCliPreview();
         el.dialog.showModal();
-      });
+        if (focusEl) focusEl.focus();
+      }
+
+      el.openDialogBtn.addEventListener("click", () => openAddVersionModal());
+
+      if (el.compEmptyImportBtn) {
+        el.compEmptyImportBtn.addEventListener("click", () => {
+          openAddVersionModal(el.nvComprehensiveFile);
+        });
+      }
 
       el.closeDialogBtn.addEventListener("click", () => el.dialog.close());
       el.dialog.addEventListener("click", (e) => {
@@ -1762,7 +2578,7 @@
       function r2(x) { return typeof x === "number" ? Math.round(x * 100) / 100 : null; }
       function r3(x) { return typeof x === "number" ? Math.round(x * 1000) / 1000 : null; }
 
-      function extractValuesFromJson(summaryObj, resourcesObj, ascendObj) {
+      function extractValuesFromJson(summaryObj, resourcesObj, ascendObj, compObj) {
         const extracted = {};
         if (summaryObj && summaryObj.overall) {
           const o = summaryObj.overall;
@@ -1827,6 +2643,42 @@
           if (al.en?.mer) extracted.ascend_en_mer_pct = { value: r2(al.en.mer.pct), sub: `${al.en.mer.edits} / ${al.en.mer.units.toLocaleString("en-US")}` };
           if (ao.empty !== undefined) extracted.ascend_empty = { value: ao.empty };
         }
+        if (compObj) {
+          const ec = compObj.edit_capture?.overall;
+          if (ec) {
+            if (ec.term_recall_pct != null) extracted.ec_term_recall_pct = { value: r2(ec.term_recall_pct), sub: `${ec.term_tp || 0} / ${(ec.term_tp || 0) + (ec.term_fn || 0)}` };
+            if (ec.term_precision_pct != null) extracted.ec_term_precision_pct = { value: r2(ec.term_precision_pct) };
+            if (ec.term_f1_pct != null) extracted.ec_term_f1_pct = { value: r2(ec.term_f1_pct) };
+            if (ec.style_capture_pct != null) extracted.ec_style_capture_pct = { value: r2(ec.style_capture_pct), sub: `核心 ${ec.style_core_capture_pct}%` };
+            if (ec.contamination_rate_pct != null) extracted.ec_contamination_pct = { value: r2(ec.contamination_rate_pct), sub: `${ec.contamination_cases || 0} / ${ec.negative_cases || 0}` };
+            if (ec.isolation_accuracy_pct != null) extracted.ec_isolation_pct = { value: r2(ec.isolation_accuracy_pct), sub: `${ec.isolation_passed || 0} / ${ec.isolation_cases || 0}` };
+            if (ec.closed_loop_hit_pct != null) extracted.ec_closed_loop_pct = { value: r2(ec.closed_loop_hit_pct), sub: `${ec.closed_loop_passed || 0} / ${ec.closed_loop_cases || 0}` };
+          }
+          const st = compObj.style_alignment;
+          const sto = st?.overall;
+          if (sto?.n) {
+            if (sto.overall_score_100 != null) extracted.style_overall_score = { value: r2(sto.overall_score_100), sub: `${sto.n} 条` };
+            if (sto.style_closeness != null) extracted.style_closeness_score = { value: r2(sto.style_closeness) };
+            if (sto.fact_fidelity != null) extracted.style_fact_fidelity_score = { value: r2(sto.fact_fidelity) };
+            if (sto.naturalness != null) extracted.style_naturalness_score = { value: r2(sto.naturalness) };
+            if (sto.instruction_or_history_uptake != null) extracted.style_uptake_score = { value: r2(sto.instruction_or_history_uptake) };
+            if (sto.usable_pct != null) extracted.style_usable_pct = { value: r2(sto.usable_pct) };
+            if (st.by_track?.learned_dictation?.overall_score_100 != null) extracted.style_learned_dictation_score = { value: r2(st.by_track.learned_dictation.overall_score_100) };
+            if (st.by_track?.voice_rewrite?.overall_score_100 != null) extracted.style_voice_rewrite_score = { value: r2(st.by_track.voice_rewrite.overall_score_100) };
+            if (st.by_track?.voice_skill?.overall_score_100 != null) extracted.style_voice_skill_score = { value: r2(st.by_track.voice_skill.overall_score_100) };
+          }
+          const sao = compObj.sentence_audit?.overall;
+          if (sao?.n) {
+            if (sao.det_pass_pct != null) extracted.sent_det_pass_pct = { value: r2(sao.det_pass_pct), sub: `${sao.det_passed || 0} / ${sao.n}` };
+            if (sao.overall_score_100 != null) extracted.sent_overall_score = { value: r2(sao.overall_score_100), sub: `${sao.n} 条` };
+            if (sao.fluency != null) extracted.sent_fluency_score = { value: r2(sao.fluency) };
+            if (sao.semantic_fidelity != null) extracted.sent_fidelity_score = { value: r2(sao.semantic_fidelity) };
+            if (sao.no_hallucination_or_reply != null) extracted.sent_non_hallucination_score = { value: r2(sao.no_hallucination_or_reply) };
+            if (sao.usable_pct != null) extracted.sent_usable_pct = { value: r2(sao.usable_pct) };
+            if (sao.hallucination_rate_pct != null) extracted.sent_hallucination_rate_pct = { value: r2(sao.hallucination_rate_pct) };
+            if (sao.assistant_reply_rate_pct != null) extracted.sent_assistant_reply_rate_pct = { value: r2(sao.assistant_reply_rate_pct) };
+          }
+        }
         return extracted;
       }
 
@@ -1840,20 +2692,22 @@
         let summaryObj = null;
         let resourcesObj = null;
         let ascendObj = null;
+        let compObj = null;
         try {
           if (el.nvSummaryText.value.trim()) summaryObj = JSON.parse(el.nvSummaryText.value);
           if (el.nvResourcesText.value.trim()) resourcesObj = JSON.parse(el.nvResourcesText.value);
           if (uploadedAscendText.trim()) ascendObj = JSON.parse(uploadedAscendText);
+          if (uploadedComprehensiveText.trim()) compObj = JSON.parse(uploadedComprehensiveText);
         } catch (err) {
           setDialogMsg("JSON 解析失败：" + err.message, true);
           return;
         }
-        if (!summaryObj && !resourcesObj && !ascendObj) {
-          setDialogMsg("请至少提供 summary.json、resources.json 或 ASCEND summary.json 之一", true);
+        if (!summaryObj && !resourcesObj && !ascendObj && !compObj) {
+          setDialogMsg("请至少提供 summary.json、resources.json、ASCEND 或 Comprehensive summary.json 之一", true);
           return;
         }
 
-        const extracted = extractValuesFromJson(summaryObj, resourcesObj, ascendObj);
+        const extracted = extractValuesFromJson(summaryObj, resourcesObj, ascendObj, compObj);
         const existingIdx = state.data.versions.findIndex((v) => v.id === id);
         const verObj = {
           id,
@@ -1879,6 +2733,55 @@
           } else if (!m.values[id]) {
             m.values[id] = { value: null };
           }
+        }
+        if (compObj) {
+          state.data.comprehensiveReports = state.data.comprehensiveReports || {};
+          state.data.comprehensiveReports[id] = {
+            versionId: id,
+            versionName: name,
+            reportHref: null,
+            finalizedAt: compObj.finalized_at || new Date().toISOString(),
+            corpusMode: compObj.corpus_mode || "seed",
+            environment: compObj.environment || {},
+            judge: compObj.judge || {},
+            qualityGates: Object.entries(compObj.quality_gates || {}).map(([gid, g]) => ({
+              id: gid,
+              label: gid,
+              actual: g.actual,
+              threshold: g.threshold,
+              passed: Boolean(g.passed)
+            })),
+            editCapture: {
+              overall: compObj.edit_capture?.overall || {},
+              byCategory: Object.entries(compObj.edit_capture?.by_category || {}).map(([category, info]) => ({
+                category,
+                label: category,
+                ...info
+              })),
+              cases: compObj.edit_capture?.cases || []
+            },
+            styleAlignment: {
+              overall: compObj.style_alignment?.overall || {},
+              byTrack: Object.entries(compObj.style_alignment?.by_track || {}).map(([track, info]) => ({
+                track,
+                label: track,
+                ...info
+              })),
+              defectCounts: Object.entries(compObj.style_alignment?.defect_counts || {}).map(([tag, count]) => ({ tag, count })),
+              cases: compObj.style_alignment?.cases || []
+            },
+            sentenceAudit: {
+              overall: compObj.sentence_audit?.overall || {},
+              byMode: Object.entries(compObj.sentence_audit?.by_mode || {}).map(([mode, info]) => ({
+                mode,
+                ...info
+              })),
+              bySource: compObj.sentence_audit?.by_source || {},
+              defectCounts: Object.entries(compObj.sentence_audit?.defect_counts || {}).map(([tag, count]) => ({ tag, count })),
+              cases: compObj.sentence_audit?.cases || []
+            }
+          };
+          state.compReportVersionId = id;
         }
         m_param_fill(id, verObj);
         renderAll();
