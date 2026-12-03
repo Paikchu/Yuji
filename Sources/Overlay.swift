@@ -224,14 +224,14 @@ private final class AcousticCanvasLayer: CALayer {
     if state.processingMix > 0.005 {
       drawProcessingLoom(in: ctx, height: h, alpha: state.processingMix)
       drawStatusText(
-        in: ctx, rect: CGRect(x: 35, y: 0, width: max(12, w - 47), height: h),
+        in: ctx, rect: CGRect(x: 27, y: 0, width: max(12, w - 37), height: h),
         alpha: state.processingMix, shimmer: !state.reduceMotion
       )
     }
     if state.noticeMix > 0.005 {
       drawNoticeDot(in: ctx, height: h, alpha: state.noticeMix)
       drawStatusText(
-        in: ctx, rect: CGRect(x: 26, y: 0, width: max(12, w - 40), height: h),
+        in: ctx, rect: CGRect(x: 22, y: 0, width: max(12, w - 34), height: h),
         alpha: state.noticeMix, shimmer: false
       )
     }
@@ -254,11 +254,11 @@ private final class AcousticCanvasLayer: CALayer {
   }
 
   private func drawListeningRibbons(in ctx: CGContext, width w: CGFloat, height h: CGFloat, alpha: CGFloat) {
-    let leftX: CGFloat = 31.5
-    let rightX: CGFloat = max(leftX + 12, w - 31.5)
+    let leftX: CGFloat = 25.0
+    let rightX: CGFloat = max(leftX + 12, w - 25.0)
     let spanX = rightX - leftX
     let midY = h * 0.5
-    let maxAmp: CGFloat = (h * 0.5) - 5.2
+    let maxAmp: CGFloat = (h * 0.5) - 3.6
 
     ctx.saveGState()
     ctx.setAlpha(alpha)
@@ -280,7 +280,7 @@ private final class AcousticCanvasLayer: CALayer {
       let center = CGPoint(x: (leftX + rightX) * 0.5, y: midY)
       ctx.drawRadialGradient(
         grad, startCenter: center, startRadius: 1,
-        endCenter: center, endRadius: spanX * 0.56,
+        endCenter: center, endRadius: spanX * 0.58,
         options: []
       )
       ctx.restoreGState()
@@ -289,8 +289,8 @@ private final class AcousticCanvasLayer: CALayer {
     // 2. Tiny precision anchor tie-points at left and right ends
     let anchorColor = state.palette.primary.withAlpha(0.38)
     ctx.setFillColor(anchorColor.cgColor)
-    ctx.fillEllipse(in: CGRect(x: leftX - 0.9, y: midY - 0.9, width: 1.8, height: 1.8))
-    ctx.fillEllipse(in: CGRect(x: rightX - 0.9, y: midY - 0.9, width: 1.8, height: 1.8))
+    ctx.fillEllipse(in: CGRect(x: leftX - 0.75, y: midY - 0.75, width: 1.5, height: 1.5))
+    ctx.fillEllipse(in: CGRect(x: rightX - 0.75, y: midY - 0.75, width: 1.5, height: 1.5))
 
     let steps = 48
     let p1 = state.reduceMotion ? 0.45 : state.phase1
@@ -299,7 +299,7 @@ private final class AcousticCanvasLayer: CALayer {
     let breath = state.reduceMotion ? 0.5 : sin(state.idleBreath)
 
     func envelope(_ u: CGFloat) -> CGFloat {
-      pow(max(0, sin(.pi * u)), 1.42)
+      pow(max(0, sin(.pi * u)), 1.18)
     }
 
     func softLimit(_ v: CGFloat) -> CGFloat {
@@ -320,22 +320,22 @@ private final class AcousticCanvasLayer: CALayer {
       let energy = max(state.level * 0.42, hist)
 
       // Idle signature: serene anti-symmetric Yuji S-weave gently breathing
-      let idleWaveA = (1.55 + 0.55 * breath) * sin(2 * .pi * u - p1 * 0.35)
-      let idleWaveB = -(1.55 + 0.55 * breath) * sin(2 * .pi * u + p2 * 0.35)
+      let idleWaveA = (1.35 + 0.45 * breath) * sin(2 * .pi * u - p1 * 0.35)
+      let idleWaveB = -(1.35 + 0.45 * breath) * sin(2 * .pi * u + p2 * 0.35)
 
       let voiceGain = energy * (0.65 + 0.55 * state.low)
       let activeA =
-        (sin(2 * .pi * 1.80 * u - p1) * 0.72 + sin(2 * .pi * 3.15 * u + p1 * 0.62) * 0.34)
-        * (9.8 * voiceGain)
+        (sin(2 * .pi * 1.35 * u - p1) * 0.72 + sin(2 * .pi * 2.45 * u + p1 * 0.62) * 0.34)
+        * (7.6 * voiceGain)
 
       let midGain = max(state.level * 0.35, state.mid) * 0.65 + hist * 0.45
       let activeB =
-        (-sin(2 * .pi * 2.15 * u + p2) * 0.70 + cos(2 * .pi * 3.65 * u - p2 * 0.68) * 0.36)
-        * (9.2 * midGain)
+        (-sin(2 * .pi * 1.65 * u + p2) * 0.70 + cos(2 * .pi * 2.85 * u - p2 * 0.68) * 0.36)
+        * (7.2 * midGain)
 
       let activeEcho =
-        (sin(2 * .pi * 1.45 * u - p1 * 0.78 + 0.95) * 0.78 + cos(2 * .pi * 2.5 * u + p2 * 0.4) * 0.25)
-        * (8.4 * (state.level * 0.6 + hist * 0.4))
+        (sin(2 * .pi * 1.15 * u - p1 * 0.78 + 0.95) * 0.78 + cos(2 * .pi * 2.0 * u + p2 * 0.4) * 0.25)
+        * (6.5 * (state.level * 0.6 + hist * 0.4))
 
       let fade = max(0, 1 - state.level * 2.4)
       let yA = midY + softLimit(env * (idleWaveA * fade + activeA))
@@ -346,18 +346,18 @@ private final class AcousticCanvasLayer: CALayer {
       counterPts[i] = CGPoint(x: x, y: yB)
       echoPts[i] = CGPoint(x: x, y: yE)
 
-      let highAmp = max(0, state.high - 0.10) * 6.8
-      let yS = midY + softLimit(env * (sin(2 * .pi * 5.8 * u - p3) * highAmp + activeA * 0.35))
+      let highAmp = max(0, state.high - 0.10) * 5.2
+      let yS = midY + softLimit(env * (sin(2 * .pi * 4.2 * u - p3) * highAmp + activeA * 0.35))
       sibilancePts[i] = CGPoint(x: x, y: yS)
     }
 
     // 3. Deep echo ribbon
     drawTaperedRibbon(
       in: ctx, points: echoPts,
-      baseHalfWidth: 0.90 + 0.36 * state.low,
+      baseHalfWidth: 0.72 + 0.28 * state.low,
       color: state.palette.echo,
       coreAlpha: 0.44 + 0.18 * state.level,
-      bloomWidth: 2.4,
+      bloomWidth: 2.0,
       bloomAlpha: 0.10 * state.aura,
       additiveBody: false,
       drawSpecularSpine: false
@@ -366,10 +366,10 @@ private final class AcousticCanvasLayer: CALayer {
     // 4. Counter-phase mode ribbon (Celadon / Sky-Azure / Sunset Amber)
     drawTaperedRibbon(
       in: ctx, points: counterPts,
-      baseHalfWidth: 0.98 + 0.46 * state.mid,
+      baseHalfWidth: 0.78 + 0.36 * state.mid,
       color: state.palette.counter,
       coreAlpha: 0.86 + 0.12 * state.mid,
-      bloomWidth: 3.1,
+      bloomWidth: 2.5,
       bloomAlpha: 0.14 + 0.18 * state.mid,
       additiveBody: true,
       drawSpecularSpine: false
@@ -383,7 +383,7 @@ private final class AcousticCanvasLayer: CALayer {
       let sibPath = smoothOpenPath(for: sibilancePts)
       ctx.addPath(sibPath)
       ctx.setStrokeColor(state.palette.counter.lerp(to: state.palette.primary, t: 0.6).withAlpha(sibAlpha).cgColor)
-      ctx.setLineWidth(0.60)
+      ctx.setLineWidth(0.55)
       ctx.setLineCap(.round)
       ctx.strokePath()
       ctx.restoreGState()
@@ -392,10 +392,10 @@ private final class AcousticCanvasLayer: CALayer {
     // 6. Primary hero ribbon (Warm Paper Ivory)
     drawTaperedRibbon(
       in: ctx, points: primaryPts,
-      baseHalfWidth: 1.05 + 0.48 * state.level,
+      baseHalfWidth: 0.85 + 0.38 * state.level,
       color: state.palette.primary,
       coreAlpha: 0.90,
-      bloomWidth: 3.4,
+      bloomWidth: 2.8,
       bloomAlpha: 0.13 + 0.20 * state.level,
       additiveBody: true,
       drawSpecularSpine: true
@@ -418,7 +418,7 @@ private final class AcousticCanvasLayer: CALayer {
         )
         let fade = sin(.pi * t)
         let pearlAlpha = fade * (0.65 + 0.35 * pearl.strength)
-        let r: CGFloat = 1.25 + 0.45 * pearl.strength
+        let r: CGFloat = 1.05 + 0.32 * pearl.strength
 
         // Soft halo
         if let space = CGColorSpace(name: CGColorSpace.sRGB),
@@ -434,7 +434,7 @@ private final class AcousticCanvasLayer: CALayer {
         {
           ctx.drawRadialGradient(
             grad, startCenter: pt, startRadius: 0,
-            endCenter: pt, endRadius: 5.2, options: []
+            endCenter: pt, endRadius: 4.0, options: []
           )
         }
         ctx.setFillColor(state.palette.primary.withAlpha(pearlAlpha).cgColor)
@@ -564,8 +564,8 @@ private final class AcousticCanvasLayer: CALayer {
   }
 
   private func drawProcessingLoom(in ctx: CGContext, height h: CGFloat, alpha: CGFloat) {
-    let size: CGFloat = 19
-    let originX: CGFloat = 12
+    let size: CGFloat = 15
+    let originX: CGFloat = 9
     let originY: CGFloat = (h - size) * 0.5
     let scale = size / 100.0
 
@@ -587,24 +587,24 @@ private final class AcousticCanvasLayer: CALayer {
 
     ctx.addPath(pathA)
     ctx.setStrokeColor(state.palette.primary.withAlpha(0.24).cgColor)
-    ctx.setLineWidth(1.9)
+    ctx.setLineWidth(1.55)
     ctx.strokePath()
 
     ctx.addPath(pathB)
     ctx.setStrokeColor(state.palette.counter.withAlpha(0.26).cgColor)
-    ctx.setLineWidth(1.9)
+    ctx.setLineWidth(1.55)
     ctx.strokePath()
 
     if state.reduceMotion {
       let pulse = 0.65 + 0.30 * sin(state.idleBreath)
       ctx.addPath(pathA)
       ctx.setStrokeColor(state.palette.primary.withAlpha(pulse).cgColor)
-      ctx.setLineWidth(2.1)
+      ctx.setLineWidth(1.75)
       ctx.strokePath()
 
       ctx.addPath(pathB)
       ctx.setStrokeColor(state.palette.counter.withAlpha(pulse * 0.9).cgColor)
-      ctx.setLineWidth(2.1)
+      ctx.setLineWidth(1.75)
       ctx.strokePath()
       ctx.restoreGState()
       return
@@ -640,7 +640,7 @@ private final class AcousticCanvasLayer: CALayer {
         let edgeFade = min(1, min(ct1 * 4.5, (1 - ct0) * 4.5))
         ctx.addPath(seg)
         ctx.setStrokeColor(color.withAlpha(0.95 * intensity * edgeFade).cgColor)
-        ctx.setLineWidth(1.2 + 1.3 * intensity)
+        ctx.setLineWidth(1.0 + 1.0 * intensity)
         ctx.strokePath()
       }
 
@@ -654,7 +654,7 @@ private final class AcousticCanvasLayer: CALayer {
         )
         let edgeFade = min(1, min(headNorm * 6, (1 - headNorm) * 6))
         ctx.setFillColor(RGBA(r: 1, g: 0.99, b: 0.96, a: 0.92 * edgeFade).cgColor)
-        ctx.fillEllipse(in: CGRect(x: head.x - 1.3, y: head.y - 1.3, width: 2.6, height: 2.6))
+        ctx.fillEllipse(in: CGRect(x: head.x - 1.05, y: head.y - 1.05, width: 2.1, height: 2.1))
       }
       ctx.restoreGState()
     }
@@ -668,7 +668,7 @@ private final class AcousticCanvasLayer: CALayer {
   }
 
   private func drawNoticeDot(in ctx: CGContext, height h: CGFloat, alpha: CGFloat) {
-    let center = CGPoint(x: 16, y: h * 0.5)
+    let center = CGPoint(x: 13, y: h * 0.5)
     let dotColor = RGBA(r: 0.478, g: 0.788, b: 0.667, a: 1)
 
     ctx.saveGState()
@@ -686,18 +686,18 @@ private final class AcousticCanvasLayer: CALayer {
       ctx.setBlendMode(.plusLighter)
       ctx.drawRadialGradient(
         grad, startCenter: center, startRadius: 0,
-        endCenter: center, endRadius: 6.5, options: []
+        endCenter: center, endRadius: 5.2, options: []
       )
     }
     ctx.setBlendMode(.normal)
     ctx.setFillColor(dotColor.cgColor)
-    ctx.fillEllipse(in: CGRect(x: center.x - 2.8, y: center.y - 2.8, width: 5.6, height: 5.6))
+    ctx.fillEllipse(in: CGRect(x: center.x - 2.3, y: center.y - 2.3, width: 4.6, height: 4.6))
     ctx.restoreGState()
   }
 
   private func drawStatusText(in ctx: CGContext, rect: CGRect, alpha: CGFloat, shimmer: Bool) {
     guard !state.statusLabel.isEmpty, rect.width > 12 else { return }
-    let font = NSFont.systemFont(ofSize: 11, weight: .medium)
+    let font = NSFont.systemFont(ofSize: 10.5, weight: .medium)
     let para = NSMutableParagraphStyle()
     para.alignment = .center
     para.lineBreakMode = .byTruncatingTail
@@ -815,8 +815,8 @@ final class VoiceBar: NSView {
   private var pearls: [SyllablePearl] = []
   private var lastPearlTime: Double = 0
 
-  private var pillWidth = SpringValue(150)
-  private var pillHeight = SpringValue(34)
+  private var pillWidth = SpringValue(102)
+  private var pillHeight = SpringValue(26)
   private var appearProgress = SpringValue(1)
   private var listeningMix = SpringValue(0)
   private var processingMix = SpringValue(0)
@@ -894,21 +894,21 @@ final class VoiceBar: NSView {
     guard let root = layer else { return }
 
     // Outer ambient glow behind pill
-    glowLayer.cornerRadius = 20
+    glowLayer.cornerRadius = 15
     glowLayer.shadowOpacity = 0.35
     glowLayer.shadowOffset = .zero
-    glowLayer.shadowRadius = 11
+    glowLayer.shadowRadius = 10
     pillContainer.addSublayer(glowLayer)
 
     // Elevation shadow on pillContainer
     pillContainer.shadowColor = NSColor.black.cgColor
     pillContainer.shadowOpacity = 0.38
-    pillContainer.shadowRadius = 12
-    pillContainer.shadowOffset = CGSize(width: 0, height: -4)
+    pillContainer.shadowRadius = 11
+    pillContainer.shadowOffset = CGSize(width: 0, height: -3)
     root.addSublayer(pillContainer)
 
     // Clipped capsule interior
-    pillClip.cornerRadius = 17
+    pillClip.cornerRadius = 13
     pillClip.cornerCurve = .continuous
     pillClip.masksToBounds = true
     pillContainer.addSublayer(pillClip)
@@ -927,39 +927,39 @@ final class VoiceBar: NSView {
     pillClip.addSublayer(canvasLayer)
 
     // Left (cancel) button
-    leftBtn.cornerRadius = 11
+    leftBtn.cornerRadius = 9
     leftBtn.cornerCurve = .continuous
     leftBtn.backgroundColor = RGBA(r: 0.957, g: 0.937, b: 0.890, a: 0.09).cgColor
     pillClip.addSublayer(leftBtn)
 
     crossLayer.fillColor = nil
     crossLayer.strokeColor = RGBA(r: 0.965, g: 0.949, b: 0.910, a: 0.92).cgColor
-    crossLayer.lineWidth = 1.4
+    crossLayer.lineWidth = 1.3
     crossLayer.lineCap = .round
     crossLayer.lineJoin = .round
     let crossPath = CGMutablePath()
-    crossPath.move(to: CGPoint(x: 7.5, y: 7.5))
-    crossPath.addLine(to: CGPoint(x: 14.5, y: 14.5))
-    crossPath.move(to: CGPoint(x: 7.5, y: 14.5))
-    crossPath.addLine(to: CGPoint(x: 14.5, y: 7.5))
+    crossPath.move(to: CGPoint(x: 6.0, y: 6.0))
+    crossPath.addLine(to: CGPoint(x: 12.0, y: 12.0))
+    crossPath.move(to: CGPoint(x: 6.0, y: 12.0))
+    crossPath.addLine(to: CGPoint(x: 12.0, y: 6.0))
     crossLayer.path = crossPath
     leftBtn.addSublayer(crossLayer)
 
     // Right (finish) button
-    rightBtn.cornerRadius = 11
+    rightBtn.cornerRadius = 9
     rightBtn.cornerCurve = .continuous
     rightBtn.backgroundColor = RGBA(r: 0.953, g: 0.933, b: 0.886, a: 1).cgColor
     pillClip.addSublayer(rightBtn)
 
     checkLayer.fillColor = nil
     checkLayer.strokeColor = RGBA(r: 0.078, g: 0.106, b: 0.094, a: 1).cgColor
-    checkLayer.lineWidth = 1.55
+    checkLayer.lineWidth = 1.45
     checkLayer.lineCap = .round
     checkLayer.lineJoin = .round
     let checkPath = CGMutablePath()
-    checkPath.move(to: CGPoint(x: 6.2, y: 11.2))
-    checkPath.addLine(to: CGPoint(x: 9.6, y: 7.8))
-    checkPath.addLine(to: CGPoint(x: 16.0, y: 14.4))
+    checkPath.move(to: CGPoint(x: 5.0, y: 9.2))
+    checkPath.addLine(to: CGPoint(x: 7.9, y: 6.3))
+    checkPath.addLine(to: CGPoint(x: 13.2, y: 11.7))
     checkLayer.path = checkPath
     rightBtn.addSublayer(checkLayer)
 
@@ -977,7 +977,7 @@ final class VoiceBar: NSView {
     pillClip.addSublayer(pillRim)
 
     // Floating mode badge above pill
-    badgeContainer.cornerRadius = 10
+    badgeContainer.cornerRadius = 9
     badgeContainer.cornerCurve = .continuous
     badgeContainer.shadowColor = NSColor.black.cgColor
     badgeContainer.shadowOpacity = 0.28
@@ -986,7 +986,7 @@ final class VoiceBar: NSView {
     badgeContainer.isHidden = true
     root.addSublayer(badgeContainer)
 
-    badgeBg.cornerRadius = 10
+    badgeBg.cornerRadius = 9
     badgeBg.cornerCurve = .continuous
     badgeBg.masksToBounds = true
     badgeBg.colors = [
@@ -997,11 +997,11 @@ final class VoiceBar: NSView {
     badgeBg.endPoint = CGPoint(x: 0.5, y: 0)
     badgeContainer.addSublayer(badgeBg)
 
-    badgeDot.cornerRadius = 2.5
+    badgeDot.cornerRadius = 2.2
     badgeContainer.addSublayer(badgeDot)
 
-    badgeText.font = NSFont.systemFont(ofSize: 10.5, weight: .medium)
-    badgeText.fontSize = 10.5
+    badgeText.font = NSFont.systemFont(ofSize: 10, weight: .medium)
+    badgeText.fontSize = 10
     badgeText.alignmentMode = .left
     badgeText.truncationMode = .end
     badgeText.foregroundColor = RGBA(r: 0.965, g: 0.949, b: 0.910, a: 0.95).cgColor
@@ -1017,7 +1017,7 @@ final class VoiceBar: NSView {
     badgeRim.startPoint = CGPoint(x: 0.5, y: 1)
     badgeRim.endPoint = CGPoint(x: 0.5, y: 0)
     badgeRim.mask = badgeRimMask
-    badgeRim.cornerRadius = 10
+    badgeRim.cornerRadius = 9
     badgeContainer.addSublayer(badgeRim)
 
     updateBackingScale()
@@ -1072,16 +1072,16 @@ final class VoiceBar: NSView {
       isNotice = false
       targetVoiceMode = .rewrite
       label = "正在录音改写，左侧取消，右侧完成"
-      targetW = 150
-      targetH = 34
+      targetW = 102
+      targetH = 26
       badgeTitle = "改写"
     case .listening(let mode, let prompt):
       isListening = true
       isNotice = false
       targetVoiceMode = mode
       label = (prompt ?? "正在录音") + "，左侧取消，右侧完成"
-      targetW = 150
-      targetH = 34
+      targetW = 102
+      targetH = 26
       if mode != .dictate || prompt != nil {
         badgeTitle = prompt ?? (mode == .rewrite ? "改写" : "自动翻译")
       }
@@ -1091,39 +1091,39 @@ final class VoiceBar: NSView {
       targetVoiceMode = .dictate
       label = "整理中"
       let textW = (label as NSString).size(withAttributes: [
-        .font: NSFont.systemFont(ofSize: 11, weight: .medium)
+        .font: NSFont.systemFont(ofSize: 10.5, weight: .medium)
       ]).width
-      targetW = min(bounds.width - 28, max(104, ceil(textW) + 52))
-      targetH = 34
+      targetW = min(bounds.width - 24, max(80, ceil(textW) + 40))
+      targetH = 26
     case .rewriting:
       isListening = false
       isNotice = false
       targetVoiceMode = .rewrite
       label = "改写中"
       let textW = (label as NSString).size(withAttributes: [
-        .font: NSFont.systemFont(ofSize: 11, weight: .medium)
+        .font: NSFont.systemFont(ofSize: 10.5, weight: .medium)
       ]).width
-      targetW = min(bounds.width - 28, max(104, ceil(textW) + 52))
-      targetH = 34
+      targetW = min(bounds.width - 24, max(80, ceil(textW) + 40))
+      targetH = 26
     case .processing(let message):
       isListening = false
       isNotice = false
       label = message
       let textW = (message as NSString).size(withAttributes: [
-        .font: NSFont.systemFont(ofSize: 11, weight: .medium)
+        .font: NSFont.systemFont(ofSize: 10.5, weight: .medium)
       ]).width
-      targetW = min(bounds.width - 28, max(110, ceil(textW) + 52))
-      targetH = 34
+      targetW = min(bounds.width - 24, max(86, ceil(textW) + 40))
+      targetH = 26
     case .notice(let message):
       isListening = false
       isNotice = true
       targetVoiceMode = .dictate
       label = message
       let textW = (message as NSString).size(withAttributes: [
-        .font: NSFont.systemFont(ofSize: 11, weight: .medium)
+        .font: NSFont.systemFont(ofSize: 10.5, weight: .medium)
       ]).width
-      targetW = min(bounds.width - 24, max(116, ceil(textW) + 46))
-      targetH = 32
+      targetW = min(bounds.width - 24, max(94, ceil(textW) + 36))
+      targetH = 26
     }
 
     targetPalette = ModePalette.forMode(targetVoiceMode)
@@ -1133,9 +1133,9 @@ final class VoiceBar: NSView {
     if let badgeTitle {
       hasBadge = true
       let textW = (badgeTitle as NSString).size(withAttributes: [
-        .font: NSFont.systemFont(ofSize: 10.5, weight: .medium)
+        .font: NSFont.systemFont(ofSize: 10, weight: .medium)
       ]).width
-      lastBadgeWidth = min(bounds.width - 24, max(62, ceil(textW) + 28))
+      lastBadgeWidth = min(bounds.width - 24, max(54, ceil(textW) + 24))
       badgeText.string = badgeTitle
       badgeProgress.target = 1
     } else {
@@ -1403,13 +1403,13 @@ final class VoiceBar: NSView {
     leftBtn.isHidden = !showButtons
     rightBtn.isHidden = !showButtons
     if showButtons {
-      let btnSize: CGFloat = 22
+      let btnSize: CGFloat = 18
       let btnY = (h - btnSize) * 0.5
       let lScale = 1 + 0.06 * leftHover.value - 0.10 * leftPress.value
       let rScale = 1 + 0.06 * rightHover.value - 0.08 * rightPress.value
 
       leftBtn.bounds = CGRect(x: 0, y: 0, width: btnSize, height: btnSize)
-      leftBtn.position = CGPoint(x: 6 + btnSize * 0.5, y: btnY + btnSize * 0.5)
+      leftBtn.position = CGPoint(x: 4 + btnSize * 0.5, y: btnY + btnSize * 0.5)
       leftBtn.transform = CATransform3DMakeScale(lScale, lScale, 1)
       leftBtn.opacity = Float(listeningMix.value)
       let lBg = RGBA(r: 0.957, g: 0.937, b: 0.890, a: 0.09)
@@ -1418,7 +1418,7 @@ final class VoiceBar: NSView {
       crossLayer.frame = leftBtn.bounds
 
       rightBtn.bounds = CGRect(x: 0, y: 0, width: btnSize, height: btnSize)
-      rightBtn.position = CGPoint(x: w - 6 - btnSize * 0.5, y: btnY + btnSize * 0.5)
+      rightBtn.position = CGPoint(x: w - 4 - btnSize * 0.5, y: btnY + btnSize * 0.5)
       rightBtn.transform = CATransform3DMakeScale(rScale, rScale, 1)
       rightBtn.opacity = Float(listeningMix.value)
       let rBg = RGBA(r: 0.953, g: 0.933, b: 0.886, a: 1.0)
@@ -1432,8 +1432,8 @@ final class VoiceBar: NSView {
     badgeContainer.isHidden = bProg <= 0.02
     if bProg > 0.02 {
       let bw = lastBadgeWidth
-      let bh: CGFloat = 20
-      let by = pillBottomY + h + 6 * bProg + yOffset
+      let bh: CGFloat = 18
+      let by = pillBottomY + h + 5 * bProg + yOffset
       badgeContainer.frame = CGRect(x: rx - bw * 0.5, y: by, width: bw, height: bh)
       badgeContainer.opacity = Float(bProg * app)
       badgeBg.frame = badgeContainer.bounds
@@ -1441,11 +1441,11 @@ final class VoiceBar: NSView {
       badgeRimMask.frame = badgeContainer.bounds
       badgeRimMask.path = CGPath(
         roundedRect: badgeContainer.bounds.insetBy(dx: 0.4, dy: 0.4),
-        cornerWidth: 9.6, cornerHeight: 9.6, transform: nil
+        cornerWidth: 8.6, cornerHeight: 8.6, transform: nil
       )
-      badgeDot.frame = CGRect(x: 8, y: (bh - 5) * 0.5, width: 5, height: 5)
+      badgeDot.frame = CGRect(x: 7, y: (bh - 4.4) * 0.5, width: 4.4, height: 4.4)
       badgeDot.backgroundColor = currentPalette.counter.cgColor
-      badgeText.frame = CGRect(x: 17, y: (bh - 14) * 0.5, width: bw - 25, height: 14)
+      badgeText.frame = CGRect(x: 15, y: (bh - 13) * 0.5, width: bw - 22, height: 13)
     }
 
     CATransaction.commit()
@@ -1458,8 +1458,8 @@ final class VoiceBar: NSView {
     let leftX = rx - w * 0.5
     let rightX = rx + w * 0.5
     guard point.y >= pillBottomY - 4 && point.y <= pillBottomY + h + 4 else { return 0 }
-    if point.x >= leftX - 4 && point.x <= leftX + 31 { return 1 }
-    if point.x >= rightX - 31 && point.x <= rightX + 4 { return 2 }
+    if point.x >= leftX - 4 && point.x <= leftX + 25 { return 1 }
+    if point.x >= rightX - 25 && point.x <= rightX + 4 { return 2 }
     return 0
   }
 

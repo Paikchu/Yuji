@@ -808,25 +808,25 @@ private struct VoicePill: View {
   private static let pineBottom = Color(red: 0.059, green: 0.078, blue: 0.071)
 
   var body: some View {
-    HStack(spacing: 8) {
+    HStack(spacing: 6) {
       Circle()
         .fill(Self.ivory.opacity(0.11))
-        .frame(width: 22, height: 22)
+        .frame(width: 18, height: 18)
         .overlay(
           Image(systemName: "xmark")
-            .font(.system(size: 8.5, weight: .bold))
+            .font(.system(size: 7.5, weight: .bold))
             .foregroundStyle(Self.ivory.opacity(0.92)))
-      TwinSilkRibbonPreview(primary: Self.ivory, counter: Self.jade, width: 88, height: 26)
+      TwinSilkRibbonPreview(primary: Self.ivory, counter: Self.jade, width: 58, height: 22)
       Circle()
         .fill(Self.ivory)
-        .frame(width: 22, height: 22)
+        .frame(width: 18, height: 18)
         .overlay(
           Image(systemName: "checkmark")
-            .font(.system(size: 9, weight: .bold))
+            .font(.system(size: 8, weight: .bold))
             .foregroundStyle(Self.pineBottom))
     }
-    .padding(.horizontal, 6)
-    .frame(height: 34)
+    .padding(.horizontal, 5)
+    .frame(height: 28)
     .background(
       Capsule(style: .continuous)
         .fill(LinearGradient(colors: [Self.pineTop, Self.pineBottom], startPoint: .top, endPoint: .bottom))
