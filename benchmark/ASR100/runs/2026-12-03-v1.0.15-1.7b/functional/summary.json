@@ -1,0 +1,454 @@
+{
+  "version": "1.0.15",
+  "source_commit": "908bacd6a6dd92cddc8c230ec443df0f273d9c41",
+  "executable_sha256": "0b6bf52e93870374415b72000500ef8a68d49f5ad112340e674392aff2b0b2ca",
+  "models": {
+    "Speech": {
+      "selection": "34294dcd00b3c7f4d11b8b8b923567ed3a8d391113861acc6c19371ee0797f1c",
+      "files": {
+        "chat_template.json": "75a8cfca24f00de72d796fbfed6858fc9614ef3dabd8696684cc3bc03a9c58ff",
+        "config.json": "539c6c9d482349066e2e740241e39896f3bf4de0866c245f6539c85dbb19d93c",
+        "generation_config.json": "1da527824d81e07118facff437e03f2e24a23311e3bdeb2368973fe77e5f275c",
+        "merges.txt": "8831e4f1a044471340f7c0a83d7bd71306a5b867e95fd870f74d0c5308a904d5",
+        "model.safetensors": "9848eaf7a5c1589c671b35035ac27b72e248dd0c604eacae547e7e403d29db45",
+        "model.safetensors.index.json": "2612ab715223843b3dec0742737bc85f50914ca1484ade45955f99b4e012f2bb",
+        "preprocessor_config.json": "45e120a4eda2c20c5d7f2ea9354e63536bf35e27aa573fb7cdf78017b378770d",
+        "tokenizer.json": "1c9d1c5a5762613367cf8cac9a70267e41440cfb6467bcd4e45b34b35f58225a",
+        "tokenizer_config.json": "4942d005604266809309cabc9f4e9cb89ce855d59b14681fdc0e1cc62ea26c4c",
+        "vocab.json": "ca10d7e9fb3ed18575dd1e277a2579c16d108e32f27439684afa0e10b1440910"
+      },
+      "matches_release": false,
+      "release_source": null
+    },
+    "Writer": {
+      "selection": "bundle-default",
+      "files": {
+        "added_tokens.json": "c0284b582e14987fbd3d5a2cb2bd139084371ed9acbae488829a1c900833c680",
+        "chat_template.jinja": "40c21f34cf67d8c760ef72f8ad3ae5afad514299d4b06e91dd9a8d705af7b541",
+        "config.json": "574349e5a343236546fda55e4744a76e181f534182d7dc60ff1bad7e7a502849",
+        "generation_config.json": "835fffe355c9438e7a25be099b3fccaa98350b83451f9fd2d99512e74f1ade48",
+        "merges.txt": "8831e4f1a044471340f7c0a83d7bd71306a5b867e95fd870f74d0c5308a904d5",
+        "model.safetensors": "2a73c6c248601ab904e035548abd8e6abb65ea27dcb5f342fb0a8910eb44173f",
+        "model.safetensors.index.json": "388d811b8b7c2608dd04cce1bcb04a8bf715d19b42790894e6d3427ff429a777",
+        "special_tokens_map.json": "76862e765266b85aa9459767e33cbaf13970f327a0e88d1c65846c2ddd3a1ecd",
+        "tokenizer.json": "aeb13307a71acd8fe81861d94ad54ab689df773318809eed3cbe794b4492dae4",
+        "tokenizer_config.json": "4397cc477eb6d79715ccd2000accd6b3531928f30029665832fa1b255f24d2b9",
+        "vocab.json": "ca10d7e9fb3ed18575dd1e277a2579c16d108e32f27439684afa0e10b1440910"
+      },
+      "matches_release": true,
+      "release_source": "https://huggingface.co/mlx-community/Qwen3-4B-Instruct-2507-4bit/resolve/50d427756c6b1b2fe0c0a10f67fbda1fc8e82c1b"
+    }
+  },
+  "audio_source_sha256": "c353b566bfcfd2cd94b95ba3531e879f50328211216867ab6223e070480c78e7",
+  "dictionary": {
+    "empty": {
+      "n": 48,
+      "raw": {
+        "hits": 70,
+        "targets": 111,
+        "false_insertions": 0,
+        "absent_opportunities": 192,
+        "recall_pct": 63.06306306306306,
+        "closed_list_precision_pct": 100.0,
+        "false_insertion_pct": 0.0
+      },
+      "final": {
+        "hits": 70,
+        "targets": 110,
+        "false_insertions": 0,
+        "absent_opportunities": 192,
+        "recall_pct": 63.63636363636363,
+        "closed_list_precision_pct": 100.0,
+        "false_insertion_pct": 0.0
+      }
+    },
+    "relevant": {
+      "n": 48,
+      "raw": {
+        "hits": 101,
+        "targets": 111,
+        "false_insertions": 0,
+        "absent_opportunities": 192,
+        "recall_pct": 90.990990990991,
+        "closed_list_precision_pct": 100.0,
+        "false_insertion_pct": 0.0
+      },
+      "final": {
+        "hits": 100,
+        "targets": 110,
+        "false_insertions": 0,
+        "absent_opportunities": 192,
+        "recall_pct": 90.9090909090909,
+        "closed_list_precision_pct": 100.0,
+        "false_insertion_pct": 0.0
+      }
+    },
+    "with_distractors": {
+      "n": 48,
+      "raw": {
+        "hits": 95,
+        "targets": 111,
+        "false_insertions": 0,
+        "absent_opportunities": 192,
+        "recall_pct": 85.58558558558559,
+        "closed_list_precision_pct": 100.0,
+        "false_insertion_pct": 0.0
+      },
+      "final": {
+        "hits": 95,
+        "targets": 110,
+        "false_insertions": 0,
+        "absent_opportunities": 192,
+        "recall_pct": 86.36363636363636,
+        "closed_list_precision_pct": 100.0,
+        "false_insertion_pct": 0.0
+      }
+    }
+  },
+  "keyboard_pairs": {
+    "clean": {
+      "edits": 12,
+      "units": 122,
+      "empty": 0,
+      "n": 7
+    },
+    "keyboard": {
+      "edits": 18,
+      "units": 122,
+      "empty": 0,
+      "n": 7
+    }
+  },
+  "driver_sha256": "4ac40b56803ce2ac9eac2961d7563ed5b701c5e1e01973ba0c07c328d026edf9",
+  "segment_probe_sha256": "d856943bf7c0ba90ee29aa42a5532eeeffbc3c30a79b48725578dccf5b83852b",
+  "no_speech": {
+    "n": 6,
+    "false_outputs": 0
+  },
+  "segment_counts": {
+    "1": 91,
+    "2": 7,
+    "6": 1,
+    "3": 1
+  },
+  "seams": [
+    {
+      "asr_s": 0.9258737083328015,
+      "audio_s": 13.44,
+      "dictation_route": "writer",
+      "lang": "zh",
+      "mode": "dictate",
+      "raw": "这种沉积物是形成沙洲和海滩的必要条件，而沙洲和海滩是野生动物的栖息地。 植物能制造人类吸收的氧气，吸收人类呼出的二氧化碳。",
+      "speech_segments": [
+        {
+          "classifier_s": 0.05960179166868329,
+          "decoder_s": 0.47130537499833736,
+          "gpu_wait_s": 8.333336154464632e-07,
+          "stage": "transcribed"
+        },
+        {
+          "classifier_s": 0.05234425000162446,
+          "decoder_s": 0.34261491666620714,
+          "gpu_wait_s": 7.499984349124134e-07,
+          "stage": "transcribed"
+        }
+      ],
+      "tag": "B036-B037-0ms",
+      "tail_writer_s": 0.22032316666445695,
+      "text": "这种沉积物是形成沙洲和海滩的必要条件，而沙洲和海滩是野生动物的栖息地。 植物能制造人类吸收的氧气，吸收人类呼出的二氧化碳。",
+      "total_s": 1.147714458333212,
+      "join_frame": 110400,
+      "pause_ms": 0,
+      "parts": [
+        {
+          "reason": "pause",
+          "polledAt": 105600,
+          "start": 0,
+          "end": 102080
+        },
+        {
+          "reason": "pause",
+          "polledAt": 208000,
+          "start": 121600,
+          "end": 204800
+        }
+      ],
+      "window_deletions": 0,
+      "window_insertions": 0,
+      "nearby_repeated_insertions": 0
+    },
+    {
+      "asr_s": 0.9397247916640481,
+      "audio_s": 14.24,
+      "dictation_route": "writer",
+      "lang": "zh",
+      "mode": "dictate",
+      "raw": "这种沉积物是形成沙洲和海滩的必要条件，而沙洲和海滩是野生动物的栖息地。 植物能制造人类吸收的氧气，吸收人类呼出的二氧化碳。",
+      "speech_segments": [
+        {
+          "classifier_s": 0.06029291666709469,
+          "decoder_s": 0.4759868750006717,
+          "gpu_wait_s": 9.16665158001706e-07,
+          "stage": "transcribed"
+        },
+        {
+          "classifier_s": 0.052749124999536434,
+          "decoder_s": 0.35068795833649347,
+          "gpu_wait_s": 8.749993867240846e-07,
+          "stage": "transcribed"
+        }
+      ],
+      "tag": "B036-B037-800ms",
+      "tail_writer_s": 0.22461383333575213,
+      "text": "这种沉积物是形成沙洲和海滩的必要条件，而沙洲和海滩是野生动物的栖息地。 植物能制造人类吸收的氧气，吸收人类呼出的二氧化碳。",
+      "total_s": 1.1659803750007995,
+      "join_frame": 110400,
+      "pause_ms": 800,
+      "parts": [
+        {
+          "reason": "pause",
+          "polledAt": 105600,
+          "start": 0,
+          "end": 102080
+        },
+        {
+          "reason": "pause",
+          "polledAt": 220800,
+          "start": 134400,
+          "end": 217600
+        }
+      ],
+      "window_deletions": 0,
+      "window_insertions": 0,
+      "nearby_repeated_insertions": 0
+    },
+    {
+      "asr_s": 2.0391871249994438,
+      "audio_s": 27.82,
+      "dictation_route": "writer",
+      "lang": "zh",
+      "mode": "dictate",
+      "raw": "加利福尼亚州长阿诺德·施瓦辛格签署了一项法案，禁止向未成年人出售或出租暴力电子游戏。 但由于处在赤道以北几度的高热带，你需要同时应对高温、中年和强烈的阳光。天气晴朗时，这种情况相对较少。",
+      "speech_segments": [
+        {
+          "classifier_s": 0.09186170833345386,
+          "decoder_s": 1.2323171666685084,
+          "gpu_wait_s": 9.16665158001706e-07,
+          "stage": "transcribed"
+        },
+        {
+          "classifier_s": 0.07540762499775155,
+          "decoder_s": 0.6045864166662795,
+          "gpu_wait_s": 7.083363016135991e-07,
+          "stage": "transcribed"
+        },
+        {
+          "classifier_s": 0.03500541666653589,
+          "decoder_s": 0,
+          "gpu_wait_s": 0,
+          "stage": "classifier_rejected"
+        }
+      ],
+      "tag": "B041-B044-0ms",
+      "tail_writer_s": 0.30725054166759946,
+      "text": "加利福尼亚州长阿诺德·施瓦辛格签署了一项法案，禁止向未成年人出售或出租暴力电子游戏。 但由于处在赤道以北几度的高热带，你需要同时应对高温、中年和强烈的阳光。天气晴朗时，这种情况相对较少。",
+      "total_s": 2.349584583331307,
+      "join_frame": 278080,
+      "pause_ms": 0,
+      "parts": [
+        {
+          "reason": "pause",
+          "polledAt": 222400,
+          "start": 3200,
+          "end": 219200
+        },
+        {
+          "reason": "pause",
+          "polledAt": 443200,
+          "start": 276800,
+          "end": 438720
+        },
+        {
+          "reason": "tail",
+          "polledAt": 445120,
+          "start": 438720,
+          "end": 445120
+        }
+      ],
+      "window_deletions": 0,
+      "window_insertions": 0,
+      "nearby_repeated_insertions": 0
+    },
+    {
+      "asr_s": 2.0531856666639214,
+      "audio_s": 28.62,
+      "dictation_route": "writer",
+      "lang": "zh",
+      "mode": "dictate",
+      "raw": "加利福尼亚州长阿诺德·施瓦辛格签署了一项法案，禁止向未成年人出售或出租暴力电子游戏。 但由于处在赤道以北几度的高热带，你需要同时应对高温、中年和强烈的阳光。天气晴朗时，这种情况相对较少。",
+      "speech_segments": [
+        {
+          "classifier_s": 0.08891658333232044,
+          "decoder_s": 1.2325646666686225,
+          "gpu_wait_s": 9.16665158001706e-07,
+          "stage": "transcribed"
+        },
+        {
+          "classifier_s": 0.0762370833363093,
+          "decoder_s": 0.6197216666660097,
+          "gpu_wait_s": 5.416659405454993e-07,
+          "stage": "transcribed"
+        },
+        {
+          "classifier_s": 0.035738541668251855,
+          "decoder_s": 0,
+          "gpu_wait_s": 0,
+          "stage": "classifier_rejected"
+        }
+      ],
+      "tag": "B041-B044-800ms",
+      "tail_writer_s": 0.30342150000069523,
+      "text": "加利福尼亚州长阿诺德·施瓦辛格签署了一项法案，禁止向未成年人出售或出租暴力电子游戏。 但由于处在赤道以北几度的高热带，你需要同时应对高温、中年和强烈的阳光。天气晴朗时，这种情况相对较少。",
+      "total_s": 2.3598345416648954,
+      "join_frame": 278080,
+      "pause_ms": 800,
+      "parts": [
+        {
+          "reason": "pause",
+          "polledAt": 222400,
+          "start": 3200,
+          "end": 219200
+        },
+        {
+          "reason": "pause",
+          "polledAt": 456000,
+          "start": 289600,
+          "end": 451520
+        },
+        {
+          "reason": "tail",
+          "polledAt": 457920,
+          "start": 451520,
+          "end": 457920
+        }
+      ],
+      "window_deletions": 0,
+      "window_insertions": 0,
+      "nearby_repeated_insertions": 0
+    },
+    {
+      "asr_s": 1.6974064166643075,
+      "audio_s": 37.36,
+      "dictation_route": "writer",
+      "lang": "zh",
+      "mode": "dictate",
+      "raw": "尽管格马还算安全，但前往格马以外的任何地方都应该事先调查，以便了解北极五省持续的战斗有没有缓和。 最终，有许多小型的猫科动物，包括散养的宠物猫，以昆虫、啮齿动物、蜥蜴和鸟类等数量多得多的小型猎物为食。",
+      "speech_segments": [
+        {
+          "classifier_s": 0.10705866666467045,
+          "decoder_s": 0.7058604166668374,
+          "gpu_wait_s": 9.583345672581345e-07,
+          "stage": "transcribed"
+        },
+        {
+          "classifier_s": 0.10047449999910896,
+          "decoder_s": 0.7495527916653373,
+          "gpu_wait_s": 7.916678441688418e-07,
+          "stage": "transcribed"
+        },
+        {
+          "classifier_s": 0.034451833333150716,
+          "decoder_s": 0,
+          "gpu_wait_s": 0,
+          "stage": "classifier_rejected"
+        }
+      ],
+      "tag": "B046-B048-0ms",
+      "tail_writer_s": 0.30840312500004075,
+      "text": "尽管格马还算安全，但前往格马以外的任何地方都应该事先调查，以便了解北极五省持续的战斗有没有缓和。 最终，有许多小型的猫科动物，包括散养的宠物猫，以昆虫、啮齿动物、蜥蜴和鸟类等数量多得多的小型猎物为食。",
+      "total_s": 2.0100300416670507,
+      "join_frame": 309440,
+      "pause_ms": 0,
+      "parts": [
+        {
+          "reason": "pause",
+          "polledAt": 281600,
+          "start": 3200,
+          "end": 278400
+        },
+        {
+          "reason": "pause",
+          "polledAt": 566400,
+          "start": 312000,
+          "end": 561920
+        },
+        {
+          "reason": "tail",
+          "polledAt": 597760,
+          "start": 564800,
+          "end": 584320
+        }
+      ],
+      "window_deletions": 0,
+      "window_insertions": 0,
+      "nearby_repeated_insertions": 0
+    },
+    {
+      "asr_s": 1.7199891666678013,
+      "audio_s": 38.16,
+      "dictation_route": "writer",
+      "lang": "zh",
+      "mode": "dictate",
+      "raw": "尽管格马还算安全，但前往格马以外的任何地方都应该事先调查，以便了解北极五省持续的战斗有没有缓和。 最终，有许多小型的猫科动物，包括散养的宠物猫，以昆虫、啮齿动物、蜥蜴和鸟类等数量多得多的小型猎物为食。",
+      "speech_segments": [
+        {
+          "classifier_s": 0.1063060000014957,
+          "decoder_s": 0.7114667499990901,
+          "gpu_wait_s": 1.0000003385357559e-06,
+          "stage": "transcribed"
+        },
+        {
+          "classifier_s": 0.1003032083317521,
+          "decoder_s": 0.7668691250000848,
+          "gpu_wait_s": 1.0833318810909986e-06,
+          "stage": "transcribed"
+        },
+        {
+          "classifier_s": 0.03503512500174111,
+          "decoder_s": 0,
+          "gpu_wait_s": 0,
+          "stage": "classifier_rejected"
+        }
+      ],
+      "tag": "B046-B048-800ms",
+      "tail_writer_s": 0.3055418333351554,
+      "text": "尽管格马还算安全，但前往格马以外的任何地方都应该事先调查，以便了解北极五省持续的战斗有没有缓和。 最终，有许多小型的猫科动物，包括散养的宠物猫，以昆虫、啮齿动物、蜥蜴和鸟类等数量多得多的小型猎物为食。",
+      "total_s": 2.029782333331241,
+      "join_frame": 309440,
+      "pause_ms": 800,
+      "parts": [
+        {
+          "reason": "pause",
+          "polledAt": 281600,
+          "start": 3200,
+          "end": 278400
+        },
+        {
+          "reason": "pause",
+          "polledAt": 579200,
+          "start": 324800,
+          "end": 574720
+        },
+        {
+          "reason": "tail",
+          "polledAt": 610560,
+          "start": 577600,
+          "end": 597120
+        }
+      ],
+      "window_deletions": 0,
+      "window_insertions": 0,
+      "nearby_repeated_insertions": 0
+    }
+  ]
+}

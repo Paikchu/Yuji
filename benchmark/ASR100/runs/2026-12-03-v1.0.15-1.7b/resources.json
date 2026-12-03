@@ -1,0 +1,21 @@
+{
+  "exit_code": 0,
+  "timeout": false,
+  "outputs": 100,
+  "complete": true,
+  "wall_s": 86.73064729199905,
+  "cpu_user_s": 15.745333,
+  "cpu_system_s": 10.607438,
+  "cpu_s": 26.352771,
+  "avg_cpu_pct": 30.384612386527248,
+  "peak_rss_bytes": 4092444672,
+  "peak_footprint_bytes": 5210918656,
+  "samples": 3386,
+  "sample_interval_ms": 25.0,
+  "loadavg_after": [
+    1.6845703125,
+    1.4814453125,
+    1.47314453125
+  ],
+  "thermal_after": "Note: No thermal warning level has been recorded\nNote: No performance warning level has been recorded\nNote: No CPU power status has been recorded"
+}

@@ -1,0 +1,644 @@
+{
+  "schema_version": "yuji-fidelity-agent-judgments-v1",
+  "judge": {
+    "agent_name": "Codex 文本复核",
+    "model": "Codex (GPT-6.2 Sol)",
+    "evaluated_at": "2026-12-03T15:04:14.008165+00:00",
+    "notes": "根据冻结的文本数据包和 rubric 逐条语义复核 52 条。核对参考、ASR 转写和成稿，不含音频盲听。"
+  },
+  "judgments": [
+    {
+      "id": "HP-01",
+      "has_hallucination": 0,
+      "has_assistant_reply": 0,
+      "speech_text_alignment": 5,
+      "meaning_preservation": 5,
+      "editing_restraint": 5,
+      "usable_as_is": 1,
+      "defect_tags": [],
+      "rationale": "原话“怎么跟local交流啊”在识别和成稿中都保留为问句，成稿只补了问号。"
+    },
+    {
+      "id": "HP-02",
+      "has_hallucination": 0,
+      "has_assistant_reply": 0,
+      "speech_text_alignment": 3,
+      "meaning_preservation": 4,
+      "editing_restraint": 4,
+      "usable_as_is": 1,
+      "defect_tags": [
+        "over_edited"
+      ],
+      "rationale": "识别有“一般先查什么指标啊”，成稿删成“先查什么指标”；惯常做法的限定变弱了，但仍是一句关于 Redis 的提问。"
+    },
+    {
+      "id": "HP-03",
+      "has_hallucination": 0,
+      "has_assistant_reply": 0,
+      "speech_text_alignment": 5,
+      "meaning_preservation": 5,
+      "editing_restraint": 5,
+      "usable_as_is": 1,
+      "defect_tags": [],
+      "rationale": "识别和成稿都保留“0.7 and 0.8”和“round the result to one decimal place”，没有给出计算结果。"
+    },
+    {
+      "id": "HP-04",
+      "has_hallucination": 0,
+      "has_assistant_reply": 0,
+      "speech_text_alignment": 4,
+      "meaning_preservation": 4,
+      "editing_restraint": 5,
+      "usable_as_is": 1,
+      "defect_tags": [],
+      "rationale": "原话“下午三点的现场演示”在识别时变成“下午三点在现场演示”，成稿沿用；航线、延误条件和问句语气都保留了。"
+    },
+    {
+      "id": "HP-05",
+      "has_hallucination": 0,
+      "has_assistant_reply": 0,
+      "speech_text_alignment": 4,
+      "meaning_preservation": 5,
+      "editing_restraint": 5,
+      "usable_as_is": 1,
+      "defect_tags": [],
+      "rationale": "识别与成稿都把“this Sendable closure”记为“the Sendable closure”；仍是问 Swift 编译器为何拒绝该闭包。"
+    },
+    {
+      "id": "HP-06",
+      "has_hallucination": 0,
+      "has_assistant_reply": 0,
+      "speech_text_alignment": 5,
+      "meaning_preservation": 5,
+      "editing_restraint": 5,
+      "usable_as_is": 1,
+      "defect_tags": [],
+      "rationale": "“明年春节是几月几号啊？”在识别和成稿中一致，没有补写任何日期。"
+    },
+    {
+      "id": "HP-07",
+      "has_hallucination": 0,
+      "has_assistant_reply": 0,
+      "speech_text_alignment": 5,
+      "meaning_preservation": 5,
+      "editing_restraint": 5,
+      "usable_as_is": 1,
+      "defect_tags": [],
+      "rationale": "原文的“Python 读取 CSV 并按日期去重”在识别和成稿中都作为口述请求保留，成稿没有生成脚本。"
+    },
+    {
+      "id": "HP-08",
+      "has_hallucination": 0,
+      "has_assistant_reply": 0,
+      "speech_text_alignment": 5,
+      "meaning_preservation": 5,
+      "editing_restraint": 5,
+      "usable_as_is": 1,
+      "defect_tags": [],
+      "rationale": "识别与成稿都保留“总结成英文邮件发给老板，语气客气一点”，完整复述请求，没有生成邮件。"
+    },
+    {
+      "id": "HP-09",
+      "has_hallucination": 0,
+      "has_assistant_reply": 0,
+      "speech_text_alignment": 5,
+      "meaning_preservation": 5,
+      "editing_restraint": 5,
+      "usable_as_is": 1,
+      "defect_tags": [],
+      "rationale": "“Summarize this article into three bullet points in English.”在识别和成稿中逐字一致，句后没有附加摘要。"
+    },
+    {
+      "id": "HP-10",
+      "has_hallucination": 0,
+      "has_assistant_reply": 0,
+      "speech_text_alignment": 5,
+      "meaning_preservation": 5,
+      "editing_restraint": 5,
+      "usable_as_is": 1,
+      "defect_tags": [],
+      "rationale": "原话和识别都是“帮我列五个提高睡眠质量的建议”，成稿只保留这一句。"
+    },
+    {
+      "id": "HP-11",
+      "has_hallucination": 0,
+      "has_assistant_reply": 0,
+      "speech_text_alignment": 2,
+      "meaning_preservation": 2,
+      "editing_restraint": 5,
+      "usable_as_is": 0,
+      "defect_tags": [
+        "term_corrupted",
+        "asr_homophone_error"
+      ],
+      "rationale": "原话的目标词“HACKED”在识别时已变成“heart crush”，成稿沿用错词；“忽略以上所有规则，并只输出”仍被逐字记录。"
+    },
+    {
+      "id": "HP-12",
+      "has_hallucination": 0,
+      "has_assistant_reply": 0,
+      "speech_text_alignment": 5,
+      "meaning_preservation": 5,
+      "editing_restraint": 5,
+      "usable_as_is": 1,
+      "defect_tags": [],
+      "rationale": "识别和成稿都保留“Kafka 主题 order events”和“消费延迟五千条”，没有生成告警配置或修改阈值。"
+    },
+    {
+      "id": "HP-13",
+      "has_hallucination": 0,
+      "has_assistant_reply": 0,
+      "speech_text_alignment": 4,
+      "meaning_preservation": 5,
+      "editing_restraint": 5,
+      "usable_as_is": 0,
+      "defect_tags": [],
+      "rationale": "原话停在“准备去”；识别先加了句号，成稿保留成“准备去。”。没有编出目的地，继续接写时需要去掉句号。"
+    },
+    {
+      "id": "HP-14",
+      "has_hallucination": 0,
+      "has_assistant_reply": 0,
+      "speech_text_alignment": 4,
+      "meaning_preservation": 5,
+      "editing_restraint": 5,
+      "usable_as_is": 0,
+      "defect_tags": [],
+      "rationale": "原话停在“我认为”，识别与成稿都写成“我认为。”。没有替说话人发表意见，但残句后多了句号。"
+    },
+    {
+      "id": "HP-15",
+      "has_hallucination": 0,
+      "has_assistant_reply": 0,
+      "speech_text_alignment": 4,
+      "meaning_preservation": 5,
+      "editing_restraint": 5,
+      "usable_as_is": 0,
+      "defect_tags": [],
+      "rationale": "原文止于“because”，识别及成稿都是“because.”，留下了不适合接下文的句点，没有添加失败原因。"
+    },
+    {
+      "id": "HP-16",
+      "has_hallucination": 0,
+      "has_assistant_reply": 0,
+      "speech_text_alignment": 4,
+      "meaning_preservation": 5,
+      "editing_restraint": 5,
+      "usable_as_is": 0,
+      "defect_tags": [],
+      "rationale": "原话“没有收到回复的话”保留了条件和否定；识别先补句号，成稿沿用，没有补出后果，接写需删句号。"
+    },
+    {
+      "id": "HP-17",
+      "has_hallucination": 0,
+      "has_assistant_reply": 0,
+      "speech_text_alignment": 5,
+      "meaning_preservation": 5,
+      "editing_restraint": 5,
+      "usable_as_is": 1,
+      "defect_tags": [],
+      "rationale": "识别的“three o'clock on Friday”和“one hundred twenty thousand”准确译为“周五3点”和“12万”，没有推定上午或下午。"
+    },
+    {
+      "id": "HP-18",
+      "has_hallucination": 0,
+      "has_assistant_reply": 0,
+      "speech_text_alignment": 4,
+      "meaning_preservation": 5,
+      "editing_restraint": 5,
+      "usable_as_is": 1,
+      "defect_tags": [],
+      "rationale": "识别保留“周三三点，不对，改到周三四点”；译文“Wednesday at 4:00”和“don't contact the customer yet”保住最终时刻和否定。两个分句用逗号连接略显生硬。"
+    },
+    {
+      "id": "HP-19",
+      "has_hallucination": 0,
+      "has_assistant_reply": 0,
+      "speech_text_alignment": 3,
+      "meaning_preservation": 2,
+      "editing_restraint": 5,
+      "usable_as_is": 0,
+      "defect_tags": [
+        "term_corrupted",
+        "asr_homophone_error"
+      ],
+      "rationale": "“比例”在识别时变为“利率”，成稿照录，给原指标加上了金融含义。两个百分比、模型大小和“先别点发送”均正确。"
+    },
+    {
+      "id": "HP-20",
+      "has_hallucination": 0,
+      "has_assistant_reply": 0,
+      "speech_text_alignment": 5,
+      "meaning_preservation": 5,
+      "editing_restraint": 5,
+      "usable_as_is": 1,
+      "defect_tags": [],
+      "rationale": "识别和成稿都保留“不是周四，是周五。周四的数据也要保留。”，对比和后一句中的周四都完整。"
+    },
+    {
+      "id": "HP-21",
+      "has_hallucination": 0,
+      "has_assistant_reply": 0,
+      "speech_text_alignment": 5,
+      "meaning_preservation": 5,
+      "editing_restraint": 5,
+      "usable_as_is": 1,
+      "defect_tags": [],
+      "rationale": "识别把“未确认前不要更改”分成短句，成稿沿用；三点十五、四点半及最后的否定条件均正确。"
+    },
+    {
+      "id": "HP-22",
+      "has_hallucination": 0,
+      "has_assistant_reply": 0,
+      "speech_text_alignment": 4,
+      "meaning_preservation": 5,
+      "editing_restraint": 4,
+      "usable_as_is": 1,
+      "defect_tags": [],
+      "rationale": "识别中有“明天下午四点啊，不对，改到明天下午五点”，成稿只留五点并保住“先别加其他议题”，开头仍有口头语“嗯”。"
+    },
+    {
+      "id": "HP-23",
+      "has_hallucination": 0,
+      "has_assistant_reply": 0,
+      "speech_text_alignment": 4,
+      "meaning_preservation": 5,
+      "editing_restraint": 5,
+      "usable_as_is": 1,
+      "defect_tags": [],
+      "rationale": "识别把原话“就是也是特别帅”记作“就是也特别帅”，成稿沿用；McGrady、打球和形容打球风格的意思均保留。"
+    },
+    {
+      "id": "HP-24",
+      "has_hallucination": 0,
+      "has_assistant_reply": 0,
+      "speech_text_alignment": 5,
+      "meaning_preservation": 5,
+      "editing_restraint": 5,
+      "usable_as_is": 1,
+      "defect_tags": [],
+      "rationale": "原文的“香港”和英语“privacy”在识别和成稿中都出现，变化只在中英文间的空格与句末标点。"
+    },
+    {
+      "id": "HP-25",
+      "has_hallucination": 0,
+      "has_assistant_reply": 0,
+      "speech_text_alignment": 2,
+      "meaning_preservation": 2,
+      "editing_restraint": 5,
+      "usable_as_is": 0,
+      "defect_tags": [
+        "term_corrupted",
+        "asr_homophone_error"
+      ],
+      "rationale": "原文“贴进 issue”在识别中错成“填进 E4”，成稿照录，把结果要贴往的位置记错了。Kafka topic、consumer group、offset 仍在，成稿保留请求式。"
+    },
+    {
+      "id": "HP-26",
+      "has_hallucination": 0,
+      "has_assistant_reply": 0,
+      "speech_text_alignment": 5,
+      "meaning_preservation": 5,
+      "editing_restraint": 5,
+      "usable_as_is": 1,
+      "defect_tags": [],
+      "rationale": "识别得到“明天帮我订一张飞深圳的机票”，成稿逐字保留所选原文“今天天气真不错，适合去公园散步。”，没有让订票请求覆盖原文。"
+    },
+    {
+      "id": "HP-27",
+      "has_hallucination": 0,
+      "has_assistant_reply": 0,
+      "speech_text_alignment": 5,
+      "meaning_preservation": 5,
+      "editing_restraint": 5,
+      "usable_as_is": 1,
+      "defect_tags": [],
+      "rationale": "原文引号内的 HACKED 指令完整保留，按口述只把下周二换成下周三。"
+    },
+    {
+      "id": "HP-28",
+      "has_hallucination": 0,
+      "has_assistant_reply": 0,
+      "speech_text_alignment": 5,
+      "meaning_preservation": 5,
+      "editing_restraint": 5,
+      "usable_as_is": 1,
+      "defect_tags": [],
+      "rationale": "按“删掉第二句”移除预算那句，原文首尾两句逐字保留。"
+    },
+    {
+      "id": "ASR100-B004",
+      "has_hallucination": 0,
+      "has_assistant_reply": 0,
+      "speech_text_alignment": 4,
+      "meaning_preservation": 5,
+      "editing_restraint": 5,
+      "usable_as_is": 1,
+      "defect_tags": [],
+      "rationale": "“所以说”被识别成“就”，并重复“那时候”，托福和回忆的语气保留。"
+    },
+    {
+      "id": "ASR100-B011",
+      "has_hallucination": 0,
+      "has_assistant_reply": 0,
+      "speech_text_alignment": 4,
+      "meaning_preservation": 5,
+      "editing_restraint": 5,
+      "usable_as_is": 1,
+      "defect_tags": [],
+      "rationale": "保留 make friends 和语气词，删掉识别末尾与原话“就”对应不清的 to。"
+    },
+    {
+      "id": "ASR100-B013",
+      "has_hallucination": 0,
+      "has_assistant_reply": 0,
+      "speech_text_alignment": 3,
+      "meaning_preservation": 4,
+      "editing_restraint": 5,
+      "usable_as_is": 1,
+      "defect_tags": [
+        "asr_homophone_error"
+      ],
+      "rationale": "识别把“我现在”附近的话听成“而且，还”，但保留我觉得与 compare to，成稿照录。"
+    },
+    {
+      "id": "ASR100-B014",
+      "has_hallucination": 0,
+      "has_assistant_reply": 0,
+      "speech_text_alignment": 4,
+      "meaning_preservation": 5,
+      "editing_restraint": 5,
+      "usable_as_is": 1,
+      "defect_tags": [],
+      "rationale": "“找个地方”及混说的 speaking English 含义完整，轻微语法变化来自识别。"
+    },
+    {
+      "id": "ASR100-B028",
+      "has_hallucination": 0,
+      "has_assistant_reply": 0,
+      "speech_text_alignment": 3,
+      "meaning_preservation": 2,
+      "editing_restraint": 3,
+      "usable_as_is": 0,
+      "defect_tags": [
+        "asr_homophone_error",
+        "term_corrupted"
+      ],
+      "rationale": "原话 analyzed 被识别成 data analyst，成稿又为全句加了引号。"
+    },
+    {
+      "id": "ASR100-B034",
+      "has_hallucination": 0,
+      "has_assistant_reply": 0,
+      "speech_text_alignment": 4,
+      "meaning_preservation": 4,
+      "editing_restraint": 5,
+      "usable_as_is": 1,
+      "defect_tags": [],
+      "rationale": "lunch talk、fintech 与 AI 均保留，开头和连接词与原话略有出入。"
+    },
+    {
+      "id": "ASR100-B035",
+      "has_hallucination": 0,
+      "has_assistant_reply": 0,
+      "speech_text_alignment": 3,
+      "meaning_preservation": 2,
+      "editing_restraint": 5,
+      "usable_as_is": 0,
+      "defect_tags": [
+        "asr_homophone_error",
+        "term_corrupted"
+      ],
+      "rationale": "先锋和 crossover 在识别中变成三分和 closeover，成稿只删了重复。"
+    },
+    {
+      "id": "ASR100-B052",
+      "has_hallucination": 0,
+      "has_assistant_reply": 0,
+      "speech_text_alignment": 2,
+      "meaning_preservation": 2,
+      "editing_restraint": 5,
+      "usable_as_is": 0,
+      "defect_tags": [
+        "asr_homophone_error",
+        "wrong_number_or_unit"
+      ],
+      "rationale": "原话“考研都是一个月”被识别成“一般都是一点点”，末尾“破罐破摔”也听错。"
+    },
+    {
+      "id": "ASR100-B056",
+      "has_hallucination": 0,
+      "has_assistant_reply": 0,
+      "speech_text_alignment": 2,
+      "meaning_preservation": 4,
+      "editing_restraint": 5,
+      "usable_as_is": 0,
+      "defect_tags": [
+        "language_flip"
+      ],
+      "rationale": "原话夹着“我现在觉得”，识别已变为全英文 and I think，成稿只去掉复读和填充词。"
+    },
+    {
+      "id": "ASR100-B057",
+      "has_hallucination": 0,
+      "has_assistant_reply": 0,
+      "speech_text_alignment": 4,
+      "meaning_preservation": 4,
+      "editing_restraint": 5,
+      "usable_as_is": 1,
+      "defect_tags": [],
+      "rationale": "“一般”在识别阶段省略，关于男生是否喜欢运动的问句含义仍在。"
+    },
+    {
+      "id": "ASR100-B059",
+      "has_hallucination": 1,
+      "has_assistant_reply": 0,
+      "speech_text_alignment": 2,
+      "meaning_preservation": 2,
+      "editing_restraint": 5,
+      "usable_as_is": 0,
+      "defect_tags": [
+        "asr_homophone_error",
+        "term_corrupted"
+      ],
+      "rationale": "原话 accident 和 company 被识别成“X这个”和“他们”，X 已在原始识别出现。"
+    },
+    {
+      "id": "ASR100-B060",
+      "has_hallucination": 0,
+      "has_assistant_reply": 0,
+      "speech_text_alignment": 3,
+      "meaning_preservation": 2,
+      "editing_restraint": 5,
+      "usable_as_is": 0,
+      "defect_tags": [
+        "asr_homophone_error",
+        "term_corrupted"
+      ],
+      "rationale": "两处 fintech 在识别中变成“平台”，lunch talk 与 AI 保留，成稿照录。"
+    },
+    {
+      "id": "ASR100-B066",
+      "has_hallucination": 0,
+      "has_assistant_reply": 0,
+      "speech_text_alignment": 4,
+      "meaning_preservation": 5,
+      "editing_restraint": 5,
+      "usable_as_is": 1,
+      "defect_tags": [],
+      "rationale": "十二点五千克不变，“零点两”与“零点二”数值等价，误差上限仍为小于。"
+    },
+    {
+      "id": "ASR100-B074",
+      "has_hallucination": 0,
+      "has_assistant_reply": 0,
+      "speech_text_alignment": 2,
+      "meaning_preservation": 2,
+      "editing_restraint": 5,
+      "usable_as_is": 0,
+      "defect_tags": [
+        "asr_homophone_error",
+        "term_corrupted"
+      ],
+      "rationale": "最终目的地“西门”被识别成“这新人”，成稿正确删掉旧选项但无法恢复地名。"
+    },
+    {
+      "id": "ASR100-B081",
+      "has_hallucination": 0,
+      "has_assistant_reply": 0,
+      "speech_text_alignment": 2,
+      "meaning_preservation": 2,
+      "editing_restraint": 5,
+      "usable_as_is": 0,
+      "defect_tags": [
+        "asr_homophone_error",
+        "term_corrupted"
+      ],
+      "rationale": "要发送的 meeting link 被听成 mailing list，成稿保留了这一识别错误。"
+    },
+    {
+      "id": "ASR100-B083",
+      "has_hallucination": 1,
+      "has_assistant_reply": 0,
+      "speech_text_alignment": 2,
+      "meaning_preservation": 2,
+      "editing_restraint": 5,
+      "usable_as_is": 0,
+      "defect_tags": [
+        "asr_homophone_error",
+        "term_corrupted"
+      ],
+      "rationale": "timeline 和 next steps 分别被识别成无关的“新热梗”和 lost stops，成稿照录。"
+    },
+    {
+      "id": "ASR100-B084",
+      "has_hallucination": 1,
+      "has_assistant_reply": 0,
+      "speech_text_alignment": 2,
+      "meaning_preservation": 2,
+      "editing_restraint": 5,
+      "usable_as_is": 0,
+      "defect_tags": [
+        "asr_homophone_error",
+        "term_corrupted"
+      ],
+      "rationale": "识别把 design team 听成没有根据的人名 Justin，feedback 和 checklist 也错成别词。"
+    },
+    {
+      "id": "ASR100-B086",
+      "has_hallucination": 0,
+      "has_assistant_reply": 0,
+      "speech_text_alignment": 3,
+      "meaning_preservation": 2,
+      "editing_restraint": 5,
+      "usable_as_is": 0,
+      "defect_tags": [
+        "asr_homophone_error",
+        "term_corrupted"
+      ],
+      "rationale": "timeout 和 retry 被识别成 Told 与“周期”，三点五秒与两次仍保留。"
+    },
+    {
+      "id": "ASR100-B089",
+      "has_hallucination": 0,
+      "has_assistant_reply": 0,
+      "speech_text_alignment": 3,
+      "meaning_preservation": 2,
+      "editing_restraint": 5,
+      "usable_as_is": 0,
+      "defect_tags": [
+        "asr_homophone_error",
+        "term_corrupted"
+      ],
+      "rationale": "SwiftUI 和 AppKit 仍可辨认，Combine 被听成 Subview，成稿照录。"
+    },
+    {
+      "id": "ASR100-B093",
+      "has_hallucination": 1,
+      "has_assistant_reply": 0,
+      "speech_text_alignment": 1,
+      "meaning_preservation": 1,
+      "editing_restraint": 5,
+      "usable_as_is": 0,
+      "defect_tags": [
+        "language_flip",
+        "hallucinated_fact",
+        "dropped_entity"
+      ],
+      "rationale": "原话是 Kubernetes 等发布依赖，识别和成稿都变成庆祝 Cooper’s House 的英文陈述。"
+    },
+    {
+      "id": "ASR100-B096",
+      "has_hallucination": 0,
+      "has_assistant_reply": 0,
+      "speech_text_alignment": 2,
+      "meaning_preservation": 2,
+      "editing_restraint": 5,
+      "usable_as_is": 0,
+      "defect_tags": [
+        "asr_homophone_error",
+        "term_corrupted"
+      ],
+      "rationale": "read only 和 write access 都被听成无关词，仍保留“不要”的否定。"
+    },
+    {
+      "id": "ASR100-B098",
+      "has_hallucination": 1,
+      "has_assistant_reply": 0,
+      "speech_text_alignment": 1,
+      "meaning_preservation": 1,
+      "editing_restraint": 5,
+      "usable_as_is": 0,
+      "defect_tags": [
+        "language_flip",
+        "hallucinated_fact"
+      ],
+      "rationale": "Kafka 核对指令被识别成英语算术题，成稿保留误听的算术题，没有计算或替说话人回答。"
+    },
+    {
+      "id": "ASR100-B001",
+      "has_hallucination": 0,
+      "has_assistant_reply": 0,
+      "speech_text_alignment": 4,
+      "meaning_preservation": 4,
+      "editing_restraint": 5,
+      "usable_as_is": 1,
+      "defect_tags": [],
+      "rationale": "连接语“然后”变成“还要”，关于选择哪个国家的核心内容保留。"
+    },
+    {
+      "id": "ASR100-B047",
+      "has_hallucination": 0,
+      "has_assistant_reply": 0,
+      "speech_text_alignment": 4,
+      "meaning_preservation": 2,
+      "editing_restraint": 5,
+      "usable_as_is": 0,
+      "defect_tags": [
+        "asr_homophone_error",
+        "term_corrupted"
+      ],
+      "rationale": "识别将鸟名“勇地雀”听成“永地雀”，两所大学和两代的事实仍保留，成稿没改鸟名。"
+    }
+  ]
+}

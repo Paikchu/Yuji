@@ -1,0 +1,112 @@
+{"frames": 44800, "parts": [{"end": 44800, "polledAt": 44800, "start": 0, "reason": "tail"}], "id": "B001"}
+{"frames": 33280, "id": "B002", "parts": [{"reason": "tail", "start": 0, "end": 33280, "polledAt": 33280}]}
+{"frames": 38400, "id": "B003", "parts": [{"reason": "tail", "start": 0, "end": 38400, "polledAt": 38400}]}
+{"frames": 37760, "id": "B004", "parts": [{"end": 37760, "start": 0, "reason": "tail", "polledAt": 37760}]}
+{"id": "B005", "frames": 28479, "parts": [{"reason": "tail", "polledAt": 28479, "start": 0, "end": 28479}]}
+{"id": "B006", "frames": 83520, "parts": [{"reason": "tail", "polledAt": 83520, "start": 0, "end": 83520}]}
+{"id": "B007", "frames": 74560, "parts": [{"reason": "tail", "polledAt": 74560, "start": 0, "end": 74560}]}
+{"id": "B008", "frames": 86400, "parts": [{"reason": "tail", "polledAt": 86400, "start": 0, "end": 86400}]}
+{"id": "B009", "frames": 98559, "parts": [{"reason": "tail", "polledAt": 98559, "start": 0, "end": 98559}]}
+{"id": "B010", "frames": 94883, "parts": [{"reason": "tail", "polledAt": 94883, "start": 0, "end": 94883}]}
+{"id": "B011", "frames": 32960, "parts": [{"reason": "tail", "polledAt": 32960, "start": 0, "end": 32960}]}
+{"id": "B012", "frames": 32000, "parts": [{"reason": "tail", "polledAt": 32000, "start": 0, "end": 32000}]}
+{"id": "B013", "frames": 61760, "parts": [{"reason": "tail", "polledAt": 61760, "start": 0, "end": 61760}]}
+{"id": "B014", "frames": 41280, "parts": [{"reason": "tail", "polledAt": 41280, "start": 0, "end": 41280}]}
+{"id": "B015", "frames": 37760, "parts": [{"reason": "tail", "polledAt": 37760, "start": 0, "end": 37760}]}
+{"id": "B016", "frames": 62080, "parts": [{"reason": "tail", "polledAt": 62080, "start": 0, "end": 62080}]}
+{"id": "B017", "frames": 48000, "parts": [{"reason": "tail", "polledAt": 48000, "start": 0, "end": 48000}]}
+{"id": "B018", "frames": 53924, "parts": [{"reason": "tail", "polledAt": 53924, "start": 0, "end": 53924}]}
+{"id": "B019", "frames": 44160, "parts": [{"reason": "tail", "polledAt": 44160, "start": 0, "end": 44160}]}
+{"id": "B020", "frames": 53440, "parts": [{"reason": "tail", "polledAt": 53440, "start": 0, "end": 53440}]}
+{"id": "B021", "frames": 67200, "parts": [{"reason": "tail", "polledAt": 67200, "start": 0, "end": 67200}]}
+{"id": "B022", "frames": 68960, "parts": [{"reason": "tail", "polledAt": 68960, "start": 0, "end": 68960}]}
+{"id": "B023", "frames": 88320, "parts": [{"reason": "tail", "polledAt": 88320, "start": 0, "end": 88320}]}
+{"id": "B024", "frames": 108799, "parts": [{"reason": "pause", "polledAt": 94400, "start": 0, "end": 91200}, {"reason": "tail", "polledAt": 108799, "start": 92800, "end": 108799}]}
+{"id": "B025", "frames": 126720, "parts": [{"reason": "tail", "polledAt": 126720, "start": 0, "end": 126720}]}
+{"id": "B026", "frames": 109920, "parts": [{"reason": "tail", "polledAt": 109920, "start": 0, "end": 109920}]}
+{"id": "B027", "frames": 125440, "parts": [{"reason": "tail", "polledAt": 125440, "start": 0, "end": 125440}]}
+{"id": "B028", "frames": 69760, "parts": [{"reason": "tail", "polledAt": 69760, "start": 0, "end": 69760}]}
+{"id": "B029", "frames": 92160, "parts": [{"reason": "tail", "polledAt": 92160, "start": 0, "end": 92160}]}
+{"id": "B030", "frames": 88481, "parts": [{"reason": "tail", "polledAt": 88481, "start": 0, "end": 88481}]}
+{"id": "B031", "frames": 133120, "parts": [{"reason": "tail", "polledAt": 133120, "start": 0, "end": 133120}]}
+{"id": "B032", "frames": 135680, "parts": [{"reason": "tail", "polledAt": 135680, "start": 0, "end": 135680}]}
+{"id": "B033", "frames": 158400, "parts": [{"reason": "tail", "polledAt": 158400, "start": 0, "end": 158400}]}
+{"id": "B034", "frames": 142400, "parts": [{"reason": "tail", "polledAt": 142400, "start": 0, "end": 142400}]}
+{"id": "B035", "frames": 179200, "parts": [{"reason": "tail", "polledAt": 179200, "start": 0, "end": 179200}]}
+{"id": "B036", "frames": 110400, "parts": [{"reason": "pause", "polledAt": 105600, "start": 0, "end": 102080}]}
+{"id": "B037", "frames": 104640, "parts": [{"reason": "pause", "polledAt": 96000, "start": 0, "end": 92800}]}
+{"id": "B038", "frames": 77760, "parts": [{"reason": "tail", "polledAt": 77760, "start": 0, "end": 71680}]}
+{"id": "B039", "frames": 116160, "parts": [{"reason": "pause", "polledAt": 94400, "start": 0, "end": 90880}]}
+{"id": "B040", "frames": 76800, "parts": [{"reason": "pause", "polledAt": 75200, "start": 0, "end": 71360}]}
+{"id": "B041", "frames": 278080, "parts": [{"reason": "pause", "polledAt": 222400, "start": 3200, "end": 219200}]}
+{"id": "B042", "frames": 235200, "parts": [{"reason": "pause", "polledAt": 232000, "start": 0, "end": 228800}]}
+{"id": "B043", "frames": 249920, "parts": [{"reason": "pause", "polledAt": 180800, "start": 3200, "end": 176320}, {"reason": "tail", "polledAt": 249920, "start": 176320, "end": 193600}]}
+{"id": "B044", "frames": 167040, "parts": [{"reason": "pause", "polledAt": 164800, "start": 0, "end": 160640}, {"reason": "tail", "polledAt": 167040, "start": 160640, "end": 167040}]}
+{"id": "B045", "frames": 181440, "parts": [{"reason": "pause", "polledAt": 168000, "start": 0, "end": 163840}]}
+{"id": "B046", "frames": 309440, "parts": [{"reason": "pause", "polledAt": 281600, "start": 3200, "end": 278400}]}
+{"id": "B047", "frames": 331200, "parts": [{"reason": "pause", "polledAt": 328000, "start": 0, "end": 324160}]}
+{"id": "B048", "frames": 288320, "parts": [{"reason": "pause", "polledAt": 256000, "start": 3200, "end": 252480}, {"reason": "tail", "polledAt": 288320, "start": 254400, "end": 274880}]}
+{"id": "B049", "frames": 337920, "parts": [{"reason": "pause", "polledAt": 336000, "start": 0, "end": 331840}]}
+{"id": "B050", "frames": 323520, "parts": [{"reason": "pause", "polledAt": 225600, "start": 4800, "end": 222080}, {"reason": "tail", "polledAt": 323520, "start": 230400, "end": 269120}]}
+{"id": "B051", "frames": 33280, "parts": [{"reason": "tail", "polledAt": 33280, "start": 0, "end": 33280}]}
+{"id": "B052", "frames": 74560, "parts": [{"reason": "tail", "polledAt": 74560, "start": 0, "end": 74560}]}
+{"id": "B053", "frames": 104640, "parts": [{"reason": "tail", "polledAt": 104640, "start": 0, "end": 92800}]}
+{"id": "B054", "frames": 249920, "parts": [{"reason": "pause", "polledAt": 179200, "start": 0, "end": 176000}]}
+{"id": "B055", "frames": 288320, "parts": [{"reason": "pause", "polledAt": 254400, "start": 0, "end": 250240}, {"reason": "tail", "polledAt": 288320, "start": 254400, "end": 274560}]}
+{"id": "B056", "frames": 61760, "parts": [{"reason": "tail", "polledAt": 61760, "start": 0, "end": 61760}]}
+{"id": "B057", "frames": 48000, "parts": [{"reason": "tail", "polledAt": 48000, "start": 0, "end": 48000}]}
+{"id": "B058", "frames": 88320, "parts": [{"reason": "tail", "polledAt": 88320, "start": 0, "end": 88320}]}
+{"id": "B059", "frames": 92160, "parts": [{"reason": "tail", "polledAt": 92160, "start": 0, "end": 92160}]}
+{"id": "B060", "frames": 142400, "parts": [{"reason": "tail", "polledAt": 142400, "start": 0, "end": 142400}]}
+{"id": "B061", "frames": 17173, "parts": [{"reason": "tail", "polledAt": 17173, "start": 0, "end": 17173}]}
+{"id": "B062", "frames": 37252, "parts": [{"reason": "tail", "polledAt": 37252, "start": 0, "end": 34880}]}
+{"id": "B063", "frames": 67591, "parts": [{"reason": "tail", "polledAt": 67591, "start": 0, "end": 65280}]}
+{"id": "B064", "frames": 81383, "parts": [{"reason": "tail", "polledAt": 81383, "start": 0, "end": 81383}]}
+{"id": "B065", "frames": 70367, "parts": [{"reason": "tail", "polledAt": 70367, "start": 0, "end": 67840}]}
+{"id": "B066", "frames": 78047, "parts": [{"reason": "tail", "polledAt": 78047, "start": 0, "end": 75520}]}
+{"id": "B067", "frames": 119682, "parts": [{"reason": "tail", "polledAt": 119682, "start": 0, "end": 119682}]}
+{"id": "B068", "frames": 69720, "parts": [{"reason": "tail", "polledAt": 69720, "start": 0, "end": 67200}]}
+{"id": "B069", "frames": 78875, "parts": [{"reason": "tail", "polledAt": 78875, "start": 0, "end": 76480}]}
+{"id": "B070", "frames": 72563, "parts": [{"reason": "tail", "polledAt": 72563, "start": 0, "end": 72563}]}
+{"id": "B071", "frames": 73325, "parts": [{"reason": "tail", "polledAt": 73325, "start": 0, "end": 71040}]}
+{"id": "B072", "frames": 64541, "parts": [{"reason": "tail", "polledAt": 64541, "start": 0, "end": 62080}]}
+{"id": "B073", "frames": 80552, "parts": [{"reason": "tail", "polledAt": 80552, "start": 0, "end": 80552}]}
+{"id": "B074", "frames": 56954, "parts": [{"reason": "tail", "polledAt": 56954, "start": 0, "end": 54400}]}
+{"id": "B075", "frames": 71202, "parts": [{"reason": "tail", "polledAt": 71202, "start": 0, "end": 68800}]}
+{"id": "B076", "frames": 72200, "parts": [{"reason": "tail", "polledAt": 72200, "start": 0, "end": 72200}]}
+{"id": "B077", "frames": 73053, "parts": [{"reason": "tail", "polledAt": 73053, "start": 0, "end": 72960}]}
+{"id": "B078", "frames": 68427, "parts": [{"reason": "tail", "polledAt": 68427, "start": 0, "end": 68160}]}
+{"id": "B079", "frames": 494018, "parts": [{"reason": "tail", "polledAt": 494018, "start": 0, "end": 494018}]}
+{"id": "B080", "frames": 1071625, "parts": [{"reason": "pause", "polledAt": 217600, "start": 0, "end": 213120}, {"reason": "pause", "polledAt": 387200, "start": 213120, "end": 383040}, {"reason": "pause", "polledAt": 582400, "start": 383040, "end": 578240}, {"reason": "pause", "polledAt": 715200, "start": 578240, "end": 711680}, {"reason": "pause", "polledAt": 884800, "start": 711680, "end": 880320}, {"reason": "tail", "polledAt": 1071625, "start": 880320, "end": 1068160}]}
+{"id": "B081", "frames": 34107, "parts": [{"reason": "tail", "polledAt": 34107, "start": 0, "end": 31680}]}
+{"id": "B082", "frames": 33499, "parts": [{"reason": "tail", "polledAt": 33499, "start": 0, "end": 33499}]}
+{"id": "B083", "frames": 69719, "parts": [{"reason": "tail", "polledAt": 69719, "start": 0, "end": 66560}]}
+{"id": "B084", "frames": 77674, "parts": [{"reason": "tail", "polledAt": 77674, "start": 0, "end": 74240}]}
+{"id": "B085", "frames": 71011, "parts": [{"reason": "tail", "polledAt": 71011, "start": 0, "end": 71011}]}
+{"id": "B086", "frames": 72030, "parts": [{"reason": "tail", "polledAt": 72030, "start": 0, "end": 69760}]}
+{"id": "B087", "frames": 93032, "parts": [{"reason": "tail", "polledAt": 93032, "start": 0, "end": 90560}]}
+{"id": "B088", "frames": 110526, "parts": [{"reason": "tail", "polledAt": 110526, "start": 0, "end": 110526}]}
+{"id": "B089", "frames": 92012, "parts": [{"reason": "tail", "polledAt": 92012, "start": 0, "end": 89600}]}
+{"id": "B090", "frames": 81835, "parts": [{"reason": "tail", "polledAt": 81835, "start": 0, "end": 79360}]}
+{"id": "B091", "frames": 111035, "parts": [{"reason": "tail", "polledAt": 111035, "start": 0, "end": 111035}]}
+{"id": "B092", "frames": 73145, "parts": [{"reason": "tail", "polledAt": 73145, "start": 0, "end": 70720}]}
+{"id": "B093", "frames": 59822, "parts": [{"reason": "tail", "polledAt": 59822, "start": 0, "end": 56960}]}
+{"id": "B094", "frames": 124899, "parts": [{"reason": "tail", "polledAt": 124899, "start": 0, "end": 124899}]}
+{"id": "B095", "frames": 62600, "parts": [{"reason": "tail", "polledAt": 62600, "start": 0, "end": 59520}]}
+{"id": "B096", "frames": 74065, "parts": [{"reason": "tail", "polledAt": 74065, "start": 0, "end": 71040}]}
+{"id": "B097", "frames": 64780, "parts": [{"reason": "tail", "polledAt": 64780, "start": 0, "end": 64780}]}
+{"id": "B098", "frames": 70196, "parts": [{"reason": "tail", "polledAt": 70196, "start": 0, "end": 70080}]}
+{"id": "B099", "frames": 437776, "parts": [{"reason": "pause", "polledAt": 352000, "start": 0, "end": 351360}, {"reason": "tail", "polledAt": 437776, "start": 351360, "end": 435200}]}
+{"id": "B100", "frames": 1050903, "parts": [{"reason": "pause", "polledAt": 512000, "start": 0, "end": 494880}, {"reason": "pause", "polledAt": 1008000, "start": 494880, "end": 999680}, {"reason": "tail", "polledAt": 1050903, "start": 999680, "end": 1050903}]}
+{"id": "silent-1s", "frames": 16000, "parts": []}
+{"id": "silent-6s", "frames": 96000, "parts": []}
+{"id": "silent-20s", "frames": 320000, "parts": []}
+{"id": "keyboard-first", "frames": 48000, "parts": [{"reason": "tail", "polledAt": 48000, "start": 0, "end": 48000}]}
+{"id": "keyboard-last", "frames": 48000, "parts": [{"reason": "tail", "polledAt": 48000, "start": 0, "end": 48000}]}
+{"id": "keyboard-full", "frames": 127844, "parts": [{"reason": "tail", "polledAt": 127844, "start": 0, "end": 127844}]}
+{"id": "B036-B037-0ms", "frames": 215040, "parts": [{"reason": "pause", "polledAt": 105600, "start": 0, "end": 102080}, {"reason": "pause", "polledAt": 208000, "start": 121600, "end": 204800}]}
+{"id": "B036-B037-800ms", "frames": 227840, "parts": [{"reason": "pause", "polledAt": 105600, "start": 0, "end": 102080}, {"reason": "pause", "polledAt": 220800, "start": 134400, "end": 217600}]}
+{"id": "B041-B044-0ms", "frames": 445120, "parts": [{"reason": "pause", "polledAt": 222400, "start": 3200, "end": 219200}, {"reason": "pause", "polledAt": 443200, "start": 276800, "end": 438720}, {"reason": "tail", "polledAt": 445120, "start": 438720, "end": 445120}]}
+{"id": "B041-B044-800ms", "frames": 457920, "parts": [{"reason": "pause", "polledAt": 222400, "start": 3200, "end": 219200}, {"reason": "pause", "polledAt": 456000, "start": 289600, "end": 451520}, {"reason": "tail", "polledAt": 457920, "start": 451520, "end": 457920}]}
+{"id": "B046-B048-0ms", "frames": 597760, "parts": [{"reason": "pause", "polledAt": 281600, "start": 3200, "end": 278400}, {"reason": "pause", "polledAt": 566400, "start": 312000, "end": 561920}, {"reason": "tail", "polledAt": 597760, "start": 564800, "end": 584320}]}
+{"id": "B046-B048-800ms", "frames": 610560, "parts": [{"reason": "pause", "polledAt": 281600, "start": 3200, "end": 278400}, {"reason": "pause", "polledAt": 579200, "start": 324800, "end": 574720}, {"reason": "tail", "polledAt": 610560, "start": 577600, "end": 597120}]}
