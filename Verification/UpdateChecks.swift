@@ -1,4 +1,4 @@
-// swiftc -parse-as-library Sources/UpdateModels.swift Verification/UpdateChecks.swift -o /tmp/YujiUpdateChecks
+// swiftc -parse-as-library Sources/ModelInventory.swift Verification/LegacyUpdater.swift Verification/UpdateChecks.swift -o /tmp/YujiUpdateChecks
 import CryptoKit
 import Foundation
 
@@ -71,7 +71,9 @@ final class BrokenConnection: URLProtocol {
     } catch let e as VoiceError where e.message.contains("签名") {
       print("PASS tampered signature rejected")
     }
-    let store = UpdateModels(directory: folder)
+    let sessionConfig = URLSessionConfiguration.ephemeral
+    sessionConfig.protocolClasses = [BrokenConnection.self]
+    let store = UpdateModels(directory: folder, network: URLSession(configuration: sessionConfig))
     let installed = try await store.prepare(
       data, source: source, release: valid.release, approve: { _ in false }, status: { _ in })
     try require(
@@ -92,12 +94,9 @@ final class BrokenConnection: URLProtocol {
     try require(
       fm.fileExists(atPath: installed.appendingPathComponent(names[0]).path),
       "previous model survives cancellation")
-    let sessionConfig = URLSessionConfiguration.ephemeral
-    sessionConfig.protocolClasses = [BrokenConnection.self]
-    let broken = UpdateModels(directory: folder, network: URLSession(configuration: sessionConfig))
     let changedData = try manifest(changed)
     do {
-      _ = try await broken.prepare(
+      _ = try await store.prepare(
         changedData, source: installed, release: valid.release, approve: { _ in true },
         status: { _ in })
       throw VoiceError("interrupted transfer installed")

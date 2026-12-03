@@ -228,8 +228,16 @@ struct ModelAsset {
 }
 
 actor ModelInstaller {
+  private static let network: URLSession = {
+    let config = URLSessionConfiguration.ephemeral
+    config.requestCachePolicy = .reloadIgnoringLocalCacheData
+    config.httpShouldSetCookies = false
+    config.timeoutIntervalForRequest = 30
+    return URLSession(configuration: config)
+  }()
+
   private let fm = FileManager.default
-  private let network = UpdateNetwork.session
+
   private func checkDownload(_ response: URLResponse) throws {
     let http = response as? HTTPURLResponse
     if let http, http.statusCode == 429 { throw DownloadRateLimit(http) }
@@ -278,7 +286,7 @@ actor ModelInstaller {
     }
     let api = URL(
       string: "https://huggingface.co/api/models/\(repo)/revision/\(version)?blobs=true")!
-    let (data, response) = try await network.data(from: api)
+    let (data, response) = try await Self.network.data(from: api)
     try checkDownload(response)
     let snapshot = try JSONDecoder().decode(HubSnapshot.self, from: data)
     guard snapshot.sha == version else { throw VoiceError("仓库返回的版本与清单不一致。") }

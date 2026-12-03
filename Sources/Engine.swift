@@ -45,7 +45,7 @@ actor SpeechEngine {
     }
   }
   func warm() async throws {
-    try await MLXExecutor.shared.run(priority: .high) {
+    try await MLXExecutor.shared.run {
       _ = try await self.model()
     }
   }
@@ -71,7 +71,7 @@ actor SpeechEngine {
         classifierSeconds: now() - start, queueSeconds: 0, decoderSeconds: 0)
     }
     let classified = now()
-    return try await MLXExecutor.shared.run(priority: .high) {
+    return try await MLXExecutor.shared.run {
       let acquired = now()
       let m = try await self.model()
       let output = try m.generateSingleChunk(
@@ -165,7 +165,7 @@ actor Writer {
     }
   }
   func warm() async throws {
-    try await MLXExecutor.shared.run(priority: .high) {
+    try await MLXExecutor.shared.run {
       _ = try await self.container()
     }
   }
@@ -177,10 +177,9 @@ actor Writer {
   }
 
   private func complete(
-    _ text: String, _ instructions: String, maxTokens: Int? = nil, priority: MLXPriority = .high,
-    fixedSystemPrompt: Bool = false
+    _ text: String, _ instructions: String, maxTokens: Int? = nil, fixedSystemPrompt: Bool = false
   ) async throws -> String {
-    try await MLXExecutor.shared.run(priority: priority) {
+    try await MLXExecutor.shared.run {
       let model = try await self.container()
       let parameters = GenerateParameters(maxTokens: maxTokens ?? min(8192, max(128, text.utf8.count * 2)), temperature: 0)
       let response: String
@@ -305,7 +304,7 @@ actor Writer {
           "Bring a dozen, wait, bring half a dozen." → 1
           "不是下雨，是下雪。" → 0
           "去西站，哦我说错了，去南站。" → 1
-          """, maxTokens: 2, priority: .high, fixedSystemPrompt: true)
+          """, maxTokens: 2, fixedSystemPrompt: true)
       if decision == "0" { return segment.text }
     }
     let prompt = """
@@ -319,8 +318,8 @@ actor Writer {
       "不是前台，是后门，后门。" → 不是前台，是后门。
       """
     let limit = min(4096, max(64, Int(Double(segment.text.count) * 1.5) + 40))
-    let edited = try await complete(quoted, prompt + preferences, maxTokens: limit, priority: .high,
-      fixedSystemPrompt: preferences.isEmpty)
+    let edited = try await complete(
+      quoted, prompt + preferences, maxTokens: limit, fixedSystemPrompt: preferences.isEmpty)
     return DictationFidelity.accept(edited, source: segment.text, hints: hints)
   }
 

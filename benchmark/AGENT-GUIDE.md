@@ -74,8 +74,9 @@
 "dist/语记.app/Contents/MacOS/Yuji" --check-learning "$(mktemp -d)"
 "dist/语记.app/Contents/MacOS/Yuji" --check-skill-matching Verification/SkillMatching.json
 
-# 3. 独立更新与下载单测
-swiftc -O -parse-as-library Sources/UpdateModels.swift Verification/UpdateChecks.swift -o /tmp/YujiUpdateChecks && /tmp/YujiUpdateChecks
+# 3. 旧更新兼容性与模型下载检查
+swiftc -O -parse-as-library Sources/ModelInventory.swift Verification/LegacyUpdater.swift \
+  Verification/UpdateChecks.swift -o /tmp/YujiUpdateChecks && /tmp/YujiUpdateChecks
 swiftc -parse-as-library Sources/ModelDownload.swift Sources/NetworkRecovery.swift Verification/ModelDownloadChecks.swift -o /tmp/YujiDownloadChecks && /tmp/YujiDownloadChecks
 ```
 

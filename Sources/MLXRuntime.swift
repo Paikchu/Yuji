@@ -1,10 +1,6 @@
 import Foundation
 import MLX
 
-enum MLXPriority: Sendable {
-  case high, background
-}
-
 struct MemoryProfile: Sendable {
   let physicalBytes: Int
   let cacheLimitBytes: Int
@@ -40,47 +36,39 @@ struct MemoryProfile: Sendable {
 actor MLXExecutor {
   static let shared = MLXExecutor()
   private var busy = false
-  private var waiters:
-    [(priority: MLXPriority, seq: UInt64, continuation: CheckedContinuation<Void, Error>)] = []
-  private var sequence: UInt64 = 0
+  private var waiters: [(id: UInt64, continuation: CheckedContinuation<Void, Error>)] = []
+  private var nextWaiterID: UInt64 = 0
 
-  func run<T: Sendable>(
-    priority: MLXPriority = .high,
-    clearCacheAfter: Bool = false,
-    _ work: @Sendable () async throws -> T
-  ) async throws -> T {
+  func run<T: Sendable>(_ work: @Sendable () async throws -> T) async throws -> T {
     MemoryProfile.ensureApplied()
     try Task.checkCancellation()
     if busy {
-      sequence &+= 1
-      let seq = sequence
+      let id = nextWaiterID
+      nextWaiterID &+= 1
       try await withTaskCancellationHandler {
         try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
           if Task.isCancelled { continuation.resume(throwing: CancellationError()) }
-          else { waiters.append((priority, seq, continuation)) }
+          else { waiters.append((id, continuation)) }
         }
       } onCancel: {
-        Task { await self.cancelWaiter(seq) }
+        Task { await self.cancelWaiter(id) }
       }
     } else {
       busy = true
     }
     defer {
-      if clearCacheAfter { GPU.clearCache() }
       if waiters.isEmpty {
         busy = false
       } else {
-        let index = waiters.firstIndex { $0.priority == .high } ?? waiters.startIndex
-        let next = waiters.remove(at: index)
-        next.continuation.resume()
+        waiters.removeFirst().continuation.resume()
       }
     }
     try Task.checkCancellation()
     return try await work()
   }
 
-  private func cancelWaiter(_ seq: UInt64) {
-    if let index = waiters.firstIndex(where: { $0.seq == seq }) {
+  private func cancelWaiter(_ id: UInt64) {
+    if let index = waiters.firstIndex(where: { $0.id == id }) {
       waiters.remove(at: index).continuation.resume(throwing: CancellationError())
     }
   }

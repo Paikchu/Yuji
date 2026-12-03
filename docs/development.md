@@ -80,6 +80,13 @@ DMG 和程序更新 ZIP 均不包含模型权重。语记从 1.0.14 起直接检
 
 Sparkle 固定版本及依赖见 Package.resolved。代码中只保留更新公钥 SUPublicEDKey。发布私钥由仓库的 YUJI_UPDATE_SIGNING_KEY Actions Secret 提供，本机备份保存在登录钥匙串的 Paikchu.Yuji.update-signing 条目。更新密钥与 Apple Developer ID 是两种不同的签名。维护同一更新渠道时应持续使用相同的私钥。仓库里不保存密钥导出或临时签名文件。
 
-离线回归可用 swiftc -O -parse-as-library Sources/UpdateModels.swift Verification/UpdateChecks.swift -o /tmp/YujiUpdateChecks 编译并执行。检查覆盖目录签名、版本比较、模型迁移、取消、下载中断与无效清单。签名校验和正式应用的升级测试应同时运行。
+旧客户端兼容性检查覆盖清单签名、版本比较、模型迁移、取消、下载中断与无效清单。可在本地编译并运行。
+
+```bash
+swiftc -O -parse-as-library Sources/ModelInventory.swift Verification/LegacyUpdater.swift \
+  Verification/UpdateChecks.swift -o /tmp/YujiUpdateChecks && /tmp/YujiUpdateChecks
+```
+
+正式应用还应验证 Sparkle 升级流程。
 
 模型下载续传可用 swiftc -parse-as-library Sources/ModelDownload.swift Sources/NetworkRecovery.swift Verification/ModelDownloadChecks.swift -o /tmp/YujiDownloadChecks 编译并执行。检查覆盖中断字节保留、Range 续传、不支持 Range 的服务器、完整部分文件复用、进度上报、校验失败丢弃、网络错误分类、服务端临时错误恢复和等待取消。

@@ -33,86 +33,13 @@ struct UpdateCatalog: Decodable {
   }
 }
 
-enum UpdateNetwork {
-  static let session: URLSession = {
-    let config = URLSessionConfiguration.ephemeral
-    config.requestCachePolicy = .reloadIgnoringLocalCacheData
-    config.httpShouldSetCookies = false
-    config.timeoutIntervalForRequest = 30
-    return URLSession(configuration: config)
-  }()
-  static func check(_ response: URLResponse) throws {
-    guard let http = response as? HTTPURLResponse, http.statusCode == 200,
-      http.url?.scheme == "https"
-    else { throw VoiceError("未能获取更新文件，请稍后重试。") }
-  }
-}
-
-struct ModelInventory: Decodable {
-  struct File: Decodable {
-    let path: String
-    let sha256: String
-    let bytes: Int64
-    let url: URL?
-  }
-  let schema: Int
-  let files: [File]
-  static func read(_ data: Data) throws -> Self {
-    let manifest = try JSONDecoder().decode(Self.self, from: data)
-    let paths = Set(manifest.files.map(\.path))
-    guard manifest.schema == 1, paths.count == manifest.files.count,
-      paths.isSuperset(of: [
-        "Speech/model.safetensors", "Writer/model.safetensors", "Speech/tokenizer.json",
-        "Writer/tokenizer.json",
-      ]),
-      manifest.files.allSatisfy({ file in
-        file.bytes >= 0
-          && file.path.range(
-            of: #"^(Speech|Writer)/[A-Za-z0-9][A-Za-z0-9._-]*$"#, options: .regularExpression)
-            != nil
-          && file.sha256.range(of: #"^[a-f0-9]{64}$"#, options: .regularExpression) != nil
-          && (file.url.map { $0.scheme == "https" && $0.host == "huggingface.co" }
-            ?? (file.path == "Speech/tokenizer.json"))
-      })
-    else { throw VoiceError("模型清单不完整。") }
-    return manifest
-  }
-}
-
-private func hexDigest(_ digest: SHA256.Digest) -> String {
-  digest.map { String(format: "%02x", $0) }.joined()
-}
-enum ModelLocation {
-  static var root: URL {
-    FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-      .appendingPathComponent("Yuji/ModelSets", isDirectory: true)
-  }
-  static func store(_ manifest: Data, under directory: URL = root) -> URL {
-    directory.appendingPathComponent(hexDigest(SHA256.hash(data: manifest)), isDirectory: true)
-  }
-  static func active(in bundle: Bundle = .main) -> URL {
-    let res = bundle.resourceURL!
-    let included = res.appendingPathComponent("Models", isDirectory: true)
-    if FileManager.default.fileExists(
-      atPath: included.appendingPathComponent("Speech/model.safetensors").path)
-    {
-      return included
-    }
-    guard let data = try? Data(contentsOf: res.appendingPathComponent("YujiModels.json")) else {
-      return included
-    }
-    return store(data)
-  }
-}
-
 /// A complete model set is published atomically. The currently running engine
 /// keeps its old set even when a download fails or a newer set is prepared.
 actor UpdateModels {
-  static let shared = UpdateModels()
   private let fm = FileManager.default
   private let directory: URL
   private let network: URLSession
-  init(directory: URL = ModelLocation.root, network: URLSession = UpdateNetwork.session) {
+  init(directory: URL, network: URLSession) {
     self.directory = directory
     self.network = network
   }
@@ -172,7 +99,9 @@ actor UpdateModels {
         let remote = file.url ?? release.appendingPathComponent("Yuji-speech-tokenizer.json")
         let (download, response) = try await network.download(from: remote)
         defer { try? fm.removeItem(at: download) }
-        try UpdateNetwork.check(response)
+        guard let http = response as? HTTPURLResponse, http.statusCode == 200,
+          http.url?.scheme == "https"
+        else { throw VoiceError("未能获取更新文件，请稍后重试。") }
         guard try matches(download, file) else { throw VoiceError("下载的模型校验失败，原版本仍可使用。") }
         try fm.moveItem(at: download, to: dest)
       }
