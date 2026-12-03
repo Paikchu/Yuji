@@ -7,7 +7,7 @@
 完整验收使用 Apple Silicon Mac、Xcode、已安装的两组语记模型和本机辅助功能权限。测试会临时打开专用原生编辑器。实时复放使用隔离的空词库和固定音频。以下命令从仓库根目录执行。
 
 ~~~sh
-uv run --python 3.12.12 Verification/ASR100/retest.py --app "/Applications/语记.app" --full
+uv run --python 3.12.12 benchmark/ASR100/retest.py --app "/Applications/语记.app" --full
 ~~~
 
 首次实时复放从 App 对应的 Git 发布标签构建带计时的 Release 探针。可传入 `--packages .build-local/packages` 复用已解析的 Xcode 源包。项目内已验证 v1.0.13 的观测点。新版本源码接口变化时需核对观测点与正式会话，记录新指纹。普通文件功能回归可省略 `--full`。
@@ -22,8 +22,8 @@ uv run --python 3.12.12 Verification/ASR100/retest.py --app "/Applications/语�
 同机比较按 A1、B1 至 A5、B5 采集。每个子进程结束后核对退出状态和 100 行结果，最后用同一评分器重算各轮。
 
 ~~~sh
-uv run --python 3.12.12 --with-requirements Verification/ASR100/requirements.txt \
-  Verification/ASR100/series.py --baseline "/路径/旧版/语记.app" --candidate "/Applications/语记.app" \
+uv run --python 3.12.12 --with-requirements benchmark/ASR100/requirements.txt \
+  benchmark/ASR100/series.py --baseline "/路径/旧版/语记.app" --candidate "/Applications/语记.app" \
   --out .build-local/asr100/series
 ~~~
 
@@ -34,8 +34,8 @@ uv run --python 3.12.12 --with-requirements Verification/ASR100/requirements.txt
 下面的命令按固定哈希从 AISHELL-1 test 的 20 位说话人各取一条真人录音。也可用 `--manifest 私有.jsonl` 导入授权的本地留出集，每行提供 `id, file, sha256, reference, speaker, session, source`。按说话人和会话隔离调参集与私有留出集，填表期间只向审核者提供 `ballot.csv` 和对应录音。公开报告使用已获授权的公开数据。
 
 ~~~sh
-uv run --python 3.12.12 --with pyarrow==20.0.0 --with-requirements Verification/ASR100/requirements.txt \
-  Verification/ASR100/blind.py prepare --aishell .build-local/asr100/v2/aishell-test.parquet \
+uv run --python 3.12.12 --with pyarrow==20.0.0 --with-requirements benchmark/ASR100/requirements.txt \
+  benchmark/ASR100/blind.py prepare --aishell .build-local/asr100/v2/aishell-test.parquet \
   --baseline "/路径/旧版/语记.app" --candidate "/Applications/语记.app" --out .build-local/asr100/review
 ~~~
 
@@ -48,8 +48,8 @@ uv run --python 3.12.12 --with pyarrow==20.0.0 --with-requirements Verification/
 将五轮对比、候选版本的三个辅助测试结果、真人盲审表以及已验证的发行清单交给归档器。它核对程序指纹，并从实测结果生成 Markdown、十轮原始数据压缩包与文件校验清单。
 
 ~~~sh
-uv run --python 3.12.12 --with-requirements Verification/ASR100/requirements.txt \
-  Verification/ASR100/archive.py --series .build-local/asr100/series \
+uv run --python 3.12.12 --with-requirements benchmark/ASR100/requirements.txt \
+  benchmark/ASR100/archive.py --series .build-local/asr100/series \
   --functional 候选结果/functional --interaction 候选结果/interaction \
   --device 候选结果/release-device --blind .build-local/asr100/review \
   --release 对应发行包/release.json --out 新的发布报告目录
@@ -64,10 +64,10 @@ uv run --python 3.12.12 --with-requirements Verification/ASR100/requirements.txt
 从仓库根目录运行以下命令。若尚未检出项目，可先执行 `git clone https://github.com/Paikchu/Yuji.git` 和 `cd Yuji`。
 
 ```sh
-uv run --python 3.12.12 Verification/ASR100/retest.py --app "/Applications/语记.app"
+uv run --python 3.12.12 benchmark/ASR100/retest.py --app "/Applications/语记.app"
 ```
 
-脚本首先读取仓库内的 60 条真人录音及变体，在本机生成余下 40 条固定口述，核对每条 WAV 的 SHA-256，再启动正式 App 的文件听写入口。首次准备得到的 `Verification/ASR100/audio.zip` 可在同机复用。输入准备、算分和导出均在 App 计时窗口之外。默认结果目录为 `.build-local/asr100/runs/<时间戳>/`。终端会打印实际路径。[录音来源与许可](AUDIO-LICENSES.md)
+脚本首先读取仓库内的 60 条真人录音及变体，在本机生成余下 40 条固定口述，核对每条 WAV 的 SHA-256，再启动正式 App 的文件听写入口。首次准备得到的 `benchmark/ASR100/audio.zip` 可在同机复用。输入准备、算分和导出均在 App 计时窗口之外。默认结果目录为 `.build-local/asr100/runs/<时间戳>/`。终端会打印实际路径。[录音来源与许可](AUDIO-LICENSES.md)
 
 ### 复现 2026-12-02 的历史版本
 
@@ -85,7 +85,7 @@ codesign --verify --deep --strict "$release_dir/语记.app"
 复现这次完整的历史记录时，加上 `--chunks` 会在常规听写之后另做一次 v1.0.12 切段复放。普通克隆包含所需的发布提交，浅克隆可先执行 `git fetch origin tag v1.0.12`。
 
 ```sh
-uv run --python 3.12.12 Verification/ASR100/retest.py \
+uv run --python 3.12.12 benchmark/ASR100/retest.py \
   --app ".build-local/asr100/releases/v1.0.12/语记.app" \
   --out .build-local/asr100/runs/reference-01 --chunks
 ```
@@ -110,7 +110,7 @@ uv run --python 3.12.12 Verification/ASR100/retest.py \
 同一台 Mac 上，基线与候选保持相同的供电方式、输入、用例顺序和后台负载。上一节生成了 `reference-01`，以下命令会运行候选并在输出目录保存 `comparison.md`，其中列出四个核心指标的差值、错得更多或更少的句子和新增的关键事实失败项。
 
 ```sh
-uv run --python 3.12.12 Verification/ASR100/retest.py \
+uv run --python 3.12.12 benchmark/ASR100/retest.py \
   --app "/Applications/语记.app" \
   --out .build-local/asr100/runs/candidate-01 \
   --baseline .build-local/asr100/runs/reference-01
@@ -119,8 +119,8 @@ uv run --python 3.12.12 Verification/ASR100/retest.py \
 正式比较版本时，按 A1、B1、A2、B2 的顺序各跑至少五轮，每次用新的 `--out`。先检查新增的术语、数字和否定错误，再看时间、CPU、峰值内存的中位数和范围。多轮已有结果可以一次汇总。下例假设这两个前缀的目录只包含当前待比较的轮次。
 
 ```sh
-uv run --no-project --python 3.12.12 --with-requirements Verification/ASR100/requirements.txt \
-  python Verification/ASR100/compare.py \
+uv run --no-project --python 3.12.12 --with-requirements benchmark/ASR100/requirements.txt \
+  python benchmark/ASR100/compare.py \
   --baseline .build-local/asr100/runs/reference-* \
   --candidate .build-local/asr100/runs/candidate-*
 ```
@@ -129,7 +129,7 @@ uv run --no-project --python 3.12.12 --with-requirements Verification/ASR100/req
 
 ## 4. 把下一次结果记下来
 
-需要入库的正式轮次可以直接指定 `--out Verification/ASR100/runs/<日期>-<版本>-<机型>-<轮次>`。在这个目录添加一页 `report.md`，记录测试目的、App 下载地址和源码提交、实际模型、四项指标、是否 100 条完成，以及值得回听的用例编号。保留机器生成的清单、预测、资源采样、环境和中文 CSV，并在下表追加一行。修改录音或评分口径时另立套件版本，保留旧套件与实测记录的对应关系。
+需要入库的正式轮次可以直接指定 `--out benchmark/ASR100/runs/<日期>-<版本>-<机型>-<轮次>`。在这个目录添加一页 `report.md`，记录测试目的、App 下载地址和源码提交、实际模型、四项指标、是否 100 条完成，以及值得回听的用例编号。保留机器生成的清单、预测、资源采样、环境和中文 CSV，并在下表追加一行。修改录音或评分口径时另立套件版本，保留旧套件与实测记录的对应关系。
 
 | 日期与记录 | App / 硬件 | 完成数 | 原始准确率 | 物理内存峰值 | CPU 秒 | 整轮时长 |
 |---|---|---:|---:|---:|---:|---:|

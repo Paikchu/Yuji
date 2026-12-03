@@ -2,7 +2,7 @@
 
 本指南面向在本地或 CI 中协作的 Coding Agent，用于在不破坏历史基线兼容性与评测探针的前提下，规范编译、运行、校验和记录语记的 Benchmark，并将每一轮的参数与实测结果回填到[版本参数与效果对比总账](COMPARISON.md)。
 
-发版级的 5 轮正式对比与公开归档流程，继续以 [README.md](README.md) 与 [Verification/ASR100/RUNBOOK.md](../../Verification/ASR100/RUNBOOK.md) 为准。
+发版级的 5 轮正式对比与公开归档流程，继续以 [README.md](README.md) 与 [benchmark/ASR100/RUNBOOK.md](ASR100/RUNBOOK.md) 为准。
 
 ---
 
@@ -11,9 +11,9 @@
 开始修改代码或执行评测前，必须确认以下约束未被破坏：
 
 1. **严禁修改冻结的评测脚本与语料清单**
-   以下文件参与 `Verification/ASR100/compare.py` 与 `archive.py` 的摘要/指纹校验，不得改动：
-   - `Verification/ASR100/run.py`、`score.py`、`quality.py`、`intent.json`、`cases.jsonl`、`compare.py`、`functional.py`、`interaction.py`、`probe.c`、`retest.py`、`Segments.swift`
-   - 若仅复现、重算或清理历史脏文件状态，注意不要提交 `Verification/ASR100/baseline-v1.0.12/*.csv` 的 CRLF/LF 行尾变动。
+   以下文件参与 `benchmark/ASR100/compare.py` 与 `archive.py` 的摘要/指纹校验，不得改动：
+   - `benchmark/ASR100/run.py`、`score.py`、`quality.py`、`intent.json`、`cases.jsonl`、`compare.py`、`functional.py`、`interaction.py`、`probe.c`、`retest.py`、`Segments.swift`
+   - 若仅复现、重算或清理历史脏文件状态，注意不要提交 `benchmark/ASR100/baseline-v1.0.12/*.csv` 的 CRLF/LF 行尾变动。
 2. **严禁修改旧版更新兼容清单**
    - `Support/models.lock.json` 与 `Support/YujiModels.json` 用于兼容老版本客户端更新与默认模型读取，不可改动。
 3. **保留全部 10 处源码探针锚点且保持 `count == 1`**
@@ -51,11 +51,11 @@
 ### 2.1 机器与依赖条件
 - **硬件与供电**：Apple Silicon Mac，插交流电，串行执行测试（避免同时运行多个构建或大模型推理争抢 GPU / 内存）。同机比较必须与基线一致，跨机型请新建独立硬件基线。
 - **Python / uv 环境**：
-  - `Verification/ASR100/retest.py` 自带 PEP 723 依赖头，可直接 `uv run --python 3.12.12 Verification/ASR100/retest.py ...`。
+  - `benchmark/ASR100/retest.py` 自带 PEP 723 依赖头，可直接 `uv run --python 3.12.12 benchmark/ASR100/retest.py ...`。
   - 直接运行 `compare.py`、`score.py`、`functional.py`、`series.py` 等脚本时，需显式带上依赖：
     ```bash
     uv run --no-project --python 3.12.12 \
-      --with-requirements Verification/ASR100/requirements.txt \
+      --with-requirements benchmark/ASR100/requirements.txt \
       <脚本与参数>
     ```
 
@@ -109,10 +109,10 @@ PY
 
 ```bash
 RUN_ID="cand-$(date +%Y%m%d-%H%M%S)"
-uv run --python 3.12.12 Verification/ASR100/retest.py \
+uv run --python 3.12.12 benchmark/ASR100/retest.py \
   --app "dist/语记.app" \
   --out ".build-local/asr100/runs/$RUN_ID" \
-  --baseline "Verification/ASR100/runs/2026-12-03-v1.0.13"
+  --baseline "benchmark/ASR100/runs/2026-12-03-v1.0.13"
 ```
 
 重点检查：
@@ -123,7 +123,7 @@ uv run --python 3.12.12 Verification/ASR100/retest.py \
 
 1. **ASCEND 真实自发中英混合对话（1,315 条，空词典）**：
    ```bash
-   uv run --python 3.12.12 Verification/ChineseASR/run.py \
+   uv run --python 3.12.12 benchmark/ChineseASR/run.py \
      --set ascend \
      --app "dist/语记.app" \
      --cache ".build-local/benchmarks/cache" \
@@ -131,13 +131,13 @@ uv run --python 3.12.12 Verification/ASR100/retest.py \
    ```
    同样支持 `--set aishell`（7,176 条）；中断后用同一 `--out` 重跑会自动断点续接。
 2. **Functional（词典提示、+5 dB 键盘干扰、静音/键盘负例、分段接缝）**：
-   注意 `Verification/ASR100/functional.py --source <tag>` 要求：
+   注意 `benchmark/ASR100/functional.py --source <tag>` 要求：
    - App 版本号 `v<CFBundleShortVersionString>` 必须与 `<tag>` 指向同一个 Git Commit；
    - 因此 **已打版或打过临时测试 tag** 后可直接运行：
      ```bash
      uv run --no-project --python 3.12.12 \
-       --with-requirements Verification/ASR100/requirements.txt \
-       Verification/ASR100/functional.py \
+       --with-requirements benchmark/ASR100/requirements.txt \
+       benchmark/ASR100/functional.py \
        --app "dist/语记.app" \
        --source "v<版本tag>" \
        --out ".build-local/asr100/runs/$RUN_ID/functional"
@@ -146,13 +146,13 @@ uv run --python 3.12.12 Verification/ASR100/retest.py \
 
 ### Level 3：发版级五轮交替归档
 
-当准备发布正式版本并写入 `Verification/ASR100/runs/<run_id>/` 与 `Verification/ChineseASR/runs/<run_id>/` 时，严格按 [docs/benchmarks/README.md](README.md) 的五步流程执行（五轮交替 `series.py` + `functional.py` + `interaction.py` + `release_placement.py` + AISHELL-1/ASCEND 全集 + Whisper 对照 + `blind.py` + `archive.py`）。
+当准备发布正式版本并写入 `benchmark/ASR100/runs/<run_id>/` 与 `benchmark/ChineseASR/runs/<run_id>/` 时，严格按 [benchmark/README.md](README.md) 的五步流程执行（五轮交替 `series.py` + `functional.py` + `interaction.py` + `release_placement.py` + AISHELL-1/ASCEND 全集 + Whisper 对照 + `blind.py` + `archive.py`）。
 
 ---
 
 ## 4. 权限与环境边界处理
 
-- `./script/check_input_fields.sh`、`Verification/ASR100/interaction.py` 与 `release_placement.py` 需要运行进程/终端具备 macOS **辅助功能（Accessibility）** 权限（以及对应麦克风权限）。
+- `./script/check_input_fields.sh`、`benchmark/ASR100/interaction.py` 与 `release_placement.py` 需要运行进程/终端具备 macOS **辅助功能（Accessibility）** 权限（以及对应麦克风权限）。
 - 在无 UI 辅助功能授权的终端 / SSH / CI 沙盒环境中运行上述脚本时，常见失败表现包括 `sandbox_extension_issue_file_to_process ... Operation not permitted` 或 `Focus the isolated AcceptanceHost editor first`。
 - **禁止**尝试修改系统权限数据库或伪造焦点通过测试；遇到该边界时，应明确标为「因终端缺少辅助功能权限未执行 / 环境受限跳过」，并在授权终端手工补跑。
 

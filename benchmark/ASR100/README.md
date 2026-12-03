@@ -48,7 +48,7 @@ ASR100 评估一次语记听写能否得到可用成稿，覆盖词典提示、�
 用 Apple Silicon Mac，在语记中准备好两种模型。从仓库根目录执行以下命令，首次会在本机组装固定输入。可选的 `--out` 指向新结果目录，`--baseline` 可在同机对比已完成的基线。[完整步骤、环境检查与归档方法](RUNBOOK.md)
 
 ```sh
-uv run --python 3.12.12 Verification/ASR100/retest.py --app "/Applications/语记.app"
+uv run --python 3.12.12 benchmark/ASR100/retest.py --app "/Applications/语记.app"
 ```
 
 驱动器先核对 100 个 WAV 的 SHA-256、声道、帧数和采样率，再以固定顺序启动一个 App 进程，逐条运行 `--evaluate` 的普通听写模式。每条只传音频、编号、模式与空词典。第一条固定为带改口的 B074。单列这一条，其余 99 条报告进程复用后的分位数。模型文件校验和音频解包在计时前完成，操作系统文件缓存可能已热。两条结果行之间的 CPU 和内存观测包含读下一条音频，第一条窗口还包含程序启动，最后的进程释放只计入整轮。编译采样器、生成音频和算分均在计时外。[运行器](run.py)
@@ -61,7 +61,7 @@ uv run --python 3.12.12 Verification/ASR100/retest.py --app "/Applications/语�
 
 使用复测入口的 `--chunks` 参数可在 v1.0.12 的常规听写后执行上述诊断，并将分段结果纳入中文 CSV。[历史版本复测命令](RUNBOOK.md#复现-2026-12-02-的历史版本)
 
-通过 `python Verification/ASR100/export_cases.py 结果目录` 可以导出 100 行的中文明细表，包含参考原文、真实输出、准确率、耗时、窗口内存峰值和已有的切段结果。
+通过 `python benchmark/ASR100/export_cases.py 结果目录` 可以导出 100 行的中文明细表，包含参考原文、真实输出、准确率、耗时、窗口内存峰值和已有的切段结果。
 
 ## 语记功能回归的初始目标
 

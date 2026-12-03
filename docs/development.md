@@ -43,7 +43,7 @@ App 只打包模型目录、旧版更新清单和语音分词器模板。默认�
 | --check-codex-placement 清单.json 输出.json | 对当前空白 Codex 消息框进行单条音频验收。验证完整文字出现后只删除本次测试内容，记录草稿恢复结果，全程不发送。 |
 | --launch-check 输出.json | 记录菜单栏、热键及权限状态后退出，用于启动计时 |
 
-Benchmark 执行规范与跨版本参数对比总账见 [Benchmark Agent 执行指引](benchmarks/AGENT-GUIDE.md) 与 [版本参数与效果对比总账](benchmarks/COMPARISON.md)。
+Benchmark 执行规范与跨版本参数对比总账见 [Benchmark Agent 执行指引](../benchmark/AGENT-GUIDE.md) 与 [版本参数与效果对比总账](../benchmark/COMPARISON.md)。
 
 开源代码与模型的来源、修改和许可证在仓库的 Support/Notices 及 App 内 Licenses 目录中。
 

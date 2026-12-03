@@ -15,7 +15,7 @@
 
 ~~~sh
 for dataset in ascend aishell; do
-  uv run Verification/ChineseASR/run.py --set "$dataset" \
+  uv run benchmark/ChineseASR/run.py --set "$dataset" \
     --app "/Applications/语记.app" --cache .build-local/chinese-asr \
     --out ".build-local/chinese-asr/results/yuji-$dataset"
 done
@@ -28,7 +28,7 @@ curl -fL --retry 3 \
   https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-base.bin \
   -o .build-local/chinese-asr/ggml-base.bin
 for dataset in ascend aishell; do
-  uv run Verification/ChineseASR/run.py --set "$dataset" --anchor-only \
+  uv run benchmark/ChineseASR/run.py --set "$dataset" --anchor-only \
     --whisper-model .build-local/chinese-asr/ggml-base.bin --cache .build-local/chinese-asr \
     --out ".build-local/chinese-asr/results/whisper-$dataset"
 done
@@ -39,7 +39,7 @@ done
 四个结果目录齐备后，可用以下命令逐条复核预测与官方参考，独立运行 WeNet 命令行，并生成含两个完整测试集和两个配对参照结果的报告。示例使用本次已验证的发行包指纹。
 
 ~~~sh
-uv run Verification/ChineseASR/archive.py --runs .build-local/chinese-asr/results \
-  --cache .build-local/chinese-asr --release Verification/ASR100/runs/2026-12-03-v1.0.13/release.json \
+uv run benchmark/ChineseASR/archive.py --runs .build-local/chinese-asr/results \
+  --cache .build-local/chinese-asr --release benchmark/ASR100/runs/2026-12-03-v1.0.13/release.json \
   --whisper-version "whisper.cpp 1.9.1" --out .build-local/chinese-asr/report/2026-12-03-v1.0.13
 ~~~

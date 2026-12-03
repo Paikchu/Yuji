@@ -88,7 +88,7 @@ def host_app(work):
     (contents/'Info.plist').write_bytes(plistlib.dumps(dict(CFBundleIdentifier='local.yuji.acceptance',
         CFBundleExecutable='AcceptanceHost', CFBundlePackageType='APPL')))
     exe = contents/'MacOS/AcceptanceHost'
-    subprocess.run(['swiftc', ROOT.parent/'AcceptanceHost.swift', '-o',exe],check=True)
+    subprocess.run(['swiftc', ROOT.parents[1]/'Verification/AcceptanceHost.swift', '-o',exe],check=True)
     subprocess.run(['codesign','--force','--sign','-',contents.parent],check=True)
     return exe
 
