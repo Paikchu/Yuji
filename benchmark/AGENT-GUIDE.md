@@ -204,4 +204,16 @@ print({
 PY
 ```
 
-每次将显著变更合入 `main` 并完成评测后，请按 [COMPARISON.md](COMPARISON.md) 末尾规范追加一列新的版本参数与评测结果，便于后续横向与纵向追踪。
+每次将显著变更合入 `main` 并完成评测后，请使用下方命令将新版本一键追加到 [data/benchmarks.json](data/benchmarks.json)，并自动同步刷新交互式对比页面 [index.html](index.html) 与 [COMPARISON.md](COMPARISON.md)：
+
+```bash
+python3 benchmark/build_page.py add \
+  --id "v1.0.14-1.7b" \
+  --name "v1.0.14 (1.7B)" \
+  --commit "$(git rev-parse --short HEAD)" \
+  --model "1.7B" \
+  --rounds "1 轮" \
+  --asr100 ".build-local/asr100/runs/<替换为你的run_id>"
+```
+
+若手动编辑过 [data/benchmarks.json](data/benchmarks.json)，请运行 `python3 benchmark/build_page.py` 重新生成页面，并以 `python3 benchmark/build_page.py validate` 确认同步无误。

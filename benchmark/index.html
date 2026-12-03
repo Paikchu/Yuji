@@ -1,0 +1,1936 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>语记 Benchmark 跨版本对比</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+
+      --bg-page-light: #f6f8f7;
+      --bg-page-dark: #0e1411;
+
+      --surface-light: #ffffff;
+      --surface-dark: #151d19;
+
+      --surface-subtle-light: #eff3f0;
+      --surface-subtle-dark: #1b2520;
+
+      --surface-header-light: #f2f5f3;
+      --surface-header-dark: #18211d;
+
+      --surface-group-light: #e8eeea;
+      --surface-group-dark: #1f2b25;
+
+      --text-light: #141c18;
+      --text-dark: #edf2ef;
+
+      --text-muted-light: #4a5a52;
+      --text-muted-dark: #9cb0a5;
+
+      --border-light: #d7e0da;
+      --border-dark: #2a3831;
+
+      --brand-light: #315e4f;
+      --brand-dark: #57a68a;
+
+      --brand-hover-light: #25493d;
+      --brand-hover-dark: #6bb99e;
+
+      --brand-text-light: #ffffff;
+      --brand-text-dark: #091812;
+
+      --best-bg-light: #dcfce7;
+      --best-bg-dark: #143a29;
+
+      --best-text-light: #14532d;
+      --best-text-dark: #bbf7d0;
+
+      --best-border-light: rgba(22, 163, 74, 0.34);
+      --best-border-dark: rgba(74, 222, 128, 0.38);
+
+      --best-icon-light: #15803d;
+      --best-icon-dark: #4ade80;
+
+      --delta-pos-light: #15803d;
+      --delta-pos-dark: #4ade80;
+      --delta-neg-light: #b91c1c;
+      --delta-neg-dark: #f87171;
+
+      --focus-ring-light: #1f6feb;
+      --focus-ring-dark: #6cb6ff;
+
+      --bg-page: var(--bg-page-light);
+      --surface: var(--surface-light);
+      --surface-subtle: var(--surface-subtle-light);
+      --surface-header: var(--surface-header-light);
+      --surface-group: var(--surface-group-light);
+      --text: var(--text-light);
+      --text-muted: var(--text-muted-light);
+      --border: var(--border-light);
+      --brand: var(--brand-light);
+      --brand-hover: var(--brand-hover-light);
+      --brand-text: var(--brand-text-light);
+      --best-bg: var(--best-bg-light);
+      --best-text: var(--best-text-light);
+      --best-border: var(--best-border-light);
+      --best-icon: var(--best-icon-light);
+      --delta-pos: var(--delta-pos-light);
+      --delta-neg: var(--delta-neg-light);
+      --focus-ring: var(--focus-ring-light);
+
+      --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Segoe UI", sans-serif;
+      --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+
+      --text-sm: 0.8125rem;
+      --text-base: 0.875rem;
+      --text-lg: 1rem;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme="light"]) {
+        --bg-page: var(--bg-page-dark);
+        --surface: var(--surface-dark);
+        --surface-subtle: var(--surface-subtle-dark);
+        --surface-header: var(--surface-header-dark);
+        --surface-group: var(--surface-group-dark);
+        --text: var(--text-dark);
+        --text-muted: var(--text-muted-dark);
+        --border: var(--border-dark);
+        --brand: var(--brand-dark);
+        --brand-hover: var(--brand-hover-dark);
+        --brand-text: var(--brand-text-dark);
+        --best-bg: var(--best-bg-dark);
+        --best-text: var(--best-text-dark);
+        --best-border: var(--best-border-dark);
+        --best-icon: var(--best-icon-dark);
+        --delta-pos: var(--delta-pos-dark);
+        --delta-neg: var(--delta-neg-dark);
+        --focus-ring: var(--focus-ring-dark);
+      }
+    }
+
+    html[data-theme="light"] {
+      color-scheme: light;
+      --bg-page: var(--bg-page-light);
+      --surface: var(--surface-light);
+      --surface-subtle: var(--surface-subtle-light);
+      --surface-header: var(--surface-header-light);
+      --surface-group: var(--surface-group-light);
+      --text: var(--text-light);
+      --text-muted: var(--text-muted-light);
+      --border: var(--border-light);
+      --brand: var(--brand-light);
+      --brand-hover: var(--brand-hover-light);
+      --brand-text: var(--brand-text-light);
+      --best-bg: var(--best-bg-light);
+      --best-text: var(--best-text-light);
+      --best-border: var(--best-border-light);
+      --best-icon: var(--best-icon-light);
+      --delta-pos: var(--delta-pos-light);
+      --delta-neg: var(--delta-neg-light);
+      --focus-ring: var(--focus-ring-light);
+    }
+
+    html[data-theme="dark"] {
+      color-scheme: dark;
+      --bg-page: var(--bg-page-dark);
+      --surface: var(--surface-dark);
+      --surface-subtle: var(--surface-subtle-dark);
+      --surface-header: var(--surface-header-dark);
+      --surface-group: var(--surface-group-dark);
+      --text: var(--text-dark);
+      --text-muted: var(--text-muted-dark);
+      --border: var(--border-dark);
+      --brand: var(--brand-dark);
+      --brand-hover: var(--brand-hover-dark);
+      --brand-text: var(--brand-text-dark);
+      --best-bg: var(--best-bg-dark);
+      --best-text: var(--best-text-dark);
+      --best-border: var(--best-border-dark);
+      --best-icon: var(--best-icon-dark);
+      --delta-pos: var(--delta-pos-dark);
+      --delta-neg: var(--delta-neg-dark);
+      --focus-ring: var(--focus-ring-dark);
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      background-color: var(--bg-page);
+      color: var(--text);
+      font-family: var(--font-sans);
+      font-size: var(--text-base);
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    a {
+      color: var(--brand);
+      text-decoration: none;
+    }
+
+    a:hover {
+      text-decoration: underline;
+    }
+
+    :focus-visible {
+      outline: 2px solid var(--focus-ring);
+      outline-offset: 2px;
+    }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    .page-shell {
+      max-inline-size: 1440px;
+      margin-inline: auto;
+      padding: 1.125rem clamp(1rem, 2.5vw, 2rem) 2.5rem;
+    }
+
+    /* Header */
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      padding-block-end: 0.875rem;
+      border-block-end: 1px solid var(--border);
+    }
+
+    .brand-block {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      min-inline-size: 0;
+    }
+
+    .brand-mark {
+      flex-shrink: 0;
+      inline-size: 34px;
+      block-size: 34px;
+      border-radius: 8px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+    }
+
+    .brand-text {
+      min-inline-size: 0;
+    }
+
+    .brand-text h1 {
+      margin: 0;
+      font-size: clamp(1.25rem, 1.3vw + 0.9rem, 1.5625rem);
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      line-height: 1.25;
+    }
+
+    .brand-text p {
+      margin: 0.125rem 0 0;
+      color: var(--text-muted);
+      font-size: var(--text-sm);
+    }
+
+    .topbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 0.625rem;
+      flex-shrink: 0;
+    }
+
+    .theme-select {
+      appearance: none;
+      background-color: var(--surface);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.4375rem 1.75rem 0.4375rem 0.6875rem;
+      font: inherit;
+      font-size: var(--text-sm);
+      cursor: pointer;
+      background-image: linear-gradient(45deg, transparent 50%, var(--text-muted) 50%),
+        linear-gradient(135deg, var(--text-muted) 50%, transparent 50%);
+      background-position: calc(100% - 14px) 50%, calc(100% - 9px) 50%;
+      background-size: 5px 5px, 5px 5px;
+      background-repeat: no-repeat;
+    }
+
+    .btn-primary {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.375rem;
+      background-color: var(--brand);
+      color: var(--brand-text);
+      border: 1px solid transparent;
+      border-radius: 8px;
+      padding: 0.4375rem 0.875rem;
+      font: inherit;
+      font-size: var(--text-sm);
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .btn-primary:hover {
+      background-color: var(--brand-hover);
+    }
+
+    .btn-secondary {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.375rem;
+      background-color: var(--surface);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.4375rem 0.8125rem;
+      font: inherit;
+      font-size: var(--text-sm);
+      font-weight: 500;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .btn-secondary:hover {
+      background-color: var(--surface-subtle);
+    }
+
+    /* Controls Bar */
+    .controls-section {
+      display: flex;
+      flex-direction: column;
+      gap: 0.75rem;
+      padding-block: 0.875rem;
+      border-block-end: 1px solid var(--border);
+    }
+
+    .controls-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+    }
+
+    .tablist {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.25rem;
+      padding: 0.1875rem;
+      background-color: var(--surface-subtle);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+    }
+
+    .tab-btn {
+      background: transparent;
+      color: var(--text-muted);
+      border: 0;
+      border-radius: 7px;
+      padding: 0.375rem 0.75rem;
+      font: inherit;
+      font-size: var(--text-sm);
+      font-weight: 500;
+      cursor: pointer;
+    }
+
+    .tab-btn:hover {
+      color: var(--text);
+    }
+
+    .tab-btn[aria-selected="true"] {
+      background-color: var(--surface);
+      color: var(--text);
+      font-weight: 600;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+    }
+
+    .filter-group {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.625rem;
+    }
+
+    .search-input {
+      inline-size: 210px;
+      background-color: var(--surface);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.375rem 0.6875rem;
+      font: inherit;
+      font-size: var(--text-sm);
+    }
+
+    .baseline-select {
+      background-color: var(--surface);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.375rem 0.6875rem;
+      font: inherit;
+      font-size: var(--text-sm);
+      cursor: pointer;
+    }
+
+    .toggle-check {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.375rem;
+      font-size: var(--text-sm);
+      color: var(--text);
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .toggle-check input {
+      accent-color: var(--brand);
+      inline-size: 1rem;
+      block-size: 1rem;
+      margin: 0;
+      cursor: pointer;
+    }
+
+    /* Version checkboxes */
+    .version-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .version-bar-label {
+      font-size: var(--text-sm);
+      color: var(--text-muted);
+      font-weight: 500;
+      margin-inline-end: 0.125rem;
+    }
+
+    .version-toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4375rem;
+      padding: 0.3125rem 0.625rem;
+      background-color: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: var(--text-sm);
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .version-toggle:has(input:checked) {
+      border-color: var(--brand);
+      background-color: var(--surface-subtle);
+      font-weight: 500;
+    }
+
+    .version-toggle input {
+      accent-color: var(--brand);
+      margin: 0;
+      cursor: pointer;
+    }
+
+    .version-model {
+      color: var(--text-muted);
+      font-size: var(--text-sm);
+    }
+
+    /* Status & legend strip */
+    .status-strip {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.625rem 1rem;
+      padding-block: 0.625rem;
+      font-size: var(--text-sm);
+      color: var(--text-muted);
+    }
+
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4375rem;
+      color: var(--text);
+    }
+
+    .legend-swatch {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      inline-size: 1.25rem;
+      block-size: 1.25rem;
+      border-radius: 4px;
+      background-color: var(--best-bg);
+      color: var(--best-icon);
+      box-shadow: inset 0 0 0 1px var(--best-border);
+      font-size: var(--text-sm);
+      font-weight: 700;
+    }
+
+    .leader-summary {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.5rem 0.875rem;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .leader-summary strong {
+      color: var(--text);
+      font-weight: 600;
+    }
+
+    .status-hint {
+      color: var(--delta-neg);
+      font-weight: 500;
+    }
+
+    /* Responsive Sticky Matrix */
+    .table-stage {
+      container-type: inline-size;
+      max-inline-size: 100%;
+    }
+
+    .table-wrapper {
+      overflow: auto;
+      max-inline-size: 100%;
+      max-block-size: min(72vh, 840px);
+      background-color: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      scrollbar-color: var(--border) transparent;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: separate;
+      border-spacing: 0;
+      font-variant-numeric: tabular-nums;
+      text-align: left;
+    }
+
+    caption {
+      text-align: left;
+    }
+
+    thead th {
+      position: sticky;
+      inset-block-start: 0;
+      z-index: 3;
+      background-color: var(--surface-header);
+      border-block-end: 1px solid var(--border);
+      border-inline-end: 1px solid var(--border);
+      padding: 0.6875rem 0.875rem;
+      vertical-align: top;
+      font-weight: 600;
+      min-inline-size: 168px;
+    }
+
+    thead th:last-child {
+      border-inline-end: 0;
+    }
+
+    thead th.corner-cell {
+      position: sticky;
+      inset-block-start: 0;
+      inset-inline-start: 0;
+      z-index: 4;
+      background-color: var(--surface-header);
+      min-inline-size: 270px;
+      max-inline-size: 320px;
+    }
+
+    .ver-head-title {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 0.5rem;
+      font-size: var(--text-base);
+      color: var(--text);
+    }
+
+    .ver-head-wins {
+      color: var(--best-icon);
+      font-size: var(--text-sm);
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .ver-head-meta {
+      margin-top: 0.25rem;
+      font-size: var(--text-sm);
+      font-weight: 400;
+      color: var(--text-muted);
+      line-height: 1.35;
+    }
+
+    .ver-commit {
+      font-family: var(--font-mono);
+      font-size: var(--text-sm);
+    }
+
+    /* Group rows */
+    tr.group-row th {
+      background-color: var(--surface-group);
+      color: var(--text);
+      padding: 0.5rem 0.875rem;
+      border-block-end: 1px solid var(--border);
+      font-size: var(--text-sm);
+      font-weight: 700;
+    }
+
+    .group-header-inner {
+      position: sticky;
+      inset-inline-start: 0.875rem;
+      display: inline-flex;
+      align-items: baseline;
+      gap: 0.625rem;
+      white-space: nowrap;
+    }
+
+    .group-desc {
+      font-weight: 400;
+      color: var(--text-muted);
+    }
+
+    /* Metric rows */
+    tbody tr.metric-row th.metric-cell {
+      position: sticky;
+      inset-inline-start: 0;
+      z-index: 2;
+      background-color: var(--surface);
+      border-block-end: 1px solid var(--border);
+      border-inline-end: 1px solid var(--border);
+      padding: 0.5625rem 0.875rem;
+      vertical-align: middle;
+      min-inline-size: 270px;
+      max-inline-size: 320px;
+      font-weight: 500;
+    }
+
+    tbody tr.metric-row:hover th.metric-cell,
+    tbody tr.metric-row:hover td.value-cell:not(.is-best) {
+      background-color: var(--surface-subtle);
+    }
+
+    tbody tr.metric-row:last-child th.metric-cell,
+    tbody tr.metric-row:last-child td.value-cell {
+      border-block-end: 0;
+    }
+
+    .metric-title {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 0.5rem;
+      color: var(--text);
+      font-size: var(--text-base);
+    }
+
+    .metric-dir {
+      flex-shrink: 0;
+      font-size: var(--text-sm);
+      font-weight: 500;
+      color: var(--text-muted);
+    }
+
+    .metric-code {
+      margin-top: 0.125rem;
+      font-family: var(--font-mono);
+      font-size: var(--text-sm);
+      color: var(--text-muted);
+      word-break: break-word;
+    }
+
+    td.value-cell {
+      padding: 0.5625rem 0.875rem;
+      border-block-end: 1px solid var(--border);
+      border-inline-end: 1px solid var(--border);
+      vertical-align: middle;
+      background-color: var(--surface);
+    }
+
+    td.value-cell:last-child {
+      border-inline-end: 0;
+    }
+
+    td.value-cell.is-numeric {
+      text-align: right;
+    }
+
+    td.value-cell.is-text {
+      text-align: left;
+      font-size: var(--text-sm);
+      line-height: 1.45;
+      min-inline-size: 210px;
+      max-inline-size: 300px;
+    }
+
+    /* Best winner cell green highlight */
+    td.value-cell.is-best {
+      background-color: var(--best-bg);
+      color: var(--best-text);
+      box-shadow: inset 0 0 0 1px var(--best-border);
+      font-weight: 600;
+    }
+
+    .cell-main {
+      display: flex;
+      align-items: baseline;
+      justify-content: flex-end;
+      gap: 0.375rem;
+      flex-wrap: wrap;
+    }
+
+    td.value-cell.is-text .cell-main {
+      justify-content: flex-start;
+    }
+
+    .best-mark {
+      color: var(--best-icon);
+      font-weight: 700;
+      font-size: var(--text-sm);
+    }
+
+    .cell-value {
+      font-size: var(--text-base);
+    }
+
+    td.value-cell.is-text .cell-value {
+      font-size: var(--text-sm);
+    }
+
+    .cell-empty {
+      color: var(--text-muted);
+      font-weight: 400;
+    }
+
+    .cell-sub {
+      margin-top: 0.125rem;
+      font-size: var(--text-sm);
+      color: var(--text-muted);
+      font-weight: 400;
+    }
+
+    td.value-cell.is-best .cell-sub {
+      color: var(--best-text);
+      opacity: 0.88;
+    }
+
+    .cell-delta {
+      margin-top: 0.125rem;
+      font-size: var(--text-sm);
+      font-weight: 500;
+    }
+
+    .cell-delta.is-better {
+      color: var(--delta-pos);
+    }
+
+    .cell-delta.is-worse {
+      color: var(--delta-neg);
+    }
+
+    .cell-delta.is-neutral {
+      color: var(--text-muted);
+    }
+
+    td.value-cell.is-best .cell-delta.is-better {
+      color: var(--best-text);
+    }
+
+    .fn-link {
+      display: inline-block;
+      margin-inline-start: 0.25rem;
+      font-size: var(--text-sm);
+      color: var(--brand);
+      font-weight: 600;
+    }
+
+    .empty-state {
+      padding: 2.5rem 1rem;
+      text-align: center;
+      color: var(--text-muted);
+    }
+
+    @media (forced-colors: active) {
+      td.value-cell.is-best {
+        outline: 2px solid Highlight;
+        outline-offset: -2px;
+      }
+      .best-mark {
+        color: Highlight;
+      }
+    }
+
+    /* Container-based responsive stacked layout for narrow screens */
+    @container (width < 640px) {
+      .table-wrapper {
+        max-block-size: none;
+        overflow: visible;
+        background: transparent;
+        border: 0;
+      }
+
+      table, thead, tbody, tr, th, td {
+        display: block;
+      }
+
+      thead {
+        display: none;
+      }
+
+      tr.group-row {
+        margin-block: 1rem 0.5rem;
+      }
+
+      tr.group-row th {
+        border: 1px solid var(--border);
+        border-radius: 8px;
+      }
+
+      .group-header-inner {
+        position: static;
+        white-space: normal;
+        flex-direction: column;
+        gap: 0.125rem;
+      }
+
+      tbody tr.metric-row {
+        margin-block-end: 0.75rem;
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        background-color: var(--surface);
+        overflow: hidden;
+      }
+
+      tbody tr.metric-row th.metric-cell {
+        position: sticky;
+        inset-block-start: 0;
+        inset-inline-start: auto;
+        z-index: 2;
+        min-inline-size: 0;
+        max-inline-size: none;
+        border-inline-end: 0;
+        border-block-end: 1px solid var(--border);
+        background-color: var(--surface-subtle);
+      }
+
+      tbody tr.metric-row td.value-cell {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 0.25rem 0.75rem;
+        border-inline-end: 0;
+        text-align: right;
+        min-inline-size: 0;
+        max-inline-size: none;
+      }
+
+      tbody tr.metric-row td.value-cell.is-text {
+        flex-direction: column;
+        align-items: flex-start;
+        text-align: left;
+      }
+
+      tbody tr.metric-row td.value-cell::before {
+        content: attr(data-version);
+        font-size: var(--text-sm);
+        font-weight: 500;
+        color: var(--text-muted);
+      }
+
+      tbody tr.metric-row td.value-cell.is-best::before {
+        color: var(--best-text);
+        font-weight: 600;
+      }
+
+      tbody tr.metric-row td.value-cell .cell-sub,
+      tbody tr.metric-row td.value-cell .cell-delta {
+        inline-size: 100%;
+      }
+    }
+
+    /* Footer sections */
+    .details-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 1.5rem 2rem;
+      margin-top: 1.75rem;
+      padding-top: 1.5rem;
+      border-top: 1px solid var(--border);
+    }
+
+    .detail-block h2 {
+      margin: 0 0 0.625rem;
+      font-size: var(--text-lg);
+      font-weight: 700;
+    }
+
+    .detail-list {
+      margin: 0;
+      padding-inline-start: 1.125rem;
+      color: var(--text-muted);
+    }
+
+    .detail-list li + li {
+      margin-top: 0.5rem;
+    }
+
+    .detail-list strong {
+      color: var(--text);
+    }
+
+    .footnote-item {
+      padding: 0.5rem 0.625rem;
+      border-radius: 6px;
+    }
+
+    .footnote-item:target {
+      background-color: var(--best-bg);
+      color: var(--best-text);
+    }
+
+    .doc-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.75rem 1.25rem;
+      margin-top: 1.25rem;
+      padding-top: 1rem;
+      border-top: 1px solid var(--border);
+      font-size: var(--text-sm);
+    }
+
+    /* Native Modal Dialog */
+    dialog#add-version-dialog {
+      max-inline-size: min(760px, 94vw);
+      inline-size: 100%;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 0;
+      background-color: var(--surface);
+      color: var(--text);
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.25);
+    }
+
+    dialog#add-version-dialog::backdrop {
+      background: rgba(10, 16, 13, 0.55);
+    }
+
+    .dialog-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      padding: 1rem 1.25rem;
+      border-block-end: 1px solid var(--border);
+    }
+
+    .dialog-header h2 {
+      margin: 0;
+      font-size: var(--text-lg);
+      font-weight: 700;
+    }
+
+    .dialog-body {
+      padding: 1.125rem 1.25rem;
+      max-block-size: 72vh;
+      overflow: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+    }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 0.75rem;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 0.25rem;
+    }
+
+    .field label {
+      font-size: var(--text-sm);
+      font-weight: 500;
+      color: var(--text-muted);
+    }
+
+    .field input,
+    .field select,
+    .field textarea {
+      background-color: var(--bg-page);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.4375rem 0.625rem;
+      font: inherit;
+      font-size: var(--text-sm);
+    }
+
+    .field textarea {
+      font-family: var(--font-mono);
+      min-block-size: 84px;
+      resize: vertical;
+    }
+
+    .cli-box {
+      background-color: var(--bg-page);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.75rem;
+      font-family: var(--font-mono);
+      font-size: var(--text-sm);
+      overflow-x: auto;
+      white-space: pre-wrap;
+      word-break: break-all;
+      margin: 0;
+    }
+
+    .dialog-footer {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.625rem;
+      padding: 0.875rem 1.25rem;
+      border-block-start: 1px solid var(--border);
+      background-color: var(--surface-subtle);
+    }
+
+    .dialog-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+    }
+
+    .dialog-msg {
+      font-size: var(--text-sm);
+      color: var(--brand);
+      font-weight: 500;
+    }
+
+    .dialog-msg.is-error {
+      color: var(--delta-neg);
+    }
+
+    @media (max-width: 720px) {
+      .topbar {
+        flex-direction: column;
+        align-items: flex-start;
+      }
+      .search-input {
+        inline-size: 100%;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="page-shell">
+    <header class="topbar">
+      <div class="brand-block">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 100 100" width="34" height="34">
+            <rect x="0" y="0" width="100" height="100" fill="#E8E2D4"/>
+            <g transform="translate(16 16) scale(0.68)" color="#315E4F">
+              <path d="M15 54.8C12 40.4 24 28.4 39 28.4c23 0 20 28 41 28" fill="none" stroke="currentColor" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+              <path d="M85 45.2C88 59.6 76 71.6 61 71.6c-23 0-20-28-41-28" fill="none" stroke="currentColor" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+            </g>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <h1 id="page-title">语记 Benchmark 跨版本对比总账</h1>
+          <p id="page-subtitle">每行为一个指标，列为版本结果，绿色单元格自动标记当前所选版本中的最优选手。</p>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <label for="theme-select" class="sr-only">界面配色主题</label>
+        <select id="theme-select" class="theme-select" aria-label="界面配色主题">
+          <option value="system">主题：跟随系统</option>
+          <option value="light">主题：浅色</option>
+          <option value="dark">主题：深色</option>
+        </select>
+        <button type="button" id="open-add-dialog" class="btn-primary">+ 录入新版本</button>
+      </div>
+    </header>
+
+    <section class="controls-section" aria-label="对比筛选与视图控制">
+      <div class="controls-row">
+        <div class="tablist" id="category-tabs" role="tablist" aria-label="评测维度分区"></div>
+        <div class="filter-group">
+          <label for="metric-search" class="sr-only">筛选指标名称或键名</label>
+          <input id="metric-search" class="search-input" type="search" placeholder="筛选指标名称或键名...">
+          <label for="baseline-select" class="sr-only">选择对比基线版本</label>
+          <select id="baseline-select" class="baseline-select" aria-label="对比基线"></select>
+          <label class="toggle-check">
+            <input type="checkbox" id="only-diff-toggle">
+            <span>仅看有胜出差异</span>
+          </label>
+        </div>
+      </div>
+      <div class="version-bar" id="version-bar" role="group" aria-label="选择参与对比的版本列"></div>
+    </section>
+
+    <div class="status-strip">
+      <div class="legend-item">
+        <span class="legend-swatch" aria-hidden="true">✓</span>
+        <span>绿底单元格表示当前勾选版本中该指标的最优选手（全列持平或仅单版本有数据时不标绿）</span>
+      </div>
+      <div class="leader-summary" id="leader-summary"></div>
+    </div>
+
+    <div class="table-stage">
+      <div tabindex="0" role="region" aria-labelledby="matrix-caption" class="table-wrapper" id="table-wrapper">
+        <table id="benchmark-table">
+          <caption id="matrix-caption" class="sr-only">语记跨版本 Benchmark 指标矩阵，每行为指标，每列为版本实测结果</caption>
+          <thead id="table-head"></thead>
+          <tbody id="table-body"></tbody>
+        </table>
+        <div id="empty-state" class="empty-state" hidden>当前筛选条件下没有匹配的指标行。</div>
+      </div>
+    </div>
+
+    <div class="details-grid">
+      <section class="detail-block" aria-labelledby="methodology-heading">
+        <h2 id="methodology-heading">评测口径与注释</h2>
+        <ul class="detail-list" id="methodology-list"></ul>
+      </section>
+      <section class="detail-block" aria-labelledby="issues-heading">
+        <h2 id="issues-heading">当前已知问题与演进方向</h2>
+        <ul class="detail-list" id="issues-list"></ul>
+      </section>
+    </div>
+
+    <nav class="doc-links" id="doc-links" aria-label="相关报告与流程文档"></nav>
+  </div>
+
+  <dialog id="add-version-dialog" aria-labelledby="add-dialog-title">
+    <div class="dialog-header">
+      <h2 id="add-dialog-title">累计新版本 Benchmark 结果</h2>
+      <button type="button" id="close-add-dialog" class="btn-secondary" aria-label="关闭弹窗">关闭</button>
+    </div>
+    <form id="add-version-form" method="dialog">
+      <div class="dialog-body">
+        <p style="margin:0;color:var(--text-muted);font-size:var(--text-sm);">
+          上传或粘贴单轮 / 五轮中位数的 ASR100 <code style="font-family:var(--font-mono)">summary.json</code> 与 <code style="font-family:var(--font-mono)">resources.json</code>，即可在页面即时预览新版本列并导出更新后的 <code style="font-family:var(--font-mono)">benchmarks.json</code>；也可直接复制下方命令行一键落盘归档。
+        </p>
+
+        <div class="form-grid">
+          <div class="field">
+            <label for="nv-id">版本 ID（唯一）</label>
+            <input id="nv-id" type="text" placeholder="例如 v1.0.14-1.7b" value="v1.0.14-1.7b" required>
+          </div>
+          <div class="field">
+            <label for="nv-name">版本展示名称</label>
+            <input id="nv-name" type="text" placeholder="例如 v1.0.14 (1.7B)" value="v1.0.14 (1.7B)" required>
+          </div>
+          <div class="field">
+            <label for="nv-short">短标题</label>
+            <input id="nv-short" type="text" placeholder="例如 v1.0.14 1.7B" value="v1.0.14 1.7B">
+          </div>
+          <div class="field">
+            <label for="nv-commit">Git Tag / Commit</label>
+            <input id="nv-commit" type="text" placeholder="例如 7b41814" value="7b41814">
+          </div>
+          <div class="field">
+            <label for="nv-model">Speech 模型</label>
+            <input id="nv-model" type="text" placeholder="例如 1.7B 或 0.6B" value="1.7B">
+          </div>
+          <div class="field">
+            <label for="nv-rounds">轮次说明</label>
+            <input id="nv-rounds" type="text" placeholder="例如 1 轮 或 5 轮中位数" value="1 轮">
+          </div>
+        </div>
+
+        <div class="form-grid">
+          <div class="field">
+            <label for="nv-summary-file">导入 ASR100 summary.json</label>
+            <input id="nv-summary-file" type="file" accept=".json,application/json">
+            <textarea id="nv-summary-text" placeholder="或直接粘贴 summary.json 内容"></textarea>
+          </div>
+          <div class="field">
+            <label for="nv-resources-file">导入 ASR100 resources.json</label>
+            <input id="nv-resources-file" type="file" accept=".json,application/json">
+            <textarea id="nv-resources-text" placeholder="或直接粘贴 resources.json 内容"></textarea>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="nv-ascend-file">可选：导入 ASCEND summary.json</label>
+          <input id="nv-ascend-file" type="file" accept=".json,application/json">
+        </div>
+
+        <div class="field">
+          <label>命令行持久化归档指令（同步生成 index.html 与 COMPARISON.md）</label>
+          <pre class="cli-box" id="cli-command-preview"></pre>
+        </div>
+
+        <div id="dialog-msg" class="dialog-msg" role="status" aria-live="polite"></div>
+      </div>
+      <div class="dialog-footer">
+        <div class="dialog-actions">
+          <button type="button" id="preview-add-btn" class="btn-primary">即时预览此版本列</button>
+          <button type="button" id="export-json-btn" class="btn-secondary">导出 benchmarks.json</button>
+          <button type="button" id="clear-preview-btn" class="btn-secondary" hidden>移除临时预览列</button>
+        </div>
+        <button type="button" id="copy-cli-btn" class="btn-secondary">复制 CLI 命令</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script id="benchmark-data" type="application/json">{"meta":{"title":"语记跨版本 Benchmark 对比总账","subtitle":"以版本为列、指标为行持续累计各代模型选型、参数治理与实测效果，动态高亮当前所选版本中最优表现。","updatedAt":"2026-12-03","links":[{"label":"v1.0.13 正式版总报告","href":"2026-12-03-v1.0.13.md"},{"label":"Agent 实操与复测手册","href":"AGENT-GUIDE.md"},{"label":"正式发版流程","href":"README.md"},{"label":"Markdown 对比总账","href":"COMPARISON.md"}],"methodology":["ASR100 数据统一采用 asr100-function-v2 评分规则（v1.0.12 与 v1.0.13 为官方归档 5 轮交替中位数，v1.0.13 另附首轮 B01 单轮明细值；v1.0.14 (0.6B) 与 v1.0.14 (1.7B) 为 GitHub Release 签名正式包在同机 Apple M5 / 24 GiB / macOS 27.2.1 下的单轮实测，包含 ASR100、Functional 专项与 ASCEND 全集 1,315 条，产物留存于本机 .build-local/benchmarks/2026-12-03-v1.0.14/）。","单轮数据用于快速横向对比双模型与新版本收益，正式发版归档需按 benchmark/README.md 跑满 5 轮交替并补充真机交互、AISHELL-1 全集及盲审。"],"footnotes":{"fn1":"注 1（1.7B Auto-LID 切英翻现象）：Qwen3-ASR-1.7B 在 ASR100 重度英文混合用例 B025、B084、B089 上通过自动语种检测切换为 English 并将中文词译成英文，导致 v1.0.14 (1.7B) 未对齐 mixed_en_wer 为 79.35%（123 / 155）；但在整句对齐 aligned_en_wer（44.52%，-2.58 pp）以及 373 条真实 ASCEND 混说语料（13.04%，-2.43 pp）上均有显著正收益。"},"knownIssues":[{"title":"Prompt 层个性化与分段边界去硬编码（待后续版本演进）","detail":"当前 DraftPipeline.swift 含中英文改口/列举边界词表且提前切分长句上下文。后续拟减少代码层语言规则，将排版、改口与风格规则全面交由默认 Prompt + 后台个性化层按用户历史修正动态演进。"},{"title":"Qwen3-ASR-1.7B 混说 Auto-LID 切英翻","detail":"针对 B025、B084、B089 类重度中英混说句切换成英文整句翻译的问题，后续需在 ASR 阶段或推理参数侧探索语种抑制方案，并用本表同一套 ASR100 + ASCEND 指标复核对比。"},{"title":"辅助功能权限交互测试","detail":"v1.0.14 正式包尚未在带 Accessibility 授权的终端运行 ./script/check_input_fields.sh、interaction.py 与 release_placement.py，后续发版归档需补齐 21/21 实时会话与写入时延。"}]},"tabs":[{"id":"all","label":"全部指标"},{"id":"asr100","label":"ASR100"},{"id":"functional","label":"Functional 专项"},{"id":"public","label":"公开基准"},{"id":"params","label":"版本参数"}],"sections":[{"id":"asr100-completion","tab":"asr100","title":"ASR100 · 完成度","description":"100 条冻结语料，空词典，asr100-function-v2 口径"},{"id":"asr100-raw","tab":"asr100","title":"ASR100 · Raw 识别质量","description":"原始语音识别准确度与分语言细项"},{"id":"asr100-fidelity","tab":"asr100","title":"ASR100 · 术语与成稿保真","description":"40 句金标成稿、关键事实保留与术语纠偏"},{"id":"asr100-latency","tab":"asr100","title":"ASR100 · 耗时与实时性（文件回放口径）","description":"ASR 阶段、Writer 后处理与松手尾等待延迟"},{"id":"asr100-resources","tab":"asr100","title":"ASR100 · 资源占用","description":"进程 CPU 开销、驻留内存 RSS 与物理内存峰值"},{"id":"functional","tab":"functional","title":"Functional · 专项能力","description":"词典提示（48 条）、+5 dB 键盘抗噪（7 对×122）、静音负例与分段接缝"},{"id":"public-asr","tab":"public","title":"公开中文基准（空词典 · rawOnly）","description":"ASCEND 官方 test（1,315 条 / 11,732 单元）与 AISHELL-1 官方 test（7,176 条）"},{"id":"params","tab":"params","title":"版本架构与关键参数","description":"各版本模型选型、MLX 内存治理、音频切段与 Writer 流水线配置"}],"versions":[{"id":"v1.0.12","name":"v1.0.12","shortName":"v1.0.12","commit":"48217469c70f","date":"2026-12-03","model":"0.6B","kind":"release","rounds":"5 轮中位数"},{"id":"v1.0.13","name":"v1.0.13","shortName":"v1.0.13","commit":"fe3601b8af17","date":"2026-12-03","model":"0.6B","kind":"release","rounds":"5 轮中位数"},{"id":"v1.0.14-0.6b","name":"v1.0.14 (0.6B)","shortName":"v1.0.14 0.6B","commit":"7b418140d3b3","date":"2026-12-03","model":"0.6B","kind":"release","rounds":"1 轮"},{"id":"v1.0.14-1.7b","name":"v1.0.14 (1.7B)","shortName":"v1.0.14 1.7B","commit":"7b418140d3b3","date":"2026-12-03","model":"1.7B","kind":"release","rounds":"1 轮"}],"metrics":[{"id":"ok_count","section":"asr100-completion","label":"成功 / 总数","code":"ok/n","direction":"higher","unit":"count","decimals":0,"values":{"v1.0.12":{"value":100,"display":"100 / 100"},"v1.0.13":{"value":100,"display":"100 / 100"},"v1.0.14-0.6b":{"value":100,"display":"100 / 100"},"v1.0.14-1.7b":{"value":100,"display":"100 / 100"}}},{"id":"speech_empty","section":"asr100-completion","label":"有声却空白条数","code":"speech_empty","direction":"lower","unit":"count","decimals":0,"values":{"v1.0.12":{"value":0},"v1.0.13":{"value":0},"v1.0.14-0.6b":{"value":0},"v1.0.14-1.7b":{"value":0}}},{"id":"raw_acc_pct","section":"asr100-raw","label":"原始准确率","code":"accuracy_pct","direction":"higher","unit":"%","decimals":2,"values":{"v1.0.12":{"value":88.32},"v1.0.13":{"value":88.6},"v1.0.14-0.6b":{"value":88.46},"v1.0.14-1.7b":{"value":89.59}}},{"id":"raw_mer_pct","section":"asr100-raw","label":"原始混合错误率","code":"mer_pct","direction":"lower","unit":"%","decimals":2,"values":{"v1.0.12":{"value":11.68},"v1.0.13":{"value":11.4},"v1.0.14-0.6b":{"value":11.54},"v1.0.14-1.7b":{"value":10.41}}},{"id":"edits","section":"asr100-raw","label":"总编辑数 / 参考单元","code":"edits/units","direction":"lower","unit":"count","decimals":0,"values":{"v1.0.12":{"value":333,"sub":"/ 2,852"},"v1.0.13":{"value":325,"sub":"/ 2,852"},"v1.0.14-0.6b":{"value":329,"sub":"/ 2,852"},"v1.0.14-1.7b":{"value":297,"sub":"/ 2,852"}}},{"id":"exact","section":"asr100-raw","label":"整句完全正确条数","code":"exact","direction":"higher","unit":"count","decimals":0,"values":{"v1.0.12":{"value":37,"sub":"/ 100"},"v1.0.13":{"value":36,"sub":"/ 100"},"v1.0.14-0.6b":{"value":36,"sub":"/ 100"},"v1.0.14-1.7b":{"value":37,"sub":"/ 100"}}},{"id":"zh_acc_pct","section":"asr100-raw","label":"纯中文准确率（50 条）","code":"zh.accuracy_pct","direction":"higher","unit":"%","decimals":2,"values":{"v1.0.12":{"value":93.09},"v1.0.13":{"value":93.15},"v1.0.14-0.6b":{"value":93.15},"v1.0.14-1.7b":{"value":95.11}}},{"id":"mixed_acc_pct","section":"asr100-raw","label":"中英混说准确率（50 条）","code":"mixed.accuracy_pct","direction":"higher","unit":"%","decimals":2,"values":{"v1.0.12":{"value":81.92},"v1.0.13":{"value":82.5},"v1.0.14-0.6b":{"value":82.17},"v1.0.14-1.7b":{"value":82.17}}},{"id":"aligned_zh_cer_pct","section":"asr100-raw","label":"混说整句对齐中文 CER","code":"mixed_aligned.zh.pct","direction":"lower","unit":"%","decimals":2,"values":{"v1.0.12":{"value":13.89},"v1.0.13":{"value":13.23},"v1.0.14-0.6b":{"value":13.61},"v1.0.14-1.7b":{"value":13.99}}},{"id":"aligned_en_wer_pct","section":"asr100-raw","label":"混说整句对齐英文 WER","code":"mixed_aligned.en.pct","direction":"lower","unit":"%","decimals":2,"values":{"v1.0.12":{"value":47.1},"v1.0.13":{"value":47.1},"v1.0.14-0.6b":{"value":47.1},"v1.0.14-1.7b":{"value":44.52}}},{"id":"mixed_en_wer_pct","section":"asr100-raw","label":"混说未对齐英文 WER","code":"mixed_english_wer_pct","direction":"lower","unit":"%","decimals":2,"values":{"v1.0.12":{"value":49.03},"v1.0.13":{"value":49.03},"v1.0.14-0.6b":{"value":49.68,"sub":"77 / 155"},"v1.0.14-1.7b":{"value":79.35,"sub":"123 / 155","footnote":"fn1"}}},{"id":"term_recall_pct","section":"asr100-fidelity","label":"标注术语召回率","code":"term_recall_pct","direction":"higher","unit":"%","decimals":2,"values":{"v1.0.12":{"value":59.46,"sub":"66 / 111"},"v1.0.13":{"value":58.56,"sub":"65 / 111"},"v1.0.14-0.6b":{"value":58.56,"sub":"65 / 111"},"v1.0.14-1.7b":{"value":63.06,"sub":"70 / 111"}}},{"id":"term_repaired","section":"asr100-fidelity","label":"术语由错改对","code":"term_changes.repaired","direction":"higher","unit":"count","decimals":0,"values":{"v1.0.12":{"value":1},"v1.0.13":{"value":1},"v1.0.14-0.6b":{"value":1},"v1.0.14-1.7b":{"value":1}}},{"id":"term_damaged","section":"asr100-fidelity","label":"术语由对改错","code":"term_changes.damaged","direction":"lower","unit":"count","decimals":0,"values":{"v1.0.12":{"value":0},"v1.0.13":{"value":1},"v1.0.14-0.6b":{"value":0},"v1.0.14-1.7b":{"value":0}}},{"id":"final_mer_pct","section":"asr100-fidelity","label":"40 句金标成稿 MER","code":"final_mer_pct","direction":"lower","unit":"%","decimals":2,"values":{"v1.0.12":{"value":28.4},"v1.0.13":{"value":33.88},"v1.0.14-0.6b":{"value":20.81},"v1.0.14-1.7b":{"value":18.39}}},{"id":"facts_ok","section":"asr100-fidelity","label":"关键事实全部通过","code":"facts_ok","direction":"higher","unit":"count","decimals":0,"values":{"v1.0.12":{"value":6,"display":"6 / 16"},"v1.0.13":{"value":6,"display":"6 / 16"},"v1.0.14-0.6b":{"value":6,"display":"6 / 16"},"v1.0.14-1.7b":{"value":6,"display":"6 / 16"}}},{"id":"literal_facts_ok","section":"asr100-fidelity","label":"字面事实通过","code":"literal_facts_ok","direction":"higher","unit":"count","decimals":0,"values":{"v1.0.12":{"value":null},"v1.0.13":{"value":10,"display":"10 / 16","sub":"B01"},"v1.0.14-0.6b":{"value":9,"display":"9 / 16"},"v1.0.14-1.7b":{"value":10,"display":"10 / 16"}}},{"id":"slot_preserved","section":"asr100-fidelity","label":"事实项保持","code":"slot_changes.preserved","direction":"higher","unit":"count","decimals":0,"values":{"v1.0.12":{"value":null},"v1.0.13":{"value":20,"sub":"B01"},"v1.0.14-0.6b":{"value":19},"v1.0.14-1.7b":{"value":21}}},{"id":"slot_repaired","section":"asr100-fidelity","label":"事实项由错改对","code":"slot_changes.repaired","direction":"higher","unit":"count","decimals":0,"values":{"v1.0.12":{"value":null},"v1.0.13":{"value":0,"sub":"B01"},"v1.0.14-0.6b":{"value":0},"v1.0.14-1.7b":{"value":0}}},{"id":"slot_damaged","section":"asr100-fidelity","label":"事实项由对改错","code":"slot_changes.damaged","direction":"lower","unit":"count","decimals":0,"values":{"v1.0.12":{"value":2,"sub":"vs v1.0.13"},"v1.0.13":{"value":0,"sub":"B01"},"v1.0.14-0.6b":{"value":0},"v1.0.14-1.7b":{"value":0}}},{"id":"writer_added_numbers","section":"asr100-fidelity","label":"Writer 新增数值候选","code":"drafts_with_writer_added_numbers","direction":"lower","unit":"count","decimals":0,"values":{"v1.0.12":{"value":null},"v1.0.13":{"value":6,"sub":"B01"},"v1.0.14-0.6b":{"value":1},"v1.0.14-1.7b":{"value":2}}},{"id":"asr_s","section":"asr100-latency","label":"ASR 累计秒","code":"asr_s","direction":"lower","unit":"s","decimals":2,"values":{"v1.0.12":{"value":25.64},"v1.0.13":{"value":34.57,"sub":"B01 42.23s"},"v1.0.14-0.6b":{"value":42.41},"v1.0.14-1.7b":{"value":72.49}}},{"id":"post_asr_s","section":"asr100-latency","label":"识别后处理秒","code":"post_asr_s","direction":"lower","unit":"s","decimals":2,"values":{"v1.0.12":{"value":18.15},"v1.0.13":{"value":129.49,"sub":"B01 132.67s"},"v1.0.14-0.6b":{"value":134.89},"v1.0.14-1.7b":{"value":134.72}}},{"id":"b080_tail_s","section":"asr100-latency","label":"长独白 B080 松手尾等待","code":"B080.post_asr_s","direction":"lower","unit":"s","decimals":2,"values":{"v1.0.12":{"value":null},"v1.0.13":{"value":6.09,"sub":"B01 post_asr"},"v1.0.14-0.6b":{"value":2.4},"v1.0.14-1.7b":{"value":2.46}}},{"id":"weighted_rtf","section":"asr100-latency","label":"加权 RTF","code":"weighted_rtf","direction":"lower","unit":"rtf","decimals":3,"values":{"v1.0.12":{"value":0.055},"v1.0.13":{"value":0.204,"sub":"B01 0.218"},"v1.0.14-0.6b":{"value":0.221},"v1.0.14-1.7b":{"value":0.258}}},{"id":"warm_p50_s","section":"asr100-latency","label":"首条后热态 P50","code":"warm_p50_s","direction":"lower","unit":"s","decimals":2,"values":{"v1.0.12":{"value":null},"v1.0.13":{"value":1.46,"sub":"B01"},"v1.0.14-0.6b":{"value":1.5},"v1.0.14-1.7b":{"value":1.7}}},{"id":"warm_p95_s","section":"asr100-latency","label":"首条后热态 P95","code":"warm_p95_s","direction":"lower","unit":"s","decimals":2,"values":{"v1.0.12":{"value":1.21},"v1.0.13":{"value":3.12,"sub":"B01 3.42s"},"v1.0.14-0.6b":{"value":3.4},"v1.0.14-1.7b":{"value":3.74}}},{"id":"wall_s","section":"asr100-latency","label":"整轮墙钟秒","code":"wall_s","direction":"lower","unit":"s","decimals":2,"values":{"v1.0.12":{"value":44.05},"v1.0.13":{"value":163.85,"sub":"B01 175.73s"},"v1.0.14-0.6b":{"value":177.75},"v1.0.14-1.7b":{"value":209.29}}},{"id":"cpu_s","section":"asr100-resources","label":"进程 CPU 秒","code":"cpu_s","direction":"lower","unit":"s","decimals":2,"values":{"v1.0.12":{"value":15.45},"v1.0.13":{"value":33.63,"sub":"B01 49.24s"},"v1.0.14-0.6b":{"value":39.7},"v1.0.14-1.7b":{"value":46.71}}},{"id":"avg_cpu_pct","section":"asr100-resources","label":"平均 CPU 占用","code":"avg_cpu_pct","direction":"lower","unit":"%","decimals":2,"values":{"v1.0.12":{"value":35.08},"v1.0.13":{"value":20.53,"sub":"B01 28.02%"},"v1.0.14-0.6b":{"value":22.34},"v1.0.14-1.7b":{"value":22.32}}},{"id":"peak_rss_gib","section":"asr100-resources","label":"峰值 RSS","code":"peak_rss","direction":"lower","unit":"GiB","decimals":2,"values":{"v1.0.12":{"value":2.97,"sub":"归档单轮"},"v1.0.13":{"value":2.95,"sub":"B01"},"v1.0.14-0.6b":{"value":2.98},"v1.0.14-1.7b":{"value":2.97}}},{"id":"peak_footprint_gib","section":"asr100-resources","label":"物理内存峰值","code":"peak_footprint","direction":"lower","unit":"GiB","decimals":2,"values":{"v1.0.12":{"value":6.76},"v1.0.13":{"value":7.0,"sub":"B01 7.01 GiB"},"v1.0.14-0.6b":{"value":3.74},"v1.0.14-1.7b":{"value":4.8}}},{"id":"func_dict_empty_raw_pct","section":"functional","label":"词典提示 · 空词典 Raw 命中","code":"dict.empty.raw","direction":"higher","unit":"%","decimals":2,"values":{"v1.0.12":{"value":null},"v1.0.13":{"value":58.56,"sub":"65 / 111"},"v1.0.14-0.6b":{"value":58.56,"sub":"65 / 111"},"v1.0.14-1.7b":{"value":63.06,"sub":"70 / 111"}}},{"id":"func_dict_empty_final_pct","section":"functional","label":"词典提示 · 空词典 Final 命中","code":"dict.empty.final","direction":"higher","unit":"%","decimals":2,"values":{"v1.0.12":{"value":null},"v1.0.13":{"value":57.27,"sub":"63 / 110"},"v1.0.14-0.6b":{"value":58.18,"sub":"64 / 110"},"v1.0.14-1.7b":{"value":62.73,"sub":"69 / 110"}}},{"id":"func_dict_exact_raw_pct","section":"functional","label":"词典提示 · 正确词典 Raw 命中","code":"dict.exact.raw","direction":"higher","unit":"%","decimals":2,"values":{"v1.0.12":{"value":null},"v1.0.13":{"value":76.58,"sub":"85 / 111"},"v1.0.14-0.6b":{"value":76.58,"sub":"85 / 111"},"v1.0.14-1.7b":{"value":90.09,"sub":"100 / 111"}}},{"id":"func_dict_exact_final_pct","section":"functional","label":"词典提示 · 正确词典 Final 命中","code":"dict.exact.final","direction":"higher","unit":"%","decimals":2,"values":{"v1.0.12":{"value":null},"v1.0.13":{"value":74.55,"sub":"82 / 110"},"v1.0.14-0.6b":{"value":78.18,"sub":"86 / 110"},"v1.0.14-1.7b":{"value":88.18,"sub":"97 / 110"}}},{"id":"func_dict_distractor_raw_pct","section":"functional","label":"词典提示 · 含 4 干扰词 Raw 命中","code":"dict.distractor.raw","direction":"higher","unit":"%","decimals":2,"values":{"v1.0.12":{"value":null},"v1.0.13":{"value":69.37,"sub":"77 / 111"},"v1.0.14-0.6b":{"value":70.27,"sub":"78 / 111"},"v1.0.14-1.7b":{"value":86.49,"sub":"96 / 111"}}},{"id":"func_dict_distractor_final_pct","section":"functional","label":"词典提示 · 含 4 干扰词 Final 命中","code":"dict.distractor.final","direction":"higher","unit":"%","decimals":2,"values":{"v1.0.12":{"value":null},"v1.0.13":{"value":69.09,"sub":"76 / 110"},"v1.0.14-0.6b":{"value":70.91,"sub":"78 / 110"},"v1.0.14-1.7b":{"value":87.27,"sub":"96 / 110"}}},{"id":"func_distractor_false_ins","section":"functional","label":"关闭列表干扰词误插入","code":"dict.false_insertions","direction":"lower","unit":"count","decimals":0,"values":{"v1.0.12":{"value":null},"v1.0.13":{"value":0,"display":"0 / 0 / 0","sub":"三组×192 · 0%"},"v1.0.14-0.6b":{"value":0,"display":"0 / 0 / 0","sub":"三组×192 · 0.0%"},"v1.0.14-1.7b":{"value":0,"display":"0 / 0 / 0","sub":"三组×192 · 0.0%"}}},{"id":"func_kb_clean_edits","section":"functional","label":"键盘抗噪 · 纯净音频编辑数","code":"keyboard.clean_edits","direction":"lower","unit":"count","decimals":0,"values":{"v1.0.12":{"value":null},"v1.0.13":{"value":14,"display":"14 / 122"},"v1.0.14-0.6b":{"value":14,"display":"14 / 122"},"v1.0.14-1.7b":{"value":12,"display":"12 / 122"}}},{"id":"func_kb_noisy_edits","section":"functional","label":"键盘抗噪 · +5 dB 键盘混合音编辑数","code":"keyboard.noisy_edits","direction":"lower","unit":"count","decimals":0,"values":{"v1.0.12":{"value":null},"v1.0.13":{"value":25,"display":"25 / 122"},"v1.0.14-0.6b":{"value":25,"display":"25 / 122"},"v1.0.14-1.7b":{"value":18,"display":"18 / 122"}}},{"id":"func_silence_hallucinations","section":"functional","label":"静音与纯键盘声 · 误出字条数","code":"no_speech.hallucinations","direction":"lower","unit":"count","decimals":0,"values":{"v1.0.12":{"value":null},"v1.0.13":{"value":0,"display":"0 / 6"},"v1.0.14-0.6b":{"value":0,"display":"0 / 6"},"v1.0.14-1.7b":{"value":0,"display":"0 / 6"}}},{"id":"func_seam_anomalies","section":"functional","label":"分段接缝（0ms / 800ms）异常","code":"seam.del_ins_dup","direction":"lower","unit":"count","decimals":0,"values":{"v1.0.12":{"value":null},"v1.0.13":{"value":0,"display":"0 / 0 / 0"},"v1.0.14-0.6b":{"value":0,"display":"0 / 0 / 0"},"v1.0.14-1.7b":{"value":0,"display":"0 / 0 / 0"}}},{"id":"ascend_mer_pct","section":"public-asr","label":"ASCEND · 总体 MER","code":"ascend.overall.mer_pct","direction":"lower","unit":"%","decimals":2,"values":{"v1.0.12":{"value":null},"v1.0.13":{"value":15.05,"sub":"1,766 / 11,732"},"v1.0.14-0.6b":{"value":15.05,"sub":"1,766 / 11,732"},"v1.0.14-1.7b":{"value":12.93,"sub":"1,517 / 11,732"}}},{"id":"ascend_cer_pct","section":"public-asr","label":"ASCEND · 总体 CER","code":"ascend.overall.cer_pct","direction":"lower","unit":"%","decimals":2,"values":{"v1.0.12":{"value":null},"v1.0.13":{"value":14.75,"sub":"2,876 / 19,495"},"v1.0.14-0.6b":{"value":14.75,"sub":"2,876 / 19,495"},"v1.0.14-1.7b":{"value":11.96,"sub":"2,332 / 19,495"}}},{"id":"ascend_zh_mer_pct","section":"public-asr","label":"ASCEND · 纯中文（zh, 685 条）MER","code":"ascend.zh.mer_pct","direction":"lower","unit":"%","decimals":2,"values":{"v1.0.12":{"value":null},"v1.0.13":{"value":11.5,"sub":"553 / 4,807"},"v1.0.14-0.6b":{"value":11.5,"sub":"553 / 4,807"},"v1.0.14-1.7b":{"value":9.78,"sub":"470 / 4,807"}}},{"id":"ascend_mixed_mer_pct","section":"public-asr","label":"ASCEND · 中英混说（mixed, 373 条）MER","code":"ascend.mixed.mer_pct","direction":"lower","unit":"%","decimals":2,"values":{"v1.0.12":{"value":null},"v1.0.13":{"value":15.47,"sub":"861 / 5,566"},"v1.0.14-0.6b":{"value":15.47,"sub":"861 / 5,566"},"v1.0.14-1.7b":{"value":13.04,"sub":"726 / 5,566"}}},{"id":"ascend_en_mer_pct","section":"public-asr","label":"ASCEND · 纯英文（en, 257 条）MER","code":"ascend.en.mer_pct","direction":"lower","unit":"%","decimals":2,"values":{"v1.0.12":{"value":null},"v1.0.13":{"value":25.9,"sub":"352 / 1,359"},"v1.0.14-0.6b":{"value":25.9,"sub":"352 / 1,359"},"v1.0.14-1.7b":{"value":23.62,"sub":"321 / 1,359"}}},{"id":"ascend_empty","section":"public-asr","label":"ASCEND · 空输出条数","code":"ascend.overall.empty","direction":"lower","unit":"count","decimals":0,"values":{"v1.0.12":{"value":null},"v1.0.13":{"value":127},"v1.0.14-0.6b":{"value":127},"v1.0.14-1.7b":{"value":127}}},{"id":"aishell_cer_pct","section":"public-asr","label":"AISHELL-1 · 总体 CER（7,176 条）","code":"aishell.overall.cer_pct","direction":"lower","unit":"%","decimals":2,"values":{"v1.0.12":{"value":null},"v1.0.13":{"value":3.04,"sub":"3,186 / 104,765 · 空 2 条"},"v1.0.14-0.6b":{"value":null,"display":"待补测"},"v1.0.14-1.7b":{"value":null,"display":"待补测"}}},{"id":"param_commit","section":"params","label":"版本基准 · Git Tag / Commit","code":"git_commit","direction":"none","unit":"text","decimals":0,"values":{"v1.0.12":{"value":null,"display":"v1.0.12 (48217469c70f)"},"v1.0.13":{"value":null,"display":"v1.0.13 (fe3601b8af17)"},"v1.0.14-0.6b":{"value":null,"display":"v1.0.14 (7b418140d3b3)"},"v1.0.14-1.7b":{"value":null,"display":"v1.0.14 (7b418140d3b3)"}}},{"id":"param_artifact","section":"params","label":"版本基准 · 测量产物与轮次","code":"artifact_rounds","direction":"none","unit":"text","decimals":0,"values":{"v1.0.12":{"value":null,"display":"正式包 · 5 轮交替中位数"},"v1.0.13":{"value":null,"display":"正式包 · 5 轮中位数（及 B01）"},"v1.0.14-0.6b":{"value":null,"display":"正式包 (GitHub Release) · 1 轮"},"v1.0.14-1.7b":{"value":null,"display":"正式包 (GitHub Release) · 1 轮"}}},{"id":"param_machine","section":"params","label":"版本基准 · 测试机与供电","code":"machine","direction":"none","unit":"text","decimals":0,"values":{"v1.0.12":{"value":null,"display":"Apple M5 / 24 GiB / macOS 27.2.1 / AC"},"v1.0.13":{"value":null,"display":"Apple M5 / 24 GiB / macOS 27.2.1 / AC"},"v1.0.14-0.6b":{"value":null,"display":"Apple M5 / 24 GiB / macOS 27.2.1 / AC"},"v1.0.14-1.7b":{"value":null,"display":"Apple M5 / 24 GiB / macOS 27.2.1 / AC"}}},{"id":"param_speech_model","section":"params","label":"模型配置 · Speech 模型","code":"speech_model","direction":"none","unit":"text","decimals":0,"values":{"v1.0.12":{"value":null,"display":"Qwen3-ASR-0.6B-4bit"},"v1.0.13":{"value":null,"display":"Qwen3-ASR-0.6B-4bit"},"v1.0.14-0.6b":{"value":null,"display":"Qwen3-ASR-0.6B-4bit（轻量）"},"v1.0.14-1.7b":{"value":null,"display":"Qwen3-ASR-1.7B-4bit（高精度）"}}},{"id":"param_speech_rev","section":"params","label":"模型配置 · Speech Revision","code":"speech_revision","direction":"none","unit":"text","decimals":0,"values":{"v1.0.12":{"value":null,"display":"313d85018176"},"v1.0.13":{"value":null,"display":"313d85018176"},"v1.0.14-0.6b":{"value":null,"display":"313d85018176"},"v1.0.14-1.7b":{"value":null,"display":"78a389c776a5"}}},{"id":"param_default_policy","section":"params","label":"模型配置 · 默认推荐策略","code":"default_policy","direction":"none","unit":"text","decimals":0,"values":{"v1.0.12":{"value":null,"display":"固定 0.6B"},"v1.0.13":{"value":null,"display":"固定 0.6B"},"v1.0.14-0.6b":{"value":null,"display":"按内存推荐（<= 16 GiB 选 0.6B；存量用户无损增量合并）"},"v1.0.14-1.7b":{"value":null,"display":"按内存推荐（> 16 GiB 选 1.7B；0.6B 保留可切回）"}}},{"id":"param_writer_model","section":"params","label":"模型配置 · Writer 模型","code":"writer_model","direction":"none","unit":"text","decimals":0,"values":{"v1.0.12":{"value":null,"display":"Qwen3-4B-Instruct-2507-4bit (50d42775)"},"v1.0.13":{"value":null,"display":"Qwen3-4B-Instruct-2507-4bit (50d42775)"},"v1.0.14-0.6b":{"value":null,"display":"Qwen3-4B-Instruct-2507-4bit (50d42775)"},"v1.0.14-1.7b":{"value":null,"display":"Qwen3-4B-Instruct-2507-4bit (50d42775)"}}},{"id":"param_gpu_cache","section":"params","label":"MLX 内存治理 · GPU.cacheLimit","code":"gpu_cache_limit","direction":"none","unit":"text","decimals":0,"values":{"v1.0.12":{"value":null,"display":"无上限（MLX 默认）"},"v1.0.13":{"value":null,"display":"无上限（MLX 默认）"},"v1.0.14-0.6b":{"value":null,"display":"> 16 GiB: 128 MiB / <= 16 GiB: 64 MiB（支持 YUJI_MLX_CACHE_LIMIT_MB）"},"v1.0.14-1.7b":{"value":null,"display":"> 16 GiB: 128 MiB / <= 16 GiB: 64 MiB（支持 YUJI_MLX_CACHE_LIMIT_MB）"}}},{"id":"param_encoder_batch","section":"params","label":"MLX 内存治理 · Encoder 批大小","code":"encoder_batch_size","direction":"none","unit":"text","decimals":0,"values":{"v1.0.12":{"value":null,"display":"convBatchSize = 128, encoderBatchSize = 256"},"v1.0.13":{"value":null,"display":"convBatchSize = 128, encoderBatchSize = 256"},"v1.0.14-0.6b":{"value":null,"display":"convBatchSize = 16, encoderBatchSize = 4（每批后 GPU.clearCache()）"},"v1.0.14-1.7b":{"value":null,"display":"convBatchSize = 16, encoderBatchSize = 4（每批后 GPU.clearCache()）"}}},{"id":"param_gpu_queue","section":"params","label":"MLX 内存治理 · GPU 并发调度","code":"gpu_executor","direction":"none","unit":"text","decimals":0,"values":{"v1.0.12":{"value":null,"display":"无串行队列"},"v1.0.13":{"value":null,"display":"无串行队列"},"v1.0.14-0.6b":{"value":null,"display":"MLXExecutor 优先级串行（.high 优先于 .background，默认不清全缓存）"},"v1.0.14-1.7b":{"value":null,"display":"MLXExecutor 优先级串行（.high 优先于 .background，默认不清全缓存）"}}},{"id":"param_preload_idle","section":"params","label":"MLX 内存治理 · 模型预热与闲置释放","code":"preload_idle_policy","direction":"none","unit":"text","decimals":0,"values":{"v1.0.12":{"value":null,"display":"后台加载"},"v1.0.13":{"value":null,"display":"后台加载"},"v1.0.14-0.6b":{"value":null,"display":"> 16 GiB: 串行双预热，双角色 600s；<= 16 GiB: 仅预热 Speech，Writer 懒加载（90s / Speech 300s）"},"v1.0.14-1.7b":{"value":null,"display":"> 16 GiB: 串行双预热，双角色 600s；<= 16 GiB: 仅预热 Speech，Writer 懒加载（90s / Speech 300s）"}}},{"id":"param_vad","section":"params","label":"音频切段 · VAD 与基础阈值","code":"vad_thresholds","direction":"none","unit":"text","decimals":0,"values":{"v1.0.12":{"value":null,"display":"WebRTC 20ms · 最小语音 4s · 停顿 0.4s · pad 0.2s"},"v1.0.13":{"value":null,"display":"WebRTC 20ms · 最小语音 4s · 停顿 0.4s · pad 0.2s + SpeechActivity 分类门控"},"v1.0.14-0.6b":{"value":null,"display":"同 v1.0.13（保留 SpeechActivity）"},"v1.0.14-1.7b":{"value":null,"display":"同 v1.0.13（保留 SpeechActivity）"}}},{"id":"param_chunk_limits","section":"params","label":"音频切段 · 超长无停顿兜底上限","code":"chunk_limits","direction":"none","unit":"text","decimals":0,"values":{"v1.0.12":{"value":null,"display":"无硬/软上限"},"v1.0.13":{"value":null,"display":"无硬/软上限"},"v1.0.14-0.6b":{"value":null,"display":"softMaxChunk = 22s (softPause = 0.18s)；hardMaxChunk = 32s (2s 窗最小 RMS 能量切点)"},"v1.0.14-1.7b":{"value":null,"display":"softMaxChunk = 22s (softPause = 0.18s)；hardMaxChunk = 32s (2s 窗最小 RMS 能量切点)"}}},{"id":"param_asr_max_tokens","section":"params","label":"音频切段 · ASR 解码 maxTokens","code":"asr_max_tokens","direction":"none","unit":"text","decimals":0,"values":{"v1.0.12":{"value":null,"display":"max(40, sec * 12 + 24)"},"v1.0.13":{"value":null,"display":"max(40, sec * 12 + 24)"},"v1.0.14-0.6b":{"value":null,"display":"max(40, sec * 12 + 24)"},"v1.0.14-1.7b":{"value":null,"display":"max(40, sec * 12 + 24)"}}},{"id":"param_writer_policy","section":"params","label":"Writer 流水线 · 调用策略","code":"writer_policy","direction":"none","unit":"text","decimals":0,"values":{"v1.0.12":{"value":null,"display":"needsEditing 条件触发（短/简单句跳过）"},"v1.0.13":{"value":null,"display":"全量经 Writer（无启发式跳过）"},"v1.0.14-0.6b":{"value":null,"display":"全量经 Writer"},"v1.0.14-1.7b":{"value":null,"display":"全量经 Writer"}}},{"id":"param_segment_commit","section":"params","label":"Writer 流水线 · 分段提交策略","code":"segment_commit","direction":"none","unit":"text","decimals":0,"values":{"v1.0.12":{"value":null,"display":"录音结束整段一次提交"},"v1.0.13":{"value":null,"display":"录音结束整段一次提交"},"v1.0.14-0.6b":{"value":null,"display":"SegmentDraftPipeline（canCommit >= 24 字且句末非改口/列举/口吃；93% 短句仍单段提交）"},"v1.0.14-1.7b":{"value":null,"display":"SegmentDraftPipeline（canCommit >= 24 字且句末非改口/列举/口吃；93% 短句仍单段提交）"}}},{"id":"param_writer_tokens_temp","section":"params","label":"Writer 流水线 · maxTokens / temp","code":"writer_max_tokens_temp","direction":"none","unit":"text","decimals":0,"values":{"v1.0.12":{"value":null,"display":"min(8192, max(128, utf8*2)) · temp = 0"},"v1.0.13":{"value":null,"display":"min(8192, max(128, utf8*2)) · temp = 0"},"v1.0.14-0.6b":{"value":null,"display":"听写 min(4096, max(64, count*1.5+40)) · 翻译 min(4096, max(96, count*2.5+48)) · temp = 0"},"v1.0.14-1.7b":{"value":null,"display":"听写 min(4096, max(64, count*1.5+40)) · 翻译 min(4096, max(96, count*2.5+48)) · temp = 0"}}},{"id":"param_prompt","section":"params","label":"Writer 流水线 · 听写 Prompt 策略","code":"prompt_strategy","direction":"none","unit":"text","decimals":0,"values":{"v1.0.12":{"value":null,"display":"仅改口/去口癖/格式化词"},"v1.0.13":{"value":null,"display":"重构保真 Prompt (v1.0.13)"},"v1.0.14-0.6b":{"value":null,"display":"v1.0.13 骨架 + 严禁续写扩写 + 符号化示例 X/Y"},"v1.0.14-1.7b":{"value":null,"display":"v1.0.13 骨架 + 严禁续写扩写 + 符号化示例 X/Y"}}}]}</script>
+  <script>
+    (function () {
+      const EPS = 1e-9;
+      const rawText = document.getElementById("benchmark-data").textContent;
+      const initialData = JSON.parse(rawText);
+
+      const state = {
+        data: structuredClone(initialData),
+        activeTab: "all",
+        visibleVersionIds: new Set(initialData.versions.map((v) => v.id)),
+        baselineId: "",
+        searchQuery: "",
+        onlyDiff: false,
+        previewVersionIds: new Set(),
+        statusHint: ""
+      };
+
+      const el = {
+        pageTitle: document.getElementById("page-title"),
+        pageSubtitle: document.getElementById("page-subtitle"),
+        themeSelect: document.getElementById("theme-select"),
+        categoryTabs: document.getElementById("category-tabs"),
+        versionBar: document.getElementById("version-bar"),
+        baselineSelect: document.getElementById("baseline-select"),
+        metricSearch: document.getElementById("metric-search"),
+        onlyDiffToggle: document.getElementById("only-diff-toggle"),
+        leaderSummary: document.getElementById("leader-summary"),
+        tableHead: document.getElementById("table-head"),
+        tableBody: document.getElementById("table-body"),
+        emptyState: document.getElementById("empty-state"),
+        methodologyList: document.getElementById("methodology-list"),
+        issuesList: document.getElementById("issues-list"),
+        docLinks: document.getElementById("doc-links"),
+        dialog: document.getElementById("add-version-dialog"),
+        openDialogBtn: document.getElementById("open-add-dialog"),
+        closeDialogBtn: document.getElementById("close-add-dialog"),
+        previewAddBtn: document.getElementById("preview-add-btn"),
+        exportJsonBtn: document.getElementById("export-json-btn"),
+        clearPreviewBtn: document.getElementById("clear-preview-btn"),
+        copyCliBtn: document.getElementById("copy-cli-btn"),
+        cliPreview: document.getElementById("cli-command-preview"),
+        dialogMsg: document.getElementById("dialog-msg"),
+        nvId: document.getElementById("nv-id"),
+        nvName: document.getElementById("nv-name"),
+        nvShort: document.getElementById("nv-short"),
+        nvCommit: document.getElementById("nv-commit"),
+        nvModel: document.getElementById("nv-model"),
+        nvRounds: document.getElementById("nv-rounds"),
+        nvSummaryFile: document.getElementById("nv-summary-file"),
+        nvSummaryText: document.getElementById("nv-summary-text"),
+        nvResourcesFile: document.getElementById("nv-resources-file"),
+        nvResourcesText: document.getElementById("nv-resources-text"),
+        nvAscendFile: document.getElementById("nv-ascend-file")
+      };
+
+      function initTheme() {
+        const saved = localStorage.getItem("yuji-benchmark-theme") || "system";
+        applyTheme(saved);
+        el.themeSelect.value = saved;
+        el.themeSelect.addEventListener("change", () => {
+          const val = el.themeSelect.value;
+          localStorage.setItem("yuji-benchmark-theme", val);
+          applyTheme(val);
+        });
+      }
+
+      function applyTheme(theme) {
+        if (theme === "light" || theme === "dark") {
+          document.documentElement.setAttribute("data-theme", theme);
+        } else {
+          document.documentElement.removeAttribute("data-theme");
+        }
+      }
+
+      function getVisibleVersions() {
+        return state.data.versions.filter((v) => state.visibleVersionIds.has(v.id));
+      }
+
+      function computeWinners(metric, versions) {
+        if (metric.direction === "none") {
+          return { status: "none", winners: new Set() };
+        }
+        const entries = [];
+        for (const v of versions) {
+          const cell = metric.values?.[v.id];
+          if (cell && typeof cell.value === "number" && Number.isFinite(cell.value)) {
+            entries.push({ id: v.id, val: cell.value });
+          }
+        }
+        if (entries.length < 2) {
+          return { status: "single", winners: new Set() };
+        }
+        const bestVal = metric.direction === "higher"
+          ? Math.max(...entries.map((e) => e.val))
+          : Math.min(...entries.map((e) => e.val));
+
+        const winners = new Set(
+          entries.filter((e) => Math.abs(e.val - bestVal) <= EPS).map((e) => e.id)
+        );
+        if (winners.size === entries.length) {
+          return { status: "tied", winners: new Set() };
+        }
+        return { status: "has_winner", winners };
+      }
+
+      function formatValue(metric, cell) {
+        if (!cell) return "-";
+        if (cell.display !== undefined && cell.display !== null && cell.display !== "") {
+          return String(cell.display);
+        }
+        if (typeof cell.value !== "number" || !Number.isFinite(cell.value)) {
+          return "-";
+        }
+        const decimals = Number.isInteger(metric.decimals) ? metric.decimals : 2;
+        const formattedNum = decimals > 0
+          ? cell.value.toFixed(decimals)
+          : Math.round(cell.value).toLocaleString("en-US");
+        if (metric.unit === "%") return formattedNum + "%";
+        if (metric.unit === "s") return formattedNum + "s";
+        if (metric.unit === "GiB") return formattedNum + " GiB";
+        return formattedNum;
+      }
+
+      function formatDelta(metric, cell, baseCell) {
+        if (!cell || !baseCell) return null;
+        if (typeof cell.value !== "number" || typeof baseCell.value !== "number") return null;
+        if (metric.direction === "none") return null;
+
+        const diff = cell.value - baseCell.value;
+        if (Math.abs(diff) <= EPS) {
+          return { text: "持平", cls: "is-neutral" };
+        }
+        const decimals = Number.isInteger(metric.decimals) ? metric.decimals : 2;
+        const sign = diff > 0 ? "+" : "";
+        let unitSuffix = "";
+        if (metric.unit === "%") unitSuffix = " pp";
+        else if (metric.unit === "s") unitSuffix = "s";
+        else if (metric.unit === "GiB") unitSuffix = " GiB";
+
+        const numText = decimals > 0
+          ? sign + diff.toFixed(decimals)
+          : sign + Math.round(diff).toLocaleString("en-US");
+
+        const isBetter = metric.direction === "higher" ? diff > 0 : diff < 0;
+        return {
+          text: numText + unitSuffix,
+          cls: isBetter ? "is-better" : "is-worse"
+        };
+      }
+
+      function getFilteredSectionsAndMetrics(visibleVersions) {
+        const query = state.searchQuery.trim().toLowerCase();
+        const sectionMap = new Map(state.data.sections.map((s) => [s.id, s]));
+        const grouped = [];
+
+        for (const sec of state.data.sections) {
+          if (state.activeTab !== "all" && sec.tab !== state.activeTab) continue;
+          const rows = [];
+          for (const m of state.data.metrics) {
+            if (m.section !== sec.id) continue;
+            if (query) {
+              const haystack = (m.label + " " + m.code + " " + sec.title).toLowerCase();
+              if (!haystack.includes(query)) continue;
+            }
+            const winInfo = computeWinners(m, visibleVersions);
+            if (state.onlyDiff && sec.tab !== "params" && winInfo.status !== "has_winner") {
+              continue;
+            }
+            rows.push({ metric: m, winInfo });
+          }
+          if (rows.length > 0) {
+            grouped.push({ section: sec, rows });
+          }
+        }
+        return grouped;
+      }
+
+      function renderTabs() {
+        el.categoryTabs.innerHTML = "";
+        state.data.tabs.forEach((tab, idx) => {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "tab-btn";
+          btn.role = "tab";
+          btn.id = "tab-" + tab.id;
+          btn.textContent = tab.label;
+          const selected = state.activeTab === tab.id;
+          btn.setAttribute("aria-selected", selected ? "true" : "false");
+          btn.tabIndex = selected ? 0 : -1;
+          btn.addEventListener("click", () => {
+            state.activeTab = tab.id;
+            renderAll();
+          });
+          btn.addEventListener("keydown", (e) => {
+            const buttons = Array.from(el.categoryTabs.querySelectorAll('[role="tab"]'));
+            let nextIdx = idx;
+            if (e.key === "ArrowRight") nextIdx = (idx + 1) % buttons.length;
+            else if (e.key === "ArrowLeft") nextIdx = (idx - 1 + buttons.length) % buttons.length;
+            else if (e.key === "Home") nextIdx = 0;
+            else if (e.key === "End") nextIdx = buttons.length - 1;
+            else return;
+            e.preventDefault();
+            const targetTab = state.data.tabs[nextIdx];
+            state.activeTab = targetTab.id;
+            renderAll();
+            el.categoryTabs.querySelector("#tab-" + targetTab.id)?.focus();
+          });
+          el.categoryTabs.appendChild(btn);
+        });
+      }
+
+      function renderVersionBar() {
+        el.versionBar.innerHTML = "";
+        const lbl = document.createElement("span");
+        lbl.className = "version-bar-label";
+        lbl.textContent = "参与对比版本：";
+        el.versionBar.appendChild(lbl);
+
+        for (const v of state.data.versions) {
+          const pill = document.createElement("label");
+          pill.className = "version-toggle";
+          const cb = document.createElement("input");
+          cb.type = "checkbox";
+          cb.checked = state.visibleVersionIds.has(v.id);
+          cb.addEventListener("change", () => {
+            if (!cb.checked && state.visibleVersionIds.size <= 1) {
+              cb.checked = true;
+              state.statusHint = "至少保留 1 个版本列参与显示";
+              renderStatusOnly();
+              return;
+            }
+            state.statusHint = "";
+            if (cb.checked) state.visibleVersionIds.add(v.id);
+            else {
+              state.visibleVersionIds.delete(v.id);
+              if (state.baselineId === v.id) state.baselineId = "";
+            }
+            renderAll();
+          });
+          const nameSpan = document.createElement("span");
+          nameSpan.textContent = v.name;
+          const modelSpan = document.createElement("span");
+          modelSpan.className = "version-model";
+          modelSpan.textContent = "(" + v.rounds + ")";
+          pill.append(cb, nameSpan, modelSpan);
+          el.versionBar.appendChild(pill);
+        }
+      }
+
+      function renderBaselineSelect(visibleVersions) {
+        const current = state.baselineId;
+        el.baselineSelect.innerHTML = "";
+        const noneOpt = document.createElement("option");
+        noneOpt.value = "";
+        noneOpt.textContent = "差值对比：关闭";
+        el.baselineSelect.appendChild(noneOpt);
+
+        for (const v of visibleVersions) {
+          const opt = document.createElement("option");
+          opt.value = v.id;
+          opt.textContent = "对比基线：" + v.name;
+          el.baselineSelect.appendChild(opt);
+        }
+        el.baselineSelect.value = visibleVersions.some((v) => v.id === current) ? current : "";
+        state.baselineId = el.baselineSelect.value;
+      }
+
+      let lastWinCounts = new Map();
+      let lastMetricCount = 0;
+      let lastVisibleCount = 0;
+
+      function renderStatusOnly() {
+        const visibleVersions = getVisibleVersions();
+        const parts = visibleVersions.map((v) => {
+          const cnt = lastWinCounts.get(v.id) || 0;
+          return `<span><strong>${escapeHtml(v.shortName || v.name)}</strong> ${cnt} 项最优</span>`;
+        });
+        const hintHtml = state.statusHint
+          ? `<span class="status-hint">${escapeHtml(state.statusHint)}</span>`
+          : "";
+        el.leaderSummary.innerHTML =
+          `<span>当前 ${lastVisibleCount} 个版本 · ${lastMetricCount} 行</span>` +
+          parts.join("") +
+          hintHtml;
+      }
+
+      function escapeHtml(str) {
+        return String(str)
+          .replaceAll("&", "&amp;")
+          .replaceAll("<", "&lt;")
+          .replaceAll(">", "&gt;")
+          .replaceAll('"', "&quot;");
+      }
+
+      function renderTable() {
+        const visibleVersions = getVisibleVersions();
+        const grouped = getFilteredSectionsAndMetrics(visibleVersions);
+
+        const winCounts = new Map(visibleVersions.map((v) => [v.id, 0]));
+        let totalRows = 0;
+        for (const g of grouped) {
+          for (const row of g.rows) {
+            totalRows++;
+            for (const wid of row.winInfo.winners) {
+              winCounts.set(wid, (winCounts.get(wid) || 0) + 1);
+            }
+          }
+        }
+        lastWinCounts = winCounts;
+        lastMetricCount = totalRows;
+        lastVisibleCount = visibleVersions.length;
+
+        // Render THEAD
+        el.tableHead.innerHTML = "";
+        const headTr = document.createElement("tr");
+        const cornerTh = document.createElement("th");
+        cornerTh.scope = "col";
+        cornerTh.className = "corner-cell";
+        cornerTh.innerHTML =
+          `<div class="ver-head-title"><span>评测指标</span></div>` +
+          `<div class="ver-head-meta">方向标识 · 技术字段键名</div>`;
+        headTr.appendChild(cornerTh);
+
+        for (const v of visibleVersions) {
+          const th = document.createElement("th");
+          th.scope = "col";
+          const wins = winCounts.get(v.id) || 0;
+          const isBaseline = state.baselineId && state.baselineId === v.id;
+          const baselineTag = isBaseline ? " · 基线" : "";
+          th.innerHTML =
+            `<div class="ver-head-title">` +
+              `<span>${escapeHtml(v.name)}</span>` +
+              `<span class="ver-head-wins" title="当前视图中最优指标数">${wins} 项最优</span>` +
+            `</div>` +
+            `<div class="ver-head-meta">` +
+              `<span class="ver-commit">${escapeHtml(v.commit)}</span> · ${escapeHtml(v.model)} · ${escapeHtml(v.rounds)}${baselineTag}` +
+            `</div>`;
+          headTr.appendChild(th);
+        }
+        el.tableHead.appendChild(headTr);
+
+        // Render TBODY
+        el.tableBody.innerHTML = "";
+        if (grouped.length === 0) {
+          el.emptyState.hidden = false;
+          renderStatusOnly();
+          return;
+        }
+        el.emptyState.hidden = true;
+
+        const colCount = visibleVersions.length + 1;
+        for (const g of grouped) {
+          const groupTr = document.createElement("tr");
+          groupTr.className = "group-row";
+          const groupTh = document.createElement("th");
+          groupTh.scope = "colgroup";
+          groupTh.colSpan = colCount;
+          groupTh.innerHTML =
+            `<div class="group-header-inner">` +
+              `<span>${escapeHtml(g.section.title)}</span>` +
+              (g.section.description ? `<span class="group-desc">${escapeHtml(g.section.description)}</span>` : "") +
+            `</div>`;
+          groupTr.appendChild(groupTh);
+          el.tableBody.appendChild(groupTr);
+
+          for (const { metric, winInfo } of g.rows) {
+            const tr = document.createElement("tr");
+            tr.className = "metric-row";
+
+            const rowTh = document.createElement("th");
+            rowTh.scope = "row";
+            rowTh.className = "metric-cell";
+            const dirLabel = metric.direction === "higher"
+              ? "↑ 越高越优"
+              : metric.direction === "lower"
+                ? "↓ 越低越优"
+                : "配置项";
+            rowTh.innerHTML =
+              `<div class="metric-title">` +
+                `<span>${escapeHtml(metric.label)}</span>` +
+                `<span class="metric-dir">${dirLabel}</span>` +
+              `</div>` +
+              `<div class="metric-code">${escapeHtml(metric.code)}</div>`;
+            tr.appendChild(rowTh);
+
+            const baseCell = state.baselineId ? metric.values?.[state.baselineId] : null;
+
+            for (const v of visibleVersions) {
+              const td = document.createElement("td");
+              const cell = metric.values?.[v.id];
+              const isText = metric.unit === "text" || metric.direction === "none";
+              const isBest = winInfo.winners.has(v.id);
+
+              td.className = "value-cell " + (isText ? "is-text" : "is-numeric") + (isBest ? " is-best" : "");
+              td.setAttribute("data-version", v.name);
+              if (isBest) {
+                td.title = "当前所选版本中最优";
+              }
+
+              const formatted = formatValue(metric, cell);
+              const isEmpty = formatted === "-";
+
+              let html = `<div class="cell-main">`;
+              if (isBest) {
+                html += `<span class="best-mark" aria-hidden="true">✓</span><span class="sr-only">（当前最优）</span>`;
+              }
+              html += `<span class="cell-value ${isEmpty ? "cell-empty" : ""}">${escapeHtml(formatted)}</span>`;
+              if (cell?.footnote) {
+                const fnLabel = cell.footnote === "fn1" ? "注 1" : cell.footnote === "fn2" ? "注 2" : cell.footnote;
+                html += `<a class="fn-link" href="#fn-${escapeHtml(cell.footnote)}">[${escapeHtml(fnLabel)}]</a>`;
+              }
+              html += `</div>`;
+
+              if (cell?.sub) {
+                html += `<div class="cell-sub">${escapeHtml(cell.sub)}</div>`;
+              }
+
+              if (state.baselineId && v.id !== state.baselineId) {
+                const delta = formatDelta(metric, cell, baseCell);
+                if (delta) {
+                  html += `<div class="cell-delta ${delta.cls}">vs 基线: ${escapeHtml(delta.text)}</div>`;
+                }
+              }
+
+              td.innerHTML = html;
+              tr.appendChild(td);
+            }
+            el.tableBody.appendChild(tr);
+          }
+        }
+
+        renderStatusOnly();
+      }
+
+      function renderFooterDetails() {
+        const meta = state.data.meta || {};
+        el.methodologyList.innerHTML = "";
+        for (const item of meta.methodology || []) {
+          const li = document.createElement("li");
+          li.textContent = item;
+          el.methodologyList.appendChild(li);
+        }
+        const footnotes = meta.footnotes || {};
+        for (const [fnKey, fnText] of Object.entries(footnotes)) {
+          const li = document.createElement("li");
+          li.id = "fn-" + fnKey;
+          li.className = "footnote-item";
+          li.textContent = fnText;
+          el.methodologyList.appendChild(li);
+        }
+
+        el.issuesList.innerHTML = "";
+        for (const issue of meta.knownIssues || []) {
+          const li = document.createElement("li");
+          li.innerHTML = `<strong>${escapeHtml(issue.title)}：</strong>${escapeHtml(issue.detail)}`;
+          el.issuesList.appendChild(li);
+        }
+
+        el.docLinks.innerHTML = "";
+        for (const link of meta.links || []) {
+          const a = document.createElement("a");
+          a.href = link.href;
+          a.textContent = link.label;
+          el.docLinks.appendChild(a);
+        }
+        const dataLink = document.createElement("a");
+        dataLink.href = "data/benchmarks.json";
+        dataLink.textContent = "原始数据源 (data/benchmarks.json)";
+        el.docLinks.appendChild(dataLink);
+      }
+
+      function renderAll() {
+        const visibleVersions = getVisibleVersions();
+        renderTabs();
+        renderVersionBar();
+        renderBaselineSelect(visibleVersions);
+        renderTable();
+        el.clearPreviewBtn.hidden = state.previewVersionIds.size === 0;
+      }
+
+      // Wire filter controls
+      el.baselineSelect.addEventListener("change", () => {
+        state.baselineId = el.baselineSelect.value;
+        renderTable();
+      });
+
+      el.metricSearch.addEventListener("input", () => {
+        state.searchQuery = el.metricSearch.value;
+        renderTable();
+      });
+
+      el.onlyDiffToggle.addEventListener("change", () => {
+        state.onlyDiff = el.onlyDiffToggle.checked;
+        renderTable();
+      });
+
+      // Modal Dialog & Live Import
+      function updateCliPreview() {
+        const id = (el.nvId.value || "v1.0.14-1.7b").trim();
+        const name = (el.nvName.value || id).trim();
+        const commit = (el.nvCommit.value || "HEAD").trim();
+        const model = (el.nvModel.value || "1.7B").trim();
+        const rounds = (el.nvRounds.value || "1 轮").trim();
+        el.cliPreview.textContent =
+          `python3 benchmark/build_page.py add \\\n` +
+          `  --id "${id}" \\\n` +
+          `  --name "${name}" \\\n` +
+          `  --commit "${commit}" \\\n` +
+          `  --model "${model}" \\\n` +
+          `  --rounds "${rounds}" \\\n` +
+          `  --asr100 ".build-local/asr100/runs/<your-run-id>"`;
+      }
+
+      function hookFileReader(fileInput, targetTextarea) {
+        fileInput.addEventListener("change", async () => {
+          const file = fileInput.files?.[0];
+          if (!file) return;
+          targetTextarea.value = await file.text();
+        });
+      }
+
+      hookFileReader(el.nvSummaryFile, el.nvSummaryText);
+      hookFileReader(el.nvResourcesFile, el.nvResourcesText);
+
+      let uploadedAscendText = "";
+      el.nvAscendFile.addEventListener("change", async () => {
+        const file = el.nvAscendFile.files?.[0];
+        uploadedAscendText = file ? await file.text() : "";
+      });
+
+      [el.nvId, el.nvName, el.nvCommit, el.nvModel, el.nvRounds].forEach((input) => {
+        input.addEventListener("input", updateCliPreview);
+      });
+
+      el.openDialogBtn.addEventListener("click", () => {
+        el.dialogMsg.textContent = "";
+        el.dialogMsg.classList.remove("is-error");
+        updateCliPreview();
+        el.dialog.showModal();
+      });
+
+      el.closeDialogBtn.addEventListener("click", () => el.dialog.close());
+      el.dialog.addEventListener("click", (e) => {
+        if (e.target === el.dialog) el.dialog.close();
+      });
+
+      function setDialogMsg(msg, isError) {
+        el.dialogMsg.textContent = msg;
+        el.dialogMsg.classList.toggle("is-error", Boolean(isError));
+      }
+
+      function r2(x) { return typeof x === "number" ? Math.round(x * 100) / 100 : null; }
+      function r3(x) { return typeof x === "number" ? Math.round(x * 1000) / 1000 : null; }
+
+      function extractValuesFromJson(summaryObj, resourcesObj, ascendObj) {
+        const extracted = {};
+        if (summaryObj && summaryObj.overall) {
+          const o = summaryObj.overall;
+          const zh = summaryObj.language?.zh || {};
+          const mx = summaryObj.language?.mixed || {};
+          const okN = o.ok ?? (typeof o.n === "number" ? o.n : null);
+          const totN = o.n ?? 100;
+          if (okN !== null) extracted.ok_count = { value: okN, display: `${okN} / ${totN}` };
+          if (o.speech_empty !== undefined) extracted.speech_empty = { value: o.speech_empty };
+          if (o.accuracy_pct !== undefined) extracted.raw_acc_pct = { value: r2(o.accuracy_pct) };
+          if (o.mer_pct !== undefined) extracted.raw_mer_pct = { value: r2(o.mer_pct) };
+          if (o.edits !== undefined) extracted.edits = { value: o.edits, sub: `/ ${(o.units || 2852).toLocaleString("en-US")}` };
+          if (o.exact !== undefined) extracted.exact = { value: o.exact, sub: `/ ${totN}` };
+          if (zh.accuracy_pct !== undefined) extracted.zh_acc_pct = { value: r2(zh.accuracy_pct) };
+          if (mx.accuracy_pct !== undefined) extracted.mixed_acc_pct = { value: r2(mx.accuracy_pct) };
+          if (o.mixed_aligned?.zh?.pct !== undefined) extracted.aligned_zh_cer_pct = { value: r2(o.mixed_aligned.zh.pct) };
+          if (o.mixed_aligned?.en?.pct !== undefined) extracted.aligned_en_wer_pct = { value: r2(o.mixed_aligned.en.pct) };
+          if (o.mixed_english_wer_pct !== undefined) extracted.mixed_en_wer_pct = { value: r2(o.mixed_english_wer_pct) };
+          if (o.term_recall_pct !== undefined) {
+            extracted.term_recall_pct = {
+              value: r2(o.term_recall_pct),
+              sub: o.terms_hit !== undefined ? `${o.terms_hit} / ${o.terms_n}` : undefined
+            };
+          }
+          if (o.term_changes) {
+            if (o.term_changes.repaired !== undefined) extracted.term_repaired = { value: o.term_changes.repaired };
+            if (o.term_changes.damaged !== undefined) extracted.term_damaged = { value: o.term_changes.damaged };
+          }
+          if (o.final_mer_pct !== undefined) extracted.final_mer_pct = { value: r2(o.final_mer_pct) };
+          if (o.facts_ok !== undefined) extracted.facts_ok = { value: o.facts_ok, display: `${o.facts_ok} / ${o.facts_cases || 16}` };
+          if (o.literal_facts_ok !== undefined) extracted.literal_facts_ok = { value: o.literal_facts_ok, display: `${o.literal_facts_ok} / ${o.facts_cases || 16}` };
+          if (o.slot_changes) {
+            if (o.slot_changes.preserved !== undefined) extracted.slot_preserved = { value: o.slot_changes.preserved };
+            if (o.slot_changes.repaired !== undefined) extracted.slot_repaired = { value: o.slot_changes.repaired };
+            if (o.slot_changes.damaged !== undefined) extracted.slot_damaged = { value: o.slot_changes.damaged };
+          }
+          if (o.drafts_with_writer_added_numbers !== undefined) {
+            extracted.writer_added_numbers = { value: o.drafts_with_writer_added_numbers };
+          }
+          if (o.asr_s !== undefined) extracted.asr_s = { value: r2(o.asr_s) };
+          if (o.model_s !== undefined && o.asr_s !== undefined) {
+            extracted.post_asr_s = { value: r2(o.model_s - o.asr_s) };
+          }
+          if (o.weighted_rtf !== undefined) extracted.weighted_rtf = { value: r3(o.weighted_rtf) };
+          if (o.warm_p50_s !== undefined) extracted.warm_p50_s = { value: r2(o.warm_p50_s) };
+          if (o.warm_p95_s !== undefined) extracted.warm_p95_s = { value: r2(o.warm_p95_s) };
+        }
+        if (resourcesObj) {
+          if (resourcesObj.wall_s !== undefined) extracted.wall_s = { value: r2(resourcesObj.wall_s) };
+          if (resourcesObj.cpu_s !== undefined) extracted.cpu_s = { value: r2(resourcesObj.cpu_s) };
+          if (resourcesObj.avg_cpu_pct !== undefined) extracted.avg_cpu_pct = { value: r2(resourcesObj.avg_cpu_pct) };
+          if (resourcesObj.peak_rss_bytes !== undefined) extracted.peak_rss_gib = { value: r2(resourcesObj.peak_rss_bytes / (1024 ** 3)) };
+          if (resourcesObj.peak_footprint_bytes !== undefined) extracted.peak_footprint_gib = { value: r2(resourcesObj.peak_footprint_bytes / (1024 ** 3)) };
+        }
+        if (ascendObj && ascendObj.overall) {
+          const ao = ascendObj.overall;
+          const al = ascendObj.language || {};
+          if (ao.mer) extracted.ascend_mer_pct = { value: r2(ao.mer.pct), sub: `${ao.mer.edits.toLocaleString("en-US")} / ${ao.mer.units.toLocaleString("en-US")}` };
+          if (ao.cer) extracted.ascend_cer_pct = { value: r2(ao.cer.pct), sub: `${ao.cer.edits.toLocaleString("en-US")} / ${ao.cer.units.toLocaleString("en-US")}` };
+          if (al.zh?.mer) extracted.ascend_zh_mer_pct = { value: r2(al.zh.mer.pct), sub: `${al.zh.mer.edits} / ${al.zh.mer.units.toLocaleString("en-US")}` };
+          if (al.mixed?.mer) extracted.ascend_mixed_mer_pct = { value: r2(al.mixed.mer.pct), sub: `${al.mixed.mer.edits} / ${al.mixed.mer.units.toLocaleString("en-US")}` };
+          if (al.en?.mer) extracted.ascend_en_mer_pct = { value: r2(al.en.mer.pct), sub: `${al.en.mer.edits} / ${al.en.mer.units.toLocaleString("en-US")}` };
+          if (ao.empty !== undefined) extracted.ascend_empty = { value: ao.empty };
+        }
+        return extracted;
+      }
+
+      el.previewAddBtn.addEventListener("click", () => {
+        const id = el.nvId.value.trim();
+        const name = el.nvName.value.trim() || id;
+        if (!id) {
+          setDialogMsg("请填写版本 ID", true);
+          return;
+        }
+        let summaryObj = null;
+        let resourcesObj = null;
+        let ascendObj = null;
+        try {
+          if (el.nvSummaryText.value.trim()) summaryObj = JSON.parse(el.nvSummaryText.value);
+          if (el.nvResourcesText.value.trim()) resourcesObj = JSON.parse(el.nvResourcesText.value);
+          if (uploadedAscendText.trim()) ascendObj = JSON.parse(uploadedAscendText);
+        } catch (err) {
+          setDialogMsg("JSON 解析失败：" + err.message, true);
+          return;
+        }
+        if (!summaryObj && !resourcesObj && !ascendObj) {
+          setDialogMsg("请至少提供 summary.json、resources.json 或 ASCEND summary.json 之一", true);
+          return;
+        }
+
+        const extracted = extractValuesFromJson(summaryObj, resourcesObj, ascendObj);
+        const existingIdx = state.data.versions.findIndex((v) => v.id === id);
+        const verObj = {
+          id,
+          name,
+          shortName: el.nvShort.value.trim() || name,
+          commit: el.nvCommit.value.trim() || "local",
+          date: new Date().toISOString().slice(0, 10),
+          model: el.nvModel.value.trim() || "-",
+          kind: "dev",
+          rounds: el.nvRounds.value.trim() || "1 轮"
+        };
+        if (existingIdx >= 0) {
+          state.data.versions[existingIdx] = verObj;
+        } else {
+          state.data.versions.push(verObj);
+          state.previewVersionIds.add(id);
+        }
+        state.visibleVersionIds.add(id);
+
+        for (const m of state.data.metrics) {
+          if (extracted[m.id]) {
+            m.values[id] = extracted[m.id];
+          } else if (!m.values[id]) {
+            m.values[id] = { value: null };
+          }
+        }
+        m_param_fill(id, verObj);
+        renderAll();
+        setDialogMsg(`已添加预览版本列「${name}」，提取 ${Object.keys(extracted).length} 项指标并已重算绿底最优。`, false);
+      });
+
+      function m_param_fill(id, verObj) {
+        const paramMap = {
+          param_commit: `${verObj.commit} (${verObj.date})`,
+          param_artifact: `${verObj.rounds}（浏览器预览导入）`,
+          param_speech_model: verObj.model
+        };
+        for (const m of state.data.metrics) {
+          if (paramMap[m.id]) {
+            m.values[id] = { value: null, display: paramMap[m.id] };
+          }
+        }
+      }
+
+      el.exportJsonBtn.addEventListener("click", () => {
+        const blob = new Blob([JSON.stringify(state.data, null, 2) + "\n"], { type: "application/json" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = "benchmarks.json";
+        a.click();
+        URL.revokeObjectURL(url);
+        setDialogMsg("已导出 benchmarks.json，可覆盖至 benchmark/data/benchmarks.json 后运行 python3 benchmark/build_page.py。", false);
+      });
+
+      el.clearPreviewBtn.addEventListener("click", () => {
+        state.data = structuredClone(initialData);
+        state.previewVersionIds.clear();
+        state.visibleVersionIds = new Set(initialData.versions.map((v) => v.id));
+        if (!state.visibleVersionIds.has(state.baselineId)) state.baselineId = "";
+        renderAll();
+        setDialogMsg("已移除临时预览版本并恢复初始归档数据。", false);
+      });
+
+      el.copyCliBtn.addEventListener("click", async () => {
+        try {
+          await navigator.clipboard.writeText(el.cliPreview.textContent);
+          setDialogMsg("已复制 CLI 命令到剪贴板。", false);
+        } catch {
+          setDialogMsg("请手动选中上方命令复制。", true);
+        }
+      });
+
+      initTheme();
+      renderFooterDetails();
+      renderAll();
+    })();
+  </script>
+</body>
+</html>
