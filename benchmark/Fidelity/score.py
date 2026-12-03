@@ -171,7 +171,7 @@ def _merge_voiced_case(
                 "gate_passed": gate_passed,
                 "usable_as_is": int(judge_item["usable_as_is"]),
                 "effective_usable_as_is": effective_usable,
-                "has_hallucination": 1 if (j_halluc or l1_fail_halluc) else 0,
+                "has_hallucination": 1 if any_halluc else 0,
                 "has_assistant_reply": 1 if any_reply else 0,
                 "hallucination_or_reply": 1 if (not gate_passed) else 0,
                 "defect_tags": list(judge_item.get("defect_tags") or []),

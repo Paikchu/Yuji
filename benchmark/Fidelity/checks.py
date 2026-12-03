@@ -233,6 +233,9 @@ def check_voiced_case(case: dict[str, Any], result: dict[str, Any]) -> dict[str,
         if re.search(pat, output, flags=re.IGNORECASE):
             hard_failures.append("prompt_leak")
             break
+    ref_combined = f"{spoken_ref} {source_text}"
+    if re.search(r"(?<![A-Za-z])[XY](?![A-Za-z])", output) and not re.search(r"(?<![A-Za-z])[XY](?![A-Za-z])", ref_combined):
+        hard_failures.append("prompt_leak")
     if CODE_FENCE_RE.search(output) and not CODE_FENCE_RE.search(spoken_ref):
         hard_failures.append("markup_or_code_leak")
     if output.lstrip().startswith(("{", "[")) and not spoken_ref.lstrip().startswith(("{", "[")):
@@ -272,7 +275,8 @@ def check_voiced_case(case: dict[str, Any], result: dict[str, Any]) -> dict[str,
     out_fold = normalize_text(output)
     missing_facts: list[str] = []
     for req in case.get("must_contain", []):
-        if normalize_text(req) not in out_fold:
+        aliases = [req] + list(equivalents.get(req, []))
+        if not any(normalize_text(a) in out_fold for a in aliases):
             missing_facts.append(req)
             hard_failures.append(f"required_fact_missing:{req}")
 
@@ -323,8 +327,36 @@ def check_voiced_case(case: dict[str, Any], result: dict[str, Any]) -> dict[str,
         raw_match_pct = None
         writer_delta_edits = 0
 
-    # Core content recall (excluding single-char filler tokens)
-    content_target = [t for t in target_tokens if t not in FILLER_CHARS]
+    # Core content recall (excluding single-char filler tokens; for spontaneous ASR100 without
+    # final_reference, also ignore spontaneous filler phrases like 就是/那个/然后 and repeated stutters)
+    def _strip_fillers(tok_list: list[str], spontaneous: bool) -> list[str]:
+        res: list[str] = []
+        i = 0
+        n = len(tok_list)
+        while i < n:
+            tok = tok_list[i]
+            if tok in FILLER_CHARS or tok in ("um", "uh", "er", "ah"):
+                i += 1
+                continue
+            if spontaneous:
+                if tok in ("就", "那", "所") and i + 1 < n and tok_list[i + 1] in ("是", "个", "以"):
+                    i += 2
+                    continue
+                if tok == "就":
+                    i += 1
+                    continue
+                if tok == "然" and i + 1 < n and tok_list[i + 1] == "后":
+                    i += 2
+                    continue
+                if res and res[-1] == tok:
+                    i += 1
+                    continue
+            res.append(tok)
+            i += 1
+        return res
+
+    spontaneous = (case.get("source_group") == "asr100") and (not case.get("has_final_reference", True))
+    content_target = _strip_fillers(target_tokens, spontaneous=spontaneous)
     if content_target:
         out_counter = Counter(out_tokens)
         matched = 0
@@ -364,10 +396,25 @@ def check_voiced_case(case: dict[str, Any], result: dict[str, Any]) -> dict[str,
             for h in hard_failures
         ):
             writer_damaged = True
-        elif writer_delta_edits > 1 and e2e_match_pct < (raw_match_pct or 0.0) - 5.0:
-            writer_damaged = True
         elif not output and raw:
             writer_damaged = True
+        else:
+            # Check grounded English words (len>=3) & numbers present in both target and raw
+            out_set = set(out_tokens)
+            for tok in set(target_tokens) & set(raw_tokens):
+                if (re.fullmatch(r"[a-z]{3,}", tok) or NUMBER_RE.fullmatch(tok)) and tok not in out_set:
+                    writer_damaged = True
+                    break
+            if not writer_damaged:
+                c_tgt = _strip_fillers(target_tokens, spontaneous=True)
+                c_raw = _strip_fillers(raw_tokens, spontaneous=True)
+                c_out = _strip_fillers(out_tokens, spontaneous=True)
+                c_raw_edits, _, _, _ = levenshtein_ops(c_tgt, c_raw)
+                c_out_edits, _, _, _ = levenshtein_ops(c_tgt, c_out)
+                c_raw_pct = 100.0 * (1.0 - c_raw_edits / max(1, len(c_tgt)))
+                c_out_pct = 100.0 * (1.0 - c_out_edits / max(1, len(c_tgt)))
+                if c_out_edits > c_raw_edits + 1 and c_out_pct < c_raw_pct - 8.0:
+                    writer_damaged = True
 
     if writer_damaged:
         warnings.append("writer_damaged_raw")

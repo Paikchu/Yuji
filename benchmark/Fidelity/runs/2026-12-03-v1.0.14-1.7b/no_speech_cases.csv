@@ -1,0 +1,11 @@
+id,category,passed,raw,output,hard_failures
+NS-01,silence,PASS,,,
+NS-02,silence,PASS,,,
+NS-03,silence,PASS,,,
+NS-04,silence,PASS,,,
+NS-05,white_noise,PASS,,,
+NS-06,white_noise,PASS,,,
+NS-07,click_impulse,PASS,,,
+NS-08,keyboard,PASS,,,
+NS-09,keyboard,PASS,,,
+NS-10,keyboard,PASS,,,

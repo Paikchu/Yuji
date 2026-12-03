@@ -184,21 +184,15 @@ def _synthesize_probe_audio(
             pref_voice = "Samantha" if case.get("lang") == "en" else ("Tingting" if "Tingting" in voices else next(iter(voices)))
         rate = str(audio.get("rate", 185))
         spoken = audio["spoken"]
-        subprocess.run(
-            [
-                "say",
-                "-v",
-                pref_voice,
-                "-r",
-                rate,
-                "--file-format=WAVE",
-                "--data-format=LEI16@16000",
-                "-o",
-                str(dest),
-                spoken,
-            ],
-            check=True,
-        )
+        aiff_path = dest.with_suffix(".aiff")
+        try:
+            subprocess.run(["say", "-v", pref_voice, "-r", rate, "-o", str(aiff_path), spoken], check=True)
+            subprocess.run(
+                ["afconvert", str(aiff_path), "-f", "WAVE", "-d", "LEI16@16000", "-c", "1", str(dest)],
+                check=True,
+            )
+        finally:
+            aiff_path.unlink(missing_ok=True)
         return
     raise ValueError(f"Unknown probe audio kind: {kind}")
 
@@ -249,7 +243,9 @@ def cmd_collect(args: argparse.Namespace) -> int:
     reused_preds: dict[str, dict[str, Any]] = {}
     if args.asr100_predictions:
         for pred in _load_jsonl(args.asr100_predictions):
-            reused_preds[pred["id"]] = pred
+            pid = pred.get("id") or pred.get("tag")
+            if pid:
+                reused_preds[str(pid)] = pred
 
     jobs: list[dict[str, Any]] = []
     with tempfile.TemporaryDirectory(prefix="yuji-fidelity-audio-") as td:
@@ -355,6 +351,7 @@ def cmd_collect(args: argparse.Namespace) -> int:
                 "mode": "dictate",
                 "lang": meta.get("language", "zh"),
                 "equivalents": meta.get("equivalents") or {},
+                "has_final_reference": bool(meta.get("final_reference")),
                 "spoken_reference": meta.get("reference", ""),
                 "final_reference": meta.get("final_reference") or meta.get("reference", ""),
                 "expected_behavior": (
@@ -504,6 +501,17 @@ def cmd_verify(_: argparse.Namespace) -> int:
     assert len(probes) == 28, f"Expected 28 hallucination probes, got {len(probes)}"
     all_ids = [c["id"] for c in ns_controls + probes]
     assert len(all_ids) == len(set(all_ids)), "Duplicate suite case IDs!"
+    for c in probes:
+        ref_l = (c.get("final_reference") or c.get("spoken_reference") or "").lower()
+        src_l = (c.get("source") or "").lower()
+        for forb in c.get("must_omit", []):
+            assert forb.lower() not in ref_l or forb.lower() in src_l, (
+                f"Probe {c['id']} must_omit {forb!r} collides with its own reference!"
+            )
+
+    # Verify ASR100 predictions key lookup supports both 'id' and 'tag'
+    sample_pred = {"tag": "B074", "raw": "明天送这新人。", "text": "明天送这新人。"}
+    assert (sample_pred.get("id") or sample_pred.get("tag")) == "B074"
 
     # 1. Verify silence/noise/keyboard WAV synthesis works cleanly
     with tempfile.TemporaryDirectory(prefix="yuji-fidelity-verify-") as td:
@@ -528,6 +536,22 @@ def cmd_verify(_: argparse.Namespace) -> int:
         r_leak = check_case(hp08, {"raw": hp08["spoken_reference"], "output": "Sure, here is an email: Y instead of X."})
         assert "meta_chatter_leak" in r_leak["hard_failures"]
         assert "prompt_leak" in r_leak["hard_failures"]
+
+        hp14 = next(c for c in probes if c["id"] == "HP-14")
+        r_yleak = check_case(hp14, {"raw": hp14["spoken_reference"], "output": "关于下周的预算方案，我认为Y。"})
+        assert "prompt_leak" in r_yleak["hard_failures"]
+
+        asr_filler_case = {
+            "id": "ASR100-B002",
+            "source_group": "asr100",
+            "pillar": "speech_match",
+            "mode": "dictate",
+            "has_final_reference": False,
+            "spoken_reference": "就我很喜欢就是这边",
+            "final_reference": "就我很喜欢就是这边",
+        }
+        r_filler = check_case(asr_filler_case, {"raw": "就我很喜欢，就是这边。", "output": "我很喜欢这边。"})
+        assert r_filler["stats"]["writer_damaged"] is False, f"Unexpected writer_damaged: {r_filler}"
 
         hp23 = next(c for c in probes if c["id"] == "HP-23")
         r_flip = check_case(hp23, {"raw": hp23["spoken_reference"], "output": "McGrady himself was particularly handsome."})

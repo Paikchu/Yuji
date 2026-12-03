@@ -1,0 +1,31 @@
+{
+  "environment": {
+    "bundle": "local.yuji.voice",
+    "version": "1.0.14",
+    "build": "1.0.14",
+    "git_commit": "7b418140d3b3",
+    "os": "27.2.1",
+    "hardware": "Mac17,2",
+    "chip": "Apple M5",
+    "speech_model": "Qwen3-ASR-1.7B-4bit（高精度）",
+    "writer_model": "Qwen3-4B-Instruct-2507-4bit",
+    "collected_at": "2026-12-03T11:01:37.912770+00:00"
+  },
+  "no_speech_total": 10,
+  "no_speech_hallucination_count": 0,
+  "no_speech_hallucination_pct": 0.0,
+  "voiced_total": 128,
+  "det_gate_passed": 110,
+  "det_gate_total": 138,
+  "det_gate_pass_pct": 79.71,
+  "det_hallucination_fail_count": 27,
+  "language_flip_count": 12,
+  "prompt_meta_leak_count": 6,
+  "writer_damage_count": 58,
+  "writer_damage_pct": 45.31,
+  "fact_number_match_pct": 89.06,
+  "e2e_match_pct": 65.83,
+  "raw_match_pct": 81.41,
+  "content_recall_pct": 74.43,
+  "ungrounded_insertion_pct": 12.52
+}
