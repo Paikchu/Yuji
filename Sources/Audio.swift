@@ -152,11 +152,6 @@ final class AudioStream {
     defer { lock.unlock() }
     return firstBuffer
   }
-  func level() -> Float {
-    lock.lock()
-    defer { lock.unlock() }
-    return peak
-  }
   func meterBands() -> (level: Float, low: Float, mid: Float, high: Float) {
     lock.lock()
     defer { lock.unlock() }

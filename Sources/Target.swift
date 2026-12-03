@@ -362,7 +362,6 @@ struct EditTarget {
     if let chromiumNode, chromiumNode == live.chromiumNode { return true }
     return frame != nil && frame == live.frame && range != nil && live.range != nil
   }
-  func sameFocus() -> Bool { Self.capture().map(sameEditor) ?? false }
   fileprivate func selectionIsCurrent() -> Bool {
     guard let live = Self.capture() else { return false }
     return sameEditor(live) && live.range == range && live.initial == initial
@@ -375,13 +374,6 @@ struct EditTarget {
 
   fileprivate enum PasteResult {
     case notPosted, posted, partiallyPosted, clipboardChanged, verified(EditTarget)
-  }
-
-  @MainActor func insert(_ text: String, replacing selectedText: String? = nil) async -> Bool {
-    await ClipboardQueue.enter()
-    defer { ClipboardQueue.leave() }
-    if case .verified = await paste(text, replacing: selectedText) { return true }
-    return false
   }
 
   @MainActor fileprivate func paste(_ text: String, replacing selectedText: String?) async -> PasteResult {

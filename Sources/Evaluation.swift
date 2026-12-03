@@ -536,6 +536,8 @@ enum PersonalizationCheck {
   static func place(_ manifest: String, _ path: String, codex: Bool = false) async throws {
     let speech = SpeechEngine()
     let writer = Writer()
+    let clipboard = NSPasteboard.withUniqueName()
+    defer { clipboard.releaseGlobally() }
     let cases =
       try JSONSerialization.jsonObject(with: Data(contentsOf: URL(fileURLWithPath: manifest)))
       as! [[String: Any]]
@@ -551,14 +553,17 @@ enum PersonalizationCheck {
       let input = try Microphone.file(URL(fileURLWithPath: c["file"] as! String))
       let start = now()
       let raw = try await speech.read(input, terms: [])
-      let result = try await writer.write(
-        raw, mode: VoiceMode(rawValue: c["mode"] as? String ?? "") ?? .dictate, hints: "")
+      let result = try await writer.routedDraft(
+        raw, mode: VoiceMode(rawValue: c["mode"] as? String ?? "") ?? .dictate, hints: "").text
       let generated = now() - start
-      let inserted = await t.insert(result)
-      let visible =
-        inserted
-        && (codex
-          ? EditTarget.capture()?.initial == result : t.editedFragment(original: result) == result)
+      let delivery = try await DraftDelivery.deliver(result, to: t, clipboard: clipboard)
+      let visible: Bool
+      if case .inserted = delivery {
+        visible = codex
+          ? EditTarget.capture()?.initial == result : t.editedFragment(original: result) == result
+      } else {
+        visible = false
+      }
       let landed = now()
       var restored = false
       if codex && visible {

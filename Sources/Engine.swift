@@ -76,7 +76,7 @@ actor SpeechEngine {
       let m = try await self.model()
       let output = try m.generateSingleChunk(
         audio: MLXArray(audio), maxTokens: max(40, Int(Double(audio.count) / 16000 * 12) + 24),
-        temperature: 0, context: terms.joined(separator: "、"), language: nil)
+        context: terms.joined(separator: "、"))
       let language = output.language?.lowercased() ?? ""
       let transcript = Transcript(
         text: output.text.trimmingCharacters(in: .whitespacesAndNewlines),
@@ -258,10 +258,6 @@ actor Writer {
 
       \(skill.instruction)
       """, maxTokens: min(8192, max(512, (source.utf8.count + skill.instruction.utf8.count) * 2)))
-  }
-
-  func write(_ raw: Transcript, mode: VoiceMode, hints: String) async throws -> String {
-    try await routedDraft(raw, mode: mode, hints: hints).text
   }
 
   struct Draft {
