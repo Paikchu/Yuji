@@ -65,7 +65,7 @@ jobs:
       - name: Run dictation and translation regression checks
         run: |
           set -euo pipefail
-          swiftc Sources/Language.swift Verification/DictationFidelityChecks.swift -o "$RUNNER_TEMP/dictation-checks"
+          swiftc Sources/Language.swift Sources/DictationCorrection.swift Sources/DictationList.swift Verification/DictationFidelityChecks.swift -o "$RUNNER_TEMP/dictation-checks"
           "$RUNNER_TEMP/dictation-checks"
           swiftc Sources/TranslationFacts.swift Verification/TranslationFactsChecks.swift -o "$RUNNER_TEMP/translation-checks"
           "$RUNNER_TEMP/translation-checks"

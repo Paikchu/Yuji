@@ -12,8 +12,13 @@ enum DictationFidelity {
   }()
   private static let word = try! NSRegularExpression(
     pattern: #"\p{Han}|[a-z]+(?:['’][a-z]+)*|"# + numberPattern + #"|[\p{L}\p{N}]"#)
-  private static let sentenceEnd = try! NSRegularExpression(pattern: #"[。！？!?]|(?<![0-9])\.|\.(?![0-9])"#)
-  private static let listNumber = try! NSRegularExpression(pattern: #"(?m)^\h*[0-9]+[.)、]\h+"#)
+  private static let filler: Set<String> = ["呃", "嗯", "uh", "um", "erm", "ah"]
+  // Wider, structured corrections are resolved by DictationCorrection before proofreading.
+  private static let repair = try! NSRegularExpression(pattern: #"""
+    (?ix) [啊呃嗯]?[.,，。]\s*
+    (?: (?:不对|(?:我)?说错了)[,，]?\s*(?:改到|改成|改为|换到|应该是|是)?
+      | (?:(?:no|sorry)[,.]?\s*)?(?:make\s+that|i\s+mean)\b | (?:no|sorry)(?=,) )
+    """#)
   private static let negative = try! NSRegularExpression(
     pattern: #"不是|不会|不要|不能|没有|不得|不用|不许|不可|别|勿|未|\b(?:no(?=\s+[a-z])|not|never|without|[a-z]+n['’]t)\b"#)
   private static let quotation = try! NSRegularExpression(pattern: #"""
@@ -27,13 +32,11 @@ enum DictationFidelity {
     let original = source.precomposedStringWithCompatibilityMapping.lowercased()
     let draft = edited.precomposedStringWithCompatibilityMapping.lowercased()
     if original.hasSuffix("?") && !draft.hasSuffix("?") { return source }
-    let range = NSRange(draft.startIndex..., in: draft)
-    let content = listNumber.stringByReplacingMatches(in: draft, range: range, withTemplate: "")
-    let proposed = matches(word, in: content)
-    guard !proposed.isEmpty, matches(negative, in: original) == matches(negative, in: content) else {
+    let proposed = matches(word, in: draft)
+    guard !proposed.isEmpty, matches(negative, in: original) == matches(negative, in: draft) else {
       return source
     }
-    var evidence = original
+    var evidence = DictationList.apply(to: original)
     var spellings = Set<String>()
     for hint in hints.precomposedStringWithCompatibilityMapping.lowercased().split(separator: "\n") {
       let line = String(hint)
@@ -58,30 +61,56 @@ enum DictationFidelity {
         }
       }
     }
-    let tokens = matches(word, in: evidence)
-    let firstEnd = sentenceEnd.firstMatch(in: evidence, range: NSRange(evidence.startIndex..., in: evidence))
-    if let firstEnd, let boundary = Range(firstEnd.range, in: evidence) {
-      let first = matches(word, in: String(evidence[..<boundary.lowerBound]))
-      let rest = matches(word, in: String(evidence[boundary.upperBound...]))
-      if first.count >= 3, !rest.isEmpty, proposed.starts(with: rest.prefix(6)),
-        !proposed.starts(with: first.prefix(6)) {
-        return source
+    let text = evidence as NSString
+    let range = NSRange(location: 0, length: text.length)
+    let words = word.matches(in: evidence, range: range)
+    let tokens = words.map { text.substring(with: $0.range) }
+    let literal = DictationCorrection.preservesWording(evidence)
+    let repairs: [NSRange] = literal ? [] : repair.matches(in: evidence, range: range).map { marker in
+      var slot = marker.range
+      let prefix = NSRange(location: 0, length: slot.location)
+      text.enumerateSubstrings(in: prefix, options: [.byWords, .reverse, .substringNotRequired]) {
+        _, word, _, stop in
+        slot = NSUnionRange(word, marker.range)
+        stop.pointee = true
+      }
+      return slot
+    }
+
+    func canOmit(_ gap: Range<Int>, at next: Int) -> Bool {
+      guard !gap.isEmpty else { return true }
+      let dropped = tokens[gap].filter { !filler.contains($0) }
+      if dropped.isEmpty { return true }
+      guard !literal else { return false }
+      if proposed[..<next].suffix(dropped.count).elementsEqual(dropped)
+        || proposed[next...].starts(with: dropped) { return true }
+      guard next < proposed.count else { return false }
+      let start = words[gap.lowerBound].range.location
+      let following = words[gap.upperBound].range.location
+      return repairs.contains { slot in
+        let markerEnd = NSMaxRange(slot)
+        guard start >= slot.location, start < markerEnd, following >= markerEnd else { return false }
+        // Greedy alignment can retain 周 in 周六, then skip the shared 周 in 周日.
+        let overlap = gap.drop(while: { words[$0].range.location < markerEnd })
+        return proposed[..<next].suffix(overlap.count).elementsEqual(tokens[overlap])
       }
     }
 
-    var index = 0
-    for token in tokens {
-      let next = proposed[index]
-      let spelling = spellings.contains(next) && next.count >= 4 && token.count >= 4
-        && next.utf8.allSatisfy { (97...122).contains($0) }
+    var next = 0
+    var gapStart = 0
+    for (index, token) in tokens.enumerated() where next < proposed.count {
+      let candidate = proposed[next]
+      let spelling = spellings.contains(candidate) && candidate.count >= 4 && token.count >= 4
+        && candidate.utf8.allSatisfy { (97...122).contains($0) }
         && token.utf8.allSatisfy { (97...122).contains($0) }
-        && BilingualText.distance(token, next) <= 2
-      if token == next || spelling {
-        index += 1
-        if index == proposed.count { return edited }
+        && BilingualText.distance(token, candidate) <= 2
+      if token == candidate || spelling {
+        guard canOmit(gapStart..<index, at: next) else { return source }
+        gapStart = index + 1
+        next += 1
       }
     }
-    return source
+    return next == proposed.count && canOmit(gapStart..<tokens.count, at: next) ? edited : source
   }
 
   private static func spokenPercentage(_ token: String, matches spoken: String) -> Bool {
