@@ -16,7 +16,6 @@ private enum CapturePurpose {
   let origin: NSRunningApplication?
   let selection: RewriteSelection?
   let caret: EditTarget?
-  let draftPipeline: SegmentDraftPipeline?
   var recognitionContext = ""
   lazy var recognitionTerms: Task<[String], Never> = {
     let commands: [String]
@@ -31,12 +30,11 @@ private enum CapturePurpose {
 
   func cancel() {
     for segment in segments { segment.cancel() }
-    if let draftPipeline { Task { await draftPipeline.cancel() } }
   }
 
   init(
     _ purpose: CapturePurpose, origin: NSRunningApplication?, vocab: Vocabulary,
-    selection: RewriteSelection?, caret: EditTarget?, writer: Writer
+    selection: RewriteSelection?, caret: EditTarget?
   ) {
     self.purpose = purpose
     self.origin = origin
@@ -44,14 +42,6 @@ private enum CapturePurpose {
     self.vocab = vocab
     self.selection = selection
     self.caret = caret
-    if case .voice(.dictate) = purpose {
-      let app = self.app
-      self.draftPipeline = SegmentDraftPipeline(writer: writer, mode: .dictate) { text in
-        vocab.hints(app: app, text: text)
-      }
-    } else {
-      self.draftPipeline = nil
-    }
   }
 }
 
@@ -322,7 +312,7 @@ private enum CapturePurpose {
     traceControl("panel visible \(overlay.panel.isVisible) window \(overlay.panel.windowNumber)")
     CATransaction.flush()
     let s = Capture(purpose, origin: origin, vocab: lexicon.snapshot(app: origin?.bundleIdentifier ?? ""),
-      selection: selection, caret: caret, writer: writer)
+      selection: selection, caret: caret)
     active = s
     overlay.bar.sampleProvider = { [weak s] in
       guard let bands = s?.stream.meterBands() else { return .silent }
@@ -361,12 +351,7 @@ private enum CapturePurpose {
       try Task.checkCancellation()
       let transcript = try await engine.read(audio, terms: terms.value)
       try Task.checkCancellation()
-      if !transcript.text.isEmpty {
-        s.parts.append(transcript)
-        if let draftPipeline = s.draftPipeline {
-          await draftPipeline.append(transcript)
-        }
-      }
+      if !transcript.text.isEmpty { s.parts.append(transcript) }
     })
   }
   func finish() {
@@ -399,13 +384,8 @@ private enum CapturePurpose {
         try await self.rewrite(s, instruction: raw.text, raw: sourceText)
       case .voice(let mode):
         let record = self.lexicon.record(raw: sourceText, mode: mode, app: s.app)
-        let text: String
-        if let draftPipeline = s.draftPipeline {
-          text = try await draftPipeline.finish().draft
-        } else {
-          text = try await self.writer.write(
-            raw, mode: mode, hints: s.vocab.hints(app: s.app, text: raw.text))
-        }
+        let hints = s.vocab.hints(app: s.app, text: raw.text)
+        let text = try await self.writer.write(raw, mode: mode, hints: hints)
         try await self.deliver(text, record: record, learn: mode)
       case .skill(let skill):
         try await self.generate(skill, input: raw.text, raw: sourceText, app: s.app, caret: s.caret)

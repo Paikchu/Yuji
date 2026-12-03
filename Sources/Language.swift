@@ -15,9 +15,14 @@ enum DictationFidelity {
   private static let listNumber = try! NSRegularExpression(pattern: #"(?m)^\h*[0-9]+[.)、]\h+"#)
   private static let negative = try! NSRegularExpression(
     pattern: #"不是|不会|不要|不能|没有|不得|不用|不许|不可|别|勿|未|\b(?:no(?=\s+[a-z])|not|never|without|[a-z]+n['’]t)\b"#)
+  private static let quotation = try! NSRegularExpression(pattern: #"""
+    "[^"]+"|“[^”]+”|‘[^’]+’|「[^」]+」|『[^』]+』|《[^》]+》|`[^`]+`|(?<![\p{L}\p{N}])'(?:[^']|'(?=[\p{L}\p{N}]))+'(?![\p{L}\p{N}])
+    """#)
 
   static func accept(_ edited: String, source: String, hints: String) -> String {
     guard edited != "=", edited != source else { return source }
+    let quotedSource = matches(quotation, in: source)
+    if !quotedSource.isEmpty && matches(quotation, in: edited) != quotedSource { return source }
     let original = source.precomposedStringWithCompatibilityMapping.lowercased()
     let draft = edited.precomposedStringWithCompatibilityMapping.lowercased()
     if original.hasSuffix("?") && !draft.hasSuffix("?") { return source }

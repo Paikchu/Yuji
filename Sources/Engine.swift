@@ -269,11 +269,13 @@ actor Writer {
     -> (text: String, usedWriter: Bool)
   {
     try Task.checkCancellation()
+    let prepared = mode == .dictate
+      ? Transcript(text: DictationDraft.text(from: raw.text), language: raw.language) : raw
     if mode == .dictate, raw.language == "zh" || raw.language == "en",
       DictationRouter.bundled?.allowsDirect(raw.text, hints: hints) == true {
-      return (raw.text, false)
+      return (prepared.text, false)
     }
-    let text = try await writeSegment(raw, mode: mode, hints: hints, priority: .high)
+    let text = try await writeSegment(prepared, mode: mode, hints: hints, priority: .high)
     return (text, true)
   }
 

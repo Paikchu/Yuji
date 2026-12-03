@@ -23,6 +23,7 @@
 		3A6F8D288B64A6C68D2B1FBF /* Engine.swift in Sources */ = {isa = PBXBuildFile; fileRef = C95E80CB217E2D7272C4236A /* Engine.swift */; };
 		3DA1C5881E3E9EDC5E7D8818 /* VoiceSkills.swift in Sources */ = {isa = PBXBuildFile; fileRef = 39AC8678B8A523AC15A27BC2 /* VoiceSkills.swift */; };
 		3EE51DE64B19498474C68BFF /* Sparkle in Frameworks */ = {isa = PBXBuildFile; productRef = DC6FCFFFE1A5022AC0DFAA59 /* Sparkle */; };
+		45B5FEBB48A869C6552B7A60 /* DictationDraft.swift in Sources */ = {isa = PBXBuildFile; fileRef = 38C6438ECEBC218FCB1685ED /* DictationDraft.swift */; };
 		4BF5184C71405F3A0E5E146B /* Qwen3ASRConfig.swift in Sources */ = {isa = PBXBuildFile; fileRef = C4D159A595BEA0FC7CCAA4D5 /* Qwen3ASRConfig.swift */; };
 		5536A37905AFD553942F4611 /* Spectrogram.swift in Sources */ = {isa = PBXBuildFile; fileRef = FB29F401142755B99AD7AF75 /* Spectrogram.swift */; };
 		588E6F3BE0826DA424568D28 /* main.swift in Sources */ = {isa = PBXBuildFile; fileRef = C25746B5584146C3EE799257 /* main.swift */; };
@@ -36,12 +37,13 @@
 		AD39A82B57AD376BEB6946D5 /* DictationRouter.swift in Sources */ = {isa = PBXBuildFile; fileRef = FDB2D9E3F671082CF9554A1E /* DictationRouter.swift */; };
 		AFAA4E8EF17D9F771A4F3C39 /* Session.swift in Sources */ = {isa = PBXBuildFile; fileRef = E76CCFDA19AEC8951D554B96 /* Session.swift */; };
 		AFFB198F94D54C0BB5AC8BE3 /* ModelLibrary.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4A620D0631D3D4FB522222B0 /* ModelLibrary.swift */; };
+		BBF507A7E1BC50D506D09086 /* DictationList.swift in Sources */ = {isa = PBXBuildFile; fileRef = B54FF4574DD981A9457A05AE /* DictationList.swift */; };
+		BFF712866F80E8503317EF45 /* DictationCorrection.swift in Sources */ = {isa = PBXBuildFile; fileRef = 70FA98CC52167392BC4FE09A /* DictationCorrection.swift */; };
 		C0FCD8F6C0179CADAC2BFEAE /* Overlay.swift in Sources */ = {isa = PBXBuildFile; fileRef = 787892D3D275114D5876300B /* Overlay.swift */; };
 		C98E08338DE56B277FEDCF76 /* ModelCatalog.json in Resources */ = {isa = PBXBuildFile; fileRef = 9484475002FB832E9069FA50 /* ModelCatalog.json */; };
 		CA619637AF0DC4737DF90101 /* MLXLMCommon in Frameworks */ = {isa = PBXBuildFile; productRef = AADD5B21A271E7A84DABD9E8 /* MLXLMCommon */; };
 		CC74BDA149B69CC83A6F2E88 /* SkillSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 115B5080718171FAE9E8D9BF /* SkillSettings.swift */; };
 		CDBEC252F54504F8CC68909D /* Yuji.icns in Resources */ = {isa = PBXBuildFile; fileRef = 3F5146DA4F4FF81EE8BC6E94 /* Yuji.icns */; };
-		E00144D99F043706E1B2A8D8 /* DraftPipeline.swift in Sources */ = {isa = PBXBuildFile; fileRef = EE3587D1326731FE58A721EC /* DraftPipeline.swift */; };
 		E1C6DB091B4C4DC0A156022C /* ModelProbe.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1F3EAE65F9981EA385C75AB /* ModelProbe.swift */; };
 		EB0397CD65BAAB364665C066 /* MLXLLM in Frameworks */ = {isa = PBXBuildFile; productRef = 1B5F6A6DB7BC27A117EB0B46 /* MLXLLM */; };
 		FE4E3A3731419123DDEF207D /* Qwen3ASR.swift in Sources */ = {isa = PBXBuildFile; fileRef = BC3383CB55A80721CF89355D /* Qwen3ASR.swift */; };
@@ -59,6 +61,7 @@
 		12AE22DF89306AAB4B849F01 /* Onboarding.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Onboarding.swift; sourceTree = "<group>"; };
 		146AA8392338B2AD10F3F3DA /* Yuji.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Yuji.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		29FA7A985EC8A07EC3ADDF2E /* SpeechBPETemplate.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = SpeechBPETemplate.json; sourceTree = "<group>"; };
+		38C6438ECEBC218FCB1685ED /* DictationDraft.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DictationDraft.swift; sourceTree = "<group>"; };
 		39AC8678B8A523AC15A27BC2 /* VoiceSkills.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VoiceSkills.swift; sourceTree = "<group>"; };
 		3F5146DA4F4FF81EE8BC6E94 /* Yuji.icns */ = {isa = PBXFileReference; lastKnownFileType = image.icns; path = Yuji.icns; sourceTree = "<group>"; };
 		4147A5F07290BDA49B7CE8AA /* MLXRuntime.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MLXRuntime.swift; sourceTree = "<group>"; };
@@ -66,6 +69,7 @@
 		4E619776FC8A2806EB4AEB63 /* Hotkeys.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Hotkeys.swift; sourceTree = "<group>"; };
 		6C45DFF5C47BD2668B4E6724 /* ModelDownload.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ModelDownload.swift; sourceTree = "<group>"; };
 		6CE2EC13F5AA8E3902EC936B /* libfvad */ = {isa = PBXFileReference; lastKnownFileType = folder; name = libfvad; path = Vendor/libfvad; sourceTree = SOURCE_ROOT; };
+		70FA98CC52167392BC4FE09A /* DictationCorrection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DictationCorrection.swift; sourceTree = "<group>"; };
 		75639647BE87ADA08115CBD0 /* ShortcutSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShortcutSettings.swift; sourceTree = "<group>"; };
 		7800660508B2101EB75BA627 /* DictationRouter.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = DictationRouter.json; sourceTree = "<group>"; };
 		787892D3D275114D5876300B /* Overlay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Overlay.swift; sourceTree = "<group>"; };
@@ -73,6 +77,7 @@
 		8CBC9A9F1423D842B79BF9A5 /* Evaluation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Evaluation.swift; sourceTree = "<group>"; };
 		9484475002FB832E9069FA50 /* ModelCatalog.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = ModelCatalog.json; sourceTree = "<group>"; };
 		A1F3EAE65F9981EA385C75AB /* ModelProbe.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ModelProbe.swift; sourceTree = "<group>"; };
+		B54FF4574DD981A9457A05AE /* DictationList.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DictationList.swift; sourceTree = "<group>"; };
 		B870921350D8DB7865091875 /* Target.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Target.swift; sourceTree = "<group>"; };
 		BC3383CB55A80721CF89355D /* Qwen3ASR.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Qwen3ASR.swift; sourceTree = "<group>"; };
 		C20B848504980E7128092739 /* NetworkRecovery.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NetworkRecovery.swift; sourceTree = "<group>"; };
@@ -81,7 +86,6 @@
 		C95E80CB217E2D7272C4236A /* Engine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Engine.swift; sourceTree = "<group>"; };
 		DEE5E14A254E6FB2C9B115E0 /* UpdateModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UpdateModels.swift; sourceTree = "<group>"; };
 		E76CCFDA19AEC8951D554B96 /* Session.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Session.swift; sourceTree = "<group>"; };
-		EE3587D1326731FE58A721EC /* DraftPipeline.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DraftPipeline.swift; sourceTree = "<group>"; };
 		F596C070A1EA830500CB3D6F /* MenuBarIcon.svg */ = {isa = PBXFileReference; path = MenuBarIcon.svg; sourceTree = "<group>"; };
 		FB29F401142755B99AD7AF75 /* Spectrogram.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Spectrogram.swift; sourceTree = "<group>"; };
 		FDB2D9E3F671082CF9554A1E /* DictationRouter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DictationRouter.swift; sourceTree = "<group>"; };
@@ -131,8 +135,10 @@
 			children = (
 				0EEF01F90D19E32C08A30052 /* AppUpdates.swift */,
 				7F49E2534695424C9DD2E53C /* Audio.swift */,
+				70FA98CC52167392BC4FE09A /* DictationCorrection.swift */,
+				38C6438ECEBC218FCB1685ED /* DictationDraft.swift */,
+				B54FF4574DD981A9457A05AE /* DictationList.swift */,
 				FDB2D9E3F671082CF9554A1E /* DictationRouter.swift */,
-				EE3587D1326731FE58A721EC /* DraftPipeline.swift */,
 				C95E80CB217E2D7272C4236A /* Engine.swift */,
 				8CBC9A9F1423D842B79BF9A5 /* Evaluation.swift */,
 				4E619776FC8A2806EB4AEB63 /* Hotkeys.swift */,
@@ -273,8 +279,10 @@
 			files = (
 				0693D0E06C3006CDFEF83C5B /* AppUpdates.swift in Sources */,
 				2E436B28BAB86EA606800533 /* Audio.swift in Sources */,
+				BFF712866F80E8503317EF45 /* DictationCorrection.swift in Sources */,
+				45B5FEBB48A869C6552B7A60 /* DictationDraft.swift in Sources */,
+				BBF507A7E1BC50D506D09086 /* DictationList.swift in Sources */,
 				AD39A82B57AD376BEB6946D5 /* DictationRouter.swift in Sources */,
-				E00144D99F043706E1B2A8D8 /* DraftPipeline.swift in Sources */,
 				3A6F8D288B64A6C68D2B1FBF /* Engine.swift in Sources */,
 				2E53A0D0A6089B4D28E03476 /* Evaluation.swift in Sources */,
 				0CC236B27BDFC8AE356549F7 /* Hotkeys.swift in Sources */,

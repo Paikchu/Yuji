@@ -34,15 +34,11 @@ struct Evaluation {
       let mode = VoiceMode(rawValue: entry["mode"] as? String ?? "dictate") ?? .dictate
       let hints = terms.isEmpty ? "" : "Preferred spellings: " + terms.joined(separator: ", ")
       let rawOnly = entry["rawOnly"] as? Bool == true
-      let pipeline =
-        (!rawOnly && mode == .dictate)
-        ? SegmentDraftPipeline(writer: writer, mode: .dictate, hintsProvider: { _ in hints })
-        : nil
-      let recorded = try await readRecording(samples, using: asr, terms: terms, pipeline: pipeline)
+      let recorded = try await readRecording(samples, using: asr, terms: terms)
       let transcript = recorded.transcript
       let asrSeconds = recorded.asrSeconds
       let result: String
-      var tailWriterSeconds: Double?
+      var dictationTailSeconds: Double?
       var dictationRoute: String?
       if transcript.text.isEmpty || rawOnly {
         result = transcript.text
@@ -51,13 +47,14 @@ struct Evaluation {
           throw VoiceError("改写需要清单中的 source 原文。")
         }
         result = try await writer.rewrite(source, instruction: transcript.text)
-      } else if let pipeline {
-        let finished = try await pipeline.finish()
-        result = finished.draft
-        tailWriterSeconds = finished.tailWriterSeconds
-        dictationRoute = finished.usedWriter ? "writer" : "direct"
       } else {
-        result = try await writer.write(transcript, mode: mode, hints: hints)
+        let startDraft = now()
+        let finished = try await writer.routedDraft(transcript, mode: mode, hints: hints)
+        result = finished.text
+        if mode == .dictate {
+          dictationTailSeconds = now() - startDraft
+          dictationRoute = finished.usedWriter ? "writer" : "direct"
+        }
       }
       var rec: [String: Any] = [
         "file": file, "tag": entry["tag"] ?? "", "mode": mode.rawValue, "lang": transcript.language,
@@ -70,7 +67,7 @@ struct Evaluation {
            "decoder_s": segment.decoderSeconds] as [String: Any]
         },
       ]
-      if let tailWriterSeconds { rec["tail_writer_s"] = tailWriterSeconds }
+      if let dictationTailSeconds { rec["tail_writer_s"] = dictationTailSeconds }
       if let dictationRoute { rec["dictation_route"] = dictationRoute }
       let json = try JSONSerialization.data(withJSONObject: rec, options: [.sortedKeys])
       FileHandle.standardOutput.write(json)
@@ -83,8 +80,7 @@ struct Evaluation {
 
 // Replay the same chunking used by the recording timer, without waiting for the microphone.
 private func readRecording(
-  _ samples: [Float], using speech: SpeechEngine, terms: [String],
-  pipeline: SegmentDraftPipeline? = nil
+  _ samples: [Float], using speech: SpeechEngine, terms: [String]
 ) async throws -> (transcript: Transcript, asrSeconds: Double, segments: [SpeechEngine.Recognition]) {
   let stream = AudioStream()
   let blockSize = AudioStream.sampleRate / 10
@@ -95,9 +91,6 @@ private func readRecording(
     let segment = try await speech.recognize(audio, terms: terms)
     asrSeconds += now() - t0
     segments.append(segment)
-    if !segment.transcript.text.isEmpty, let pipeline {
-      await pipeline.append(segment.transcript)
-    }
   }
   for start in stride(from: 0, to: samples.count, by: blockSize) {
     let end = min(start + blockSize, samples.count)
@@ -283,48 +276,46 @@ enum PipelineCheck {
   }
 
   static func run() throws {
-    try check(
-      !SegmentBoundary.canCommit(
-        head: "明天送到东门，请确认一下是否需要提前准备收货单。",
-        next: "不对，送到西门。"
-      ),
-      "Cross-segment retraction should block commit")
-    try check(
-      !SegmentBoundary.canCommit(
-        head: "第一，先检查今天所有迁移完成的数据表和索引。",
-        next: "第二，通知财务同事核对报表。"
-      ),
-      "Cross-segment enumeration should block commit")
-    try check(
-      !SegmentBoundary.canCommit(
-        head: "这次我们把工作重点放在迁移进度",
-        next: "然后再核对一下账单。"
-      ),
-      "Incomplete sentence without terminal punctuation should block commit")
-    try check(
-      !SegmentBoundary.canCommit(
-        head: "这个需求今天一定要先确认方案，确认方案。",
-        next: "确认方案之后再安排开发。"
-      ),
-      "Cross-seam stutter should block commit")
-    try check(
-      SegmentBoundary.canCommit(
-        head: "早班开门时发现南侧窗台上有一小片积水，窗框摸起来是干的。",
-        next: "水印一直延伸到旁边那盆绿植。"
-      ),
-      "Clean complete sentence should commit")
+    let verbatim = [
+      "那你平时怎么跟local交流啊？",
+      "Please calculate the sum of 0.7 and 0.8 and round the result to one decimal place.",
+      "先存草稿，别点发送，等我确认以后再发。",
+      "阈值从 0.5% 降到 0.2%，保留 v1.10 和 feature/no_retry。",
+      "如果 3:15 不合适，就改到 4:30。未确认前不要更改。",
+      "不是周四，是周五。周四的数据也要保留。",
+      "会议在周四，不对，改到周五，我还没决定。",
+      "会议在周四，不对，改到周五。还是不改了，保持原来的。",
+      "会议在周四，不对，改到周五。请带上原来那天的资料。",
+      "她说的是“会议定在周四下午三点，不对，改到周五下午三点”。",
+      "请照抄“第一，检查 API_KEY。第二，保留 README.md。”",
+      "请带电脑、预算和第二版报价单。",
+      "会议和演练分别定在周四和周五，不对，具体改哪一个我还没确认。",
+    ]
+    for raw in verbatim {
+      let draft = DictationDraft.text(from: raw)
+      try check(draft == raw, "Dictation changed spoken text: \(raw) → \(draft)")
+    }
 
-    let joinedZh = SegmentBoundary.joinDrafts([
-      "早班开门时发现南侧窗台上有一小片积水",
-      "水印一直延伸到旁边那盆绿植",
-    ])
+    let enumerated = "第一，检查 API_KEY。第二，保留 README.md。第三，先别点发送。"
     try check(
-      joinedZh == "早班开门时发现南侧窗台上有一小片积水。水印一直延伸到旁边那盆绿植",
-      "Expected Chinese inter-segment period without final period, got: \(joinedZh)")
-    let joinedEn = SegmentBoundary.joinDrafts(["First sentence", "Second sentence"])
+      DictationDraft.text(from: enumerated) == "1. 检查 API_KEY。\n2. 保留 README.md。\n3. 先别点发送。",
+      "Explicit list should preserve each item's exact wording and order")
+
+    let meeting = "嗯，会议定在周四下午三点，不对，改到周五下午三点。请带上第二版预算。"
+    let meetingChunks = ["嗯，会议定在周四下午三点，", "不对，改到周五下午三点。", "请带上第二版预算。"]
+    let joined = try Transcript.joined(meetingChunks.map { Transcript(text: $0, language: "zh") })
+    for raw in [meeting, joined.text] {
+      let draft = DictationDraft.text(from: raw)
+      try check(
+        draft.replacingOccurrences(of: " ", with: "") == "嗯，会议定在周五下午三点。请带上第二版预算。",
+        "Dictation lost the corrected meeting time or the following sentence: \(draft)")
+    }
+    let directions = ["另外再提醒一下，收货同事明天会在门口等，请送到东门。", "不对，送到西门。"]
+    let directionsRaw = try Transcript.joined(directions.map { Transcript(text: $0, language: "zh") })
     try check(
-      joinedEn == "First sentence. Second sentence",
-      "Expected English inter-segment period + space, got: \(joinedEn)")
+      DictationDraft.text(from: directionsRaw.text)
+        == "另外再提醒一下，收货同事明天会在门口等，请送到西门。",
+      "Correction after a full sentence should retain the surrounding directions")
 
     let stream = AudioStream()
     let blockSize = AudioStream.sampleRate / 10

@@ -28,12 +28,12 @@ App 只打包模型目录、旧版更新清单和语音分词器模板。默认�
 
 ## 可复测入口
 
-对已构建 App 的 Contents/MacOS/Yuji 可执行文件传入以下参数。--evaluate 的 JSON 清单为对象数组，每项包括 file（本地音频绝对路径）和 mode（dictate、translate 或 rewrite）。改写项还需提供 source（选区原文），音频内容为改写指令。可选字段有 terms（词条数组）、rawOnly、tag。每行输出一项结果，raw 是分段合并的原始识别，text 是文字模型的结果。rawOnly 模式下两者相同。
+对已构建 App 的 Contents/MacOS/Yuji 可执行文件传入以下参数。--evaluate 的 JSON 清单为对象数组，每项包括 file（本地音频绝对路径）和 mode（dictate、translate 或 rewrite）。改写项还需提供 source（选区原文），音频内容为改写指令。可选字段有 terms（词条数组）、rawOnly、tag。每行输出一项结果，raw 是分段合并的原始识别，text 是最终写入的文字。普通听写先合并整次录音的转写，处理可确定的改口和连续列举，再由本地分类器决定是否需要文字模型继续整理。翻译和选区改写由文字模型生成。rawOnly 模式下两者相同。
 
 | 参数 | 用途 |
 |---|---|
 | --evaluate 清单.json | 本地音频转写、整理、翻译或改写，记录识别时间和模型总时间 |
-| --check-pipeline | 验证分块流式成稿、内存档位与缓存清理逻辑 |
+| --check-pipeline | 验证听写保真、跨分段改口、音频切段和模型推荐档位 |
 | --install-model 查询词 | 按名称关键字下载、SHA-256 与加载探针校验并选中对应模型 |
 | --check-skill-matching Verification/SkillMatching.json | 用本地模型核对点名、语义匹配、候选选择和普通改写，并抽查生成的文字。清单可用 file 指定本地音频。 |
 | --check-learning 临时目录 | 在独立的临时 SQLite 库验证词典、上下文、按应用学习和删除 |
