@@ -1,6 +1,12 @@
 [
   {
-    "name": "Qwen3-ASR-0.6B-4bit",
+    "name": "Qwen3-ASR-1.7B-4bit（高精度）",
+    "role": "Speech",
+    "repository": "mlx-community/Qwen3-ASR-1.7B-4bit",
+    "revision": "78a389c776a5483b2d0d4ea5494e11012e0d6159"
+  },
+  {
+    "name": "Qwen3-ASR-0.6B-4bit（轻量）",
     "role": "Speech",
     "repository": "mlx-community/Qwen3-ASR-0.6B-4bit",
     "revision": "313d850181767edf09f00a9c289becca70e58cd0"

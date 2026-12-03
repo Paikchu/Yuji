@@ -363,8 +363,8 @@ public class Qwen3ASRAudioEncoder: Module {
         // Compute output lengths after CNN for each chunk
         let featureLensAfterCnnValues = chunkLengths.map(featureLengthAfterConvStem)
 
-        // Process Conv2d layers in batches
-        let convBatchSize = 128
+        // Process Conv2d layers in small batches to keep peak Metal buffer footprint low.
+        let convBatchSize = 16
         var hiddenList: [MLXArray] = []
         var chunkIdx = 0
 
@@ -391,6 +391,7 @@ public class Qwen3ASRAudioEncoder: Module {
             x = x + posEmb.expandedDimensions(axis: 0)
 
             eval(x)
+            GPU.clearCache()
 
             // Extract valid-length hidden states
             for i in 0..<batchLen {
@@ -431,8 +432,8 @@ public class Qwen3ASRAudioEncoder: Module {
             windowsByLen[seqLen - windowOffset, default: []].append((index: windowIndex, data: window))
         }
 
-        // Process each size-group through all transformer layers
-        let encoderBatchSize = 256
+        // Process each size-group through all transformer layers in bounded window batches.
+        let encoderBatchSize = 4
         var processedWindows: [(index: Int, data: MLXArray)] = []
 
         for (_, group) in windowsByLen {
@@ -446,6 +447,7 @@ public class Qwen3ASRAudioEncoder: Module {
                     batch = layer(batch, mask: nil)
                 }
                 eval(batch)
+                GPU.clearCache()
 
                 for (j, item) in batchItems.enumerated() {
                     processedWindows.append((index: item.index, data: batch[j]))
@@ -1065,6 +1067,8 @@ public class Qwen3ASRModel: Module {
         let eosTokenIds = [151645, 151643]
         let prefillStepSize = 2048
 
+        defer { GPU.clearCache() }
+
         let (inputFeatures, featureAttentionMask, numAudioTokens) = preprocessAudio(audio)
         let inputIds = buildPrompt(
             numAudioTokens: numAudioTokens,
@@ -1073,15 +1077,20 @@ public class Qwen3ASRModel: Module {
         )
         let promptTokenCount = inputIds.dim(1)
 
-        let audioFeatures = getAudioFeatures(inputFeatures, featureAttentionMask: featureAttentionMask)
-        eval(audioFeatures)
+        let inputsEmbeds: MLXArray = {
+            let audioFeatures = getAudioFeatures(inputFeatures, featureAttentionMask: featureAttentionMask)
+            eval(audioFeatures)
 
-        let embeds = model.embedTokens(inputIds)
-        let inputsEmbeds = mergeAudioFeatures(
-            inputsEmbeds: embeds,
-            audioFeatures: audioFeatures.asType(embeds.dtype),
-            inputIds: inputIds
-        )
+            let embeds = model.embedTokens(inputIds)
+            let merged = mergeAudioFeatures(
+                inputsEmbeds: embeds,
+                audioFeatures: audioFeatures.asType(embeds.dtype),
+                inputIds: inputIds
+            )
+            eval(merged)
+            return merged
+        }()
+        GPU.clearCache()
 
         let cache = makeCache()
 
@@ -1231,39 +1240,40 @@ public class Qwen3ASRModel: Module {
         // Load tokenizer
         model.tokenizer = try await AutoTokenizer.from(modelFolder: modelDir)
 
-        // Load weights
-        var weights: [String: MLXArray] = [:]
-        let fileManager = FileManager.default
-        let files = try fileManager.contentsOfDirectory(at: modelDir, includingPropertiesForKeys: nil)
-        let safetensorFiles = files.filter { $0.pathExtension == "safetensors" }
+        // Load and apply weights inside a local scope so raw safetensor buffers are released before eval.
+        try {
+            var weights: [String: MLXArray] = [:]
+            let fileManager = FileManager.default
+            let files = try fileManager.contentsOfDirectory(at: modelDir, includingPropertiesForKeys: nil)
+            let safetensorFiles = files.filter { $0.pathExtension == "safetensors" }
 
-        for file in safetensorFiles {
-            let fileWeights = try MLX.loadArrays(url: file)
-            weights.merge(fileWeights) { _, new in new }
-        }
+            for file in safetensorFiles {
+                let fileWeights = try MLX.loadArrays(url: file)
+                weights.merge(fileWeights) { _, new in new }
+            }
 
-        // Sanitize weights
-        let skipLmHead = config.textConfig.tieWordEmbeddings
-        let sanitizedWeights = Qwen3ASRModel.sanitize(weights: weights, skipLmHead: skipLmHead)
+            let skipLmHead = config.textConfig.tieWordEmbeddings
+            let sanitizedWeights = Qwen3ASRModel.sanitize(weights: weights, skipLmHead: skipLmHead)
+            weights.removeAll()
 
-        // Quantize if needed
-        if perLayerQuantization != nil {
-            quantize(model: model) { path, module in
-                // Don't quantize audio tower
-                if path.hasPrefix("audio_tower") {
+            if perLayerQuantization != nil {
+                quantize(model: model) { path, module in
+                    // Don't quantize audio tower
+                    if path.hasPrefix("audio_tower") {
+                        return nil
+                    }
+                    // Check if scales exist for this layer in sanitized weights
+                    if sanitizedWeights["\(path).scales"] != nil {
+                        return perLayerQuantization?.quantization(layer: path)?.asTuple
+                    }
                     return nil
                 }
-                // Check if scales exist for this layer in sanitized weights
-                if sanitizedWeights["\(path).scales"] != nil {
-                    return perLayerQuantization?.quantization(layer: path)?.asTuple
-                }
-                return nil
             }
-        }
 
-        // Load weights into model
-        try model.update(parameters: ModuleParameters.unflattened(sanitizedWeights), verify: .all)
+            try model.update(parameters: ModuleParameters.unflattened(sanitizedWeights), verify: .all)
+        }()
         eval(model)
+        GPU.clearCache()
 
         return model
     }

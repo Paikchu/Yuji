@@ -14,26 +14,38 @@ struct Evaluation {
       let terms = entry["terms"] as? [String] ?? []
       let samples = try Microphone.file(URL(fileURLWithPath: file))
       let start = now()
-      let transcript = try await readRecording(samples, using: asr, terms: terms)
-      let mid = now()
       let mode = VoiceMode(rawValue: entry["mode"] as? String ?? "dictate") ?? .dictate
+      let hints = terms.isEmpty ? "" : "Preferred spellings: " + terms.joined(separator: ", ")
+      let rawOnly = entry["rawOnly"] as? Bool == true
+      let pipeline =
+        (!rawOnly && mode == .dictate)
+        ? SegmentDraftPipeline(writer: writer, mode: .dictate, hintsProvider: { _ in hints })
+        : nil
+      let recorded = try await readRecording(samples, using: asr, terms: terms, pipeline: pipeline)
+      let transcript = recorded.transcript
+      let asrSeconds = recorded.asrSeconds
       let result: String
-      if transcript.text.isEmpty || entry["rawOnly"] as? Bool == true {
+      var tailWriterSeconds: Double?
+      if transcript.text.isEmpty || rawOnly {
         result = transcript.text
       } else if mode == .rewrite {
         guard let source = entry["source"] as? String, !source.isEmpty else {
           throw VoiceError("改写需要清单中的 source 原文。")
         }
         result = try await writer.rewrite(source, instruction: transcript.text)
+      } else if let pipeline {
+        let finished = try await pipeline.finish()
+        result = finished.draft
+        tailWriterSeconds = finished.tailWriterSeconds
       } else {
-        result = try await writer.write(transcript, mode: mode,
-          hints: terms.isEmpty ? "" : "Preferred spellings: " + terms.joined(separator: ", "))
+        result = try await writer.write(transcript, mode: mode, hints: hints)
       }
-      let rec: [String: Any] = [
+      var rec: [String: Any] = [
         "file": file, "tag": entry["tag"] ?? "", "mode": mode.rawValue, "lang": transcript.language,
-        "raw": transcript.text, "text": result, "asr_s": mid - start, "total_s": now() - start,
+        "raw": transcript.text, "text": result, "asr_s": asrSeconds, "total_s": now() - start,
         "audio_s": Double(samples.count) / Double(AudioStream.sampleRate),
       ]
+      if let tailWriterSeconds { rec["tail_writer_s"] = tailWriterSeconds }
       let json = try JSONSerialization.data(withJSONObject: rec, options: [.sortedKeys])
       FileHandle.standardOutput.write(json)
       FileHandle.standardOutput.write(Data([10]))
@@ -44,13 +56,22 @@ struct Evaluation {
 }
 
 // Replay the same chunking used by the recording timer, without waiting for the microphone.
-private func readRecording(_ samples: [Float], using speech: SpeechEngine, terms: [String]) async throws -> Transcript {
+private func readRecording(
+  _ samples: [Float], using speech: SpeechEngine, terms: [String],
+  pipeline: SegmentDraftPipeline? = nil
+) async throws -> (transcript: Transcript, asrSeconds: Double) {
   let stream = AudioStream()
   let blockSize = AudioStream.sampleRate / 10
   var parts: [Transcript] = []
+  var asrSeconds = 0.0
   func recognize(_ audio: [Float]) async throws {
+    let t0 = now()
     let transcript = try await speech.read(audio, terms: terms)
-    if !transcript.text.isEmpty { parts.append(transcript) }
+    asrSeconds += now() - t0
+    if !transcript.text.isEmpty {
+      parts.append(transcript)
+      if let pipeline { await pipeline.append(transcript) }
+    }
   }
   for start in stride(from: 0, to: samples.count, by: blockSize) {
     let end = min(start + blockSize, samples.count)
@@ -58,7 +79,8 @@ private func readRecording(_ samples: [Float], using speech: SpeechEngine, terms
     if end < samples.count, let audio = stream.chunk(final: false) { try await recognize(audio) }
   }
   if let tail = stream.chunk(final: true) { try await recognize(tail) }
-  return parts.isEmpty ? Transcript(text: "", language: "") : try Transcript.joined(parts)
+  let joined = parts.isEmpty ? Transcript(text: "", language: "") : try Transcript.joined(parts)
+  return (joined, asrSeconds)
 }
 
 @MainActor final class OverlayReplay: NSObject, NSApplicationDelegate {
@@ -81,48 +103,72 @@ private func readRecording(_ samples: [Float], using speech: SpeechEngine, terms
       try? rep.representation(using: .png, properties: [:])?.write(
         to: directory.appendingPathComponent(name + ".png"))
     }
-    overlay.show(.listening(.dictate))
+    let stream = AudioStream()
+    var displayFrames: [Double] = []
+    overlay.bar.onFrame = { ts in
+      displayFrames.append(ts)
+    }
+    let targetScreen = NSScreen.screens.max(by: { $0.maximumFramesPerSecond < $1.maximumFramesPerSecond })
+    overlay.show(.listening(.dictate), on: targetScreen)
     CATransaction.flush()
     let info = "\(overlay.panel.windowNumber)\n"
     try? info.write(
       to: directory.appendingPathComponent("window.txt"), atomically: true, encoding: .utf8)
-    var frames: [Double] = []
+    var lastOffset = 0
     var phase = 0
     let t = Timer(timeInterval: 1.0 / 60, repeats: true) { [self] timer in
       MainActor.assumeIsolated {
         let elapsed = now() - start
-        frames.append(elapsed)
-        let offset = Int(max(0, elapsed - 1.1) * 16000)
-        var sum: Float = 0
-        if elapsed > 1.1 && offset + 256 < audio.count {
-          for v in audio[offset..<offset + 256] { sum += v * v }
+        if elapsed > 1.1 && elapsed < 5.5 {
+          let offset = min(audio.count, Int(max(0, elapsed - 1.1) * 16000))
+          if offset > lastOffset {
+            audio[lastOffset..<offset].withUnsafeBufferPointer { stream.append($0) }
+            lastOffset = offset
+          }
+          let bands = stream.meterBands()
+          overlay.bar.meter(
+            VoiceSample(level: bands.level, low: bands.low, mid: bands.mid, high: bands.high))
+        } else {
+          overlay.bar.meter(.silent)
         }
-        overlay.bar.meter(max(0, min(1, (20 * log10(max(0.00001, sqrt(sum / 256))) + 55) / 46)))
         switch phase {
         case 0 where elapsed > 0.7:
           save("idle")
           phase += 1
-        case 1 where elapsed > 2.7:
+        case 1 where elapsed > 2.6:
           save("speaking")
           phase += 1
-        case 2 where elapsed > 3.7:
+        case 2 where elapsed > 3.6:
           overlay.show(.listening(.translate))
           phase += 1
         case 3 where elapsed > 4.2:
           save("translate")
           phase += 1
-        case 4 where elapsed > 4.7:
+        case 4 where elapsed > 4.6:
+          overlay.show(.listening(.rewrite))
+          phase += 1
+        case 5 where elapsed > 5.2:
+          save("rewrite")
+          phase += 1
+        case 6 where elapsed > 5.6:
           overlay.show(.thinking)
           phase += 1
-        case 5 where elapsed > 5.1:
+        case 7 where elapsed > 6.1:
           save("processing")
           phase += 1
-        case 6 where elapsed > 5.5:
+        case 8 where elapsed > 6.4:
+          overlay.show(.notice("成稿已复制到剪贴板"))
+          phase += 1
+        case 9 where elapsed > 6.9:
+          save("notice")
+          phase += 1
+        case 10 where elapsed > 7.1:
           overlay.hide()
           phase += 1
-        case 7 where elapsed > 6:
+        case 11 where elapsed > 7.4:
           timer.invalidate()
-          try? JSONSerialization.data(withJSONObject: frames).write(
+          overlay.bar.onFrame = nil
+          try? JSONSerialization.data(withJSONObject: displayFrames).write(
             to: directory.appendingPathComponent("callbacks.json"))
           NSApp.terminate(nil)
         default: break
@@ -166,7 +212,7 @@ enum SkillMatchingCheck {
       let request: String
       if let file = scenario.file {
         request = try await readRecording(Microphone.file(URL(fileURLWithPath: file)), using: speech,
-          terms: Array(skills.prefix(12).map(\.name))).text
+          terms: Array(skills.prefix(12).map(\.name))).transcript.text
       } else {
         request = scenario.request
       }
@@ -201,6 +247,138 @@ enum SkillMatchingCheck {
       FileHandle.standardOutput.write(encoded + Data([10]))
     }
     if failures > 0 { throw VoiceError("\(failures) 个技能匹配用例未通过。") }
+  }
+}
+
+enum PipelineCheck {
+  private static func check(_ condition: @autoclosure () -> Bool, _ message: String) throws {
+    if !condition() { throw VoiceError("PipelineCheck failed: " + message) }
+  }
+
+  static func run() throws {
+    try check(
+      !SegmentBoundary.canCommit(
+        head: "明天送到东门，请确认一下是否需要提前准备收货单。",
+        next: "不对，送到西门。"
+      ),
+      "Cross-segment retraction should block commit")
+    try check(
+      !SegmentBoundary.canCommit(
+        head: "第一，先检查今天所有迁移完成的数据表和索引。",
+        next: "第二，通知财务同事核对报表。"
+      ),
+      "Cross-segment enumeration should block commit")
+    try check(
+      !SegmentBoundary.canCommit(
+        head: "这次我们把工作重点放在迁移进度",
+        next: "然后再核对一下账单。"
+      ),
+      "Incomplete sentence without terminal punctuation should block commit")
+    try check(
+      !SegmentBoundary.canCommit(
+        head: "这个需求今天一定要先确认方案，确认方案。",
+        next: "确认方案之后再安排开发。"
+      ),
+      "Cross-seam stutter should block commit")
+    try check(
+      SegmentBoundary.canCommit(
+        head: "早班开门时发现南侧窗台上有一小片积水，窗框摸起来是干的。",
+        next: "水印一直延伸到旁边那盆绿植。"
+      ),
+      "Clean complete sentence should commit")
+
+    let joinedZh = SegmentBoundary.joinDrafts([
+      "早班开门时发现南侧窗台上有一小片积水",
+      "水印一直延伸到旁边那盆绿植",
+    ])
+    try check(
+      joinedZh == "早班开门时发现南侧窗台上有一小片积水。水印一直延伸到旁边那盆绿植",
+      "Expected Chinese inter-segment period without final period, got: \(joinedZh)")
+    let joinedEn = SegmentBoundary.joinDrafts(["First sentence", "Second sentence"])
+    try check(
+      joinedEn == "First sentence. Second sentence",
+      "Expected English inter-segment period + space, got: \(joinedEn)")
+
+    let stream = AudioStream()
+    let blockSize = AudioStream.sampleRate / 10
+    var synthetic = [Float](repeating: 0, count: blockSize)
+    for i in 0..<blockSize {
+      let t = Float(i) / Float(AudioStream.sampleRate)
+      synthetic[i] = 0.25 * sin(2 * Float.pi * 220 * t) + 0.15 * sin(2 * Float.pi * 440 * t)
+    }
+    var chunks: [[Float]] = []
+    for _ in 0..<330 {
+      synthetic.withUnsafeBufferPointer { stream.append($0) }
+      if let chunk = stream.chunk(final: false) { chunks.append(chunk) }
+    }
+    if let tail = stream.chunk(final: true) { chunks.append(tail) }
+    let totalSamples = chunks.reduce(0) { $0 + $1.count }
+    try check(chunks.count >= 2, "Expected hard max cap to split 33s continuous audio")
+    try check(chunks[0].count <= AudioStream.sampleRate * 32, "First chunk exceeded hard 32s cap")
+    try check(totalSamples == 330 * blockSize, "Lost or duplicated samples across split")
+
+    let m17b = LibraryModel(
+      name: "Qwen3-ASR-1.7B-4bit（高精度）", role: .speech,
+      repository: "mlx-community/Qwen3-ASR-1.7B-4bit",
+      revision: "78a389c776a5483b2d0d4ea5494e11012e0d6159")
+    let m06b = LibraryModel(
+      name: "Qwen3-ASR-0.6B-4bit（轻量）", role: .speech,
+      repository: "mlx-community/Qwen3-ASR-0.6B-4bit",
+      revision: "313d850181767edf09f00a9c289becca70e58cd0")
+    let m4b = LibraryModel(
+      name: "Qwen3-4B-Instruct-2507-4bit", role: .writer,
+      repository: "mlx-community/Qwen3-4B-Instruct-2507-4bit",
+      revision: "50d427756c6b1b2fe0c0a10f67fbda1fc8e82c1b")
+    let custom = LibraryModel(name: "Custom-ASR", role: .speech, folder: "/tmp/custom-asr")
+
+    var mergedIDs = Set<String>()
+    let merged = ModelLibrary.mergeCatalog(
+      existing: [m06b, m4b, custom], builtIn: [m17b, m06b, m4b], mergedIDs: &mergedIDs)
+    try check(merged.changed, "Expected new 1.7B built-in model to be merged")
+    try check(merged.entries.count == 4, "Expected 4 entries after merge")
+    try check(merged.entries.contains { $0.id == m17b.id }, "Expected 1.7B entry added")
+    try check(merged.entries.contains { $0.id == custom.id }, "Expected custom entry preserved")
+
+    let afterRemoval = ModelLibrary.mergeCatalog(
+      existing: [m06b, m4b, custom], builtIn: [m17b, m06b, m4b], mergedIDs: &mergedIDs)
+    try check(!afterRemoval.changed, "Expected removed built-in model not to be re-added")
+
+    let rec24 = ModelLibrary.recommendedDefault(
+      for: .speech, in: [m17b, m06b], physicalBytes: 24 * 1024 * 1024 * 1024)
+    try check(rec24?.id == m17b.id, "24 GiB should recommend 1.7B")
+
+    let rec16 = ModelLibrary.recommendedDefault(
+      for: .speech, in: [m17b, m06b], physicalBytes: 16 * 1024 * 1024 * 1024)
+    try check(rec16?.id == m06b.id, "16 GiB should recommend 0.6B")
+
+    let result = [
+      "pipelineChecks": true,
+      "memoryProfileMB": MemoryProfile.shared.cacheLimitBytes / (1024 * 1024),
+      "eagerWarmWriter": MemoryProfile.shared.eagerWarmWriter,
+    ] as [String: Any]
+    let data = try JSONSerialization.data(withJSONObject: result, options: [.sortedKeys])
+    FileHandle.standardOutput.write(data + Data([10]))
+  }
+
+  static func installModel(_ query: String) async throws {
+    let entries = try ModelLibrary.entries()
+    guard let model = entries.first(where: { $0.id == query || $0.name.contains(query) || ($0.repository?.contains(query) == true) })
+    else { throw VoiceError("找不到匹配模型：" + query) }
+    try await ModelInstaller().install(model) { text, _ in
+      FileHandle.standardError.write(Data((text + "\n").utf8))
+    }
+    var ids: [String: String] = [:]
+    if let data = try? Data(contentsOf: ModelLibrary.selection),
+      let existing = try? JSONDecoder().decode([String: String].self, from: data)
+    {
+      ids = existing
+    }
+    ids[model.role.rawValue] = model.id
+    try JSONEncoder().encode(ids).write(to: ModelLibrary.selection, options: .atomic)
+    let info = try JSONSerialization.data(
+      withJSONObject: ["installed": model.name, "id": model.id, "role": model.role.rawValue],
+      options: [.sortedKeys])
+    FileHandle.standardOutput.write(info + Data([10]))
   }
 }
 

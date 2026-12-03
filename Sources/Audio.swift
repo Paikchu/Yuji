@@ -64,6 +64,10 @@ final class AudioStream {
   private static let pauseSize = sampleRate * 4 / 10
   private static let minimumSpeechSize = sampleRate * 4
   private static let paddingSize = pauseSize / 2
+  private static let softMaxChunkSize = sampleRate * 22
+  private static let softPauseSize = sampleRate * 18 / 100
+  private static let hardMaxChunkSize = sampleRate * 32
+  private static let hardSearchWindow = sampleRate * 2
 
   private let detector = fvad_new()!
   private var pcm = [Int16](repeating: 0, count: frameSize)
@@ -74,6 +78,12 @@ final class AudioStream {
   private let lock = NSLock()
   private var samples: [Float] = []
   private var peak: Float = 0
+  private var dc: Float = 0
+  private var lp1: Float = 0
+  private var lp2: Float = 0
+  private var lowLevel: Float = 0
+  private var midLevel: Float = 0
+  private var highLevel: Float = 0
   private var enabled = true
   private(set) var firstBuffer: Double?
   init() {
@@ -92,6 +102,28 @@ final class AudioStream {
     if firstBuffer == nil { firstBuffer = now() }
     samples.append(contentsOf: values)
     peak = max(0, min(1, (20 * log10(max(rms, 0.00001)) + 55) / 46))
+    guard !values.isEmpty else { return }
+    var sumLow: Float = 0
+    var sumMid: Float = 0
+    var sumHigh: Float = 0
+    for x in values {
+      dc += 0.027 * (x - dc)
+      let clean = x - dc
+      lp1 += 0.152 * (clean - lp1)
+      lp2 += 0.507 * (clean - lp2)
+      let mid = lp2 - lp1
+      let high = clean - lp2
+      sumLow += lp1 * lp1
+      sumMid += mid * mid
+      sumHigh += high * high
+    }
+    let invCount = 1.0 / Float(values.count)
+    func normDB(_ rms: Float, floor: Float, span: Float) -> Float {
+      max(0, min(1, (20 * log10(max(rms, 0.00001)) - floor) / span))
+    }
+    lowLevel = normDB(sqrt(sumLow * invCount), floor: -54, span: 44)
+    midLevel = normDB(sqrt(sumMid * invCount), floor: -54, span: 44)
+    highLevel = normDB(sqrt(sumHigh * invCount), floor: -60, span: 42)
   }
   func firstTime() -> Double? {
     lock.lock()
@@ -103,6 +135,34 @@ final class AudioStream {
     defer { lock.unlock() }
     return peak
   }
+  func meterBands() -> (level: Float, low: Float, mid: Float, high: Float) {
+    lock.lock()
+    defer { lock.unlock() }
+    return (peak, lowLevel, midLevel, highLevel)
+  }
+  private func lowestEnergyCut(from start: Int, to end: Int) -> Int {
+    let clampedStart = max(0, min(start, samples.count))
+    let clampedEnd = max(clampedStart, min(end, samples.count))
+    guard clampedEnd - clampedStart >= Self.frameSize else { return clampedEnd }
+    var bestPos = clampedEnd
+    var bestRMS = Float.greatestFiniteMagnitude
+    var pos = clampedStart
+    while pos + Self.frameSize <= clampedEnd {
+      var rms: Float = 0
+      samples.withUnsafeBufferPointer { buf in
+        if let base = buf.baseAddress {
+          vDSP_rmsqv(base.advanced(by: pos), 1, &rms, vDSP_Length(Self.frameSize))
+        }
+      }
+      if rms < bestRMS {
+        bestRMS = rms
+        bestPos = pos + Self.frameSize / 2
+      }
+      pos += Self.frameSize
+    }
+    return bestPos
+  }
+
   func chunk(final: Bool) -> [Float]? {
     lock.lock()
     defer { lock.unlock() }
@@ -116,15 +176,31 @@ final class AudioStream {
         fvad_process(detector, $0.baseAddress, $0.count) == 1
       }
       analyzed += count
+      var cutPoint: Int?
+      var hardCut = false
       if speaking {
         voiced += count
         speechEnd = analyzed
-      } else if !final, voiced >= Self.minimumSpeechSize, analyzed - speechEnd >= Self.pauseSize {
-        let cut = speechEnd + Self.paddingSize
+        if !final && analyzed >= Self.hardMaxChunkSize {
+          cutPoint = lowestEnergyCut(
+            from: max(Self.minimumSpeechSize, analyzed - Self.hardSearchWindow), to: analyzed)
+          hardCut = true
+        }
+      } else if !final, voiced >= Self.minimumSpeechSize {
+        let pauseThreshold = analyzed >= Self.softMaxChunkSize ? Self.softPauseSize : Self.pauseSize
+        if analyzed - speechEnd >= pauseThreshold {
+          cutPoint = min(samples.count, speechEnd + Self.paddingSize)
+        } else if analyzed >= Self.hardMaxChunkSize {
+          cutPoint = lowestEnergyCut(
+            from: max(Self.minimumSpeechSize, analyzed - Self.hardSearchWindow), to: analyzed)
+          hardCut = true
+        }
+      }
+      if let cut = cutPoint {
         let chunk = Array(samples.prefix(cut))
         samples.removeFirst(cut)
         // The processed portion following the cut is already known to be quiet.
-        analyzed -= cut
+        analyzed = hardCut ? 0 : max(0, analyzed - cut)
         voiced = 0
         speechEnd = 0
         return chunk

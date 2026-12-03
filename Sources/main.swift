@@ -1,6 +1,8 @@
 import AppKit
 import Darwin
 
+MemoryProfile.ensureApplied()
+
 let arguments = Array(CommandLine.arguments.dropFirst())
 if arguments.count == 3, arguments[0] == "--probe-model", let role = ModelRole(rawValue: arguments[1]) {
   Task {
@@ -60,6 +62,27 @@ if arguments.first == "--check-learning", arguments.count == 2 {
     fputs(error.localizedDescription, stderr)
     exit(1)
   }
+}
+if arguments.first == "--check-pipeline", arguments.count == 1 {
+  do {
+    try PipelineCheck.run()
+    exit(0)
+  } catch {
+    fputs(error.localizedDescription + "\n", stderr)
+    exit(1)
+  }
+}
+if arguments.first == "--install-model", arguments.count == 2 {
+  Task {
+    do {
+      try await PipelineCheck.installModel(arguments[1])
+      exit(0)
+    } catch {
+      fputs(error.localizedDescription + "\n", stderr)
+      exit(1)
+    }
+  }
+  dispatchMain()
 }
 if arguments.first == "--overlay-replay", arguments.count == 3 {
   MainActor.assumeIsolated {

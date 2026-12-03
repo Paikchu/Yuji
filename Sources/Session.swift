@@ -16,12 +16,13 @@ private enum CapturePurpose {
   let origin: NSRunningApplication?
   let selection: RewriteSelection?
   let caret: EditTarget?
+  let draftPipeline: SegmentDraftPipeline?
   var recognitionContext = ""
   var pipeline: Task<[Transcript], Error>?
 
   init(
     _ purpose: CapturePurpose, origin: NSRunningApplication?, vocab: Vocabulary,
-    selection: RewriteSelection?, caret: EditTarget?
+    selection: RewriteSelection?, caret: EditTarget?, writer: Writer
   ) {
     self.purpose = purpose
     self.origin = origin
@@ -29,6 +30,14 @@ private enum CapturePurpose {
     self.vocab = vocab
     self.selection = selection
     self.caret = caret
+    if case .voice(.dictate) = purpose {
+      let app = self.app
+      self.draftPipeline = SegmentDraftPipeline(writer: writer, mode: .dictate) { text in
+        vocab.hints(app: app, text: text)
+      }
+    } else {
+      self.draftPipeline = nil
+    }
   }
 }
 
@@ -39,7 +48,8 @@ private enum CapturePurpose {
   lazy var ui = Windows(owner: self)
   let modelSettings = ModelSettings()
   lazy var updates = AppUpdates(owner: self)
-  private var status: NSStatusItem!, meter: Timer?, sleepJob: Timer?, permissionTimer: Timer?
+  private var status: NSStatusItem!, meter: Timer?, speechSleepJob: Timer?, writerSleepJob: Timer?, permissionTimer: Timer?
+  private var warmTask: Task<Void, Never>?
   private var active: Capture?, working: UUID?
   private var selectionTask: Task<Void, Never>?
   private var renderTask: Task<Void, Never>?
@@ -177,20 +187,30 @@ private enum CapturePurpose {
   }
   private func warm() {
     guard ModelLibrary.ready else { return }
-    Task { try? await speech.warm() }
-    Task { _ = try? await writer.container() }
-    scheduleIdle()
+    warmTask?.cancel()
+    warmTask = Task {
+      try? await speech.warm()
+      if !Task.isCancelled && MemoryProfile.shared.eagerWarmWriter {
+        try? await writer.warm()
+      }
+      if !Task.isCancelled { scheduleIdle() }
+    }
   }
   private func scheduleIdle() {
     updates.resumeIfIdle()
-    sleepJob?.invalidate()
-    sleepJob = Timer.scheduledTimer(withTimeInterval: 600, repeats: false) { [weak self] _ in
+    speechSleepJob?.invalidate()
+    writerSleepJob?.invalidate()
+    let profile = MemoryProfile.shared
+    writerSleepJob = Timer.scheduledTimer(withTimeInterval: profile.writerIdleSeconds, repeats: false) { [weak self] _ in
       MainActor.assumeIsolated {
         guard let self, !self.busy else { return }
-        Task {
-          await self.speech.releaseModels()
-          await self.writer.releaseModels()
-        }
+        Task { await self.writer.releaseModels() }
+      }
+    }
+    speechSleepJob = Timer.scheduledTimer(withTimeInterval: profile.speechIdleSeconds, repeats: false) { [weak self] _ in
+      MainActor.assumeIsolated {
+        guard let self, !self.busy else { return }
+        Task { await self.speech.releaseModels() }
       }
     }
   }
@@ -281,7 +301,8 @@ private enum CapturePurpose {
     selection: RewriteSelection? = nil, caret: EditTarget? = nil
   ) {
     edits.finish()
-    sleepJob?.invalidate()
+    speechSleepJob?.invalidate()
+    writerSleepJob?.invalidate()
     switch purpose {
     case .voice(let mode): overlay.show(.listening(mode))
     case .command: overlay.show(.listening(.rewrite, prompt: selection == nil ? "说出要用的技能" : nil))
@@ -290,8 +311,12 @@ private enum CapturePurpose {
     traceControl("panel visible \(overlay.panel.isVisible) window \(overlay.panel.windowNumber)")
     CATransaction.flush()
     let s = Capture(purpose, origin: origin, vocab: lexicon.snapshot(app: origin?.bundleIdentifier ?? ""),
-      selection: selection, caret: caret)
+      selection: selection, caret: caret, writer: writer)
     active = s
+    overlay.bar.sampleProvider = { [weak s] in
+      guard let bands = s?.stream.meterBands() else { return .silent }
+      return VoiceSample(level: bands.level, low: bands.low, mid: bands.mid, high: bands.high)
+    }
     mic.begin(s.stream) { [weak self, weak s] error in
       guard let error else { return }
       DispatchQueue.main.async {
@@ -301,15 +326,17 @@ private enum CapturePurpose {
       }
     }
     s.recognitionContext = selection?.text ?? EditTarget.capture(in: origin)?.precedingText ?? ""
-    Task { try? await speech.warm() }
-    Task { _ = try? await writer.container() }
-    var ticks = 0
-    meter = Timer(timeInterval: 1.0 / 60, repeats: true) { [weak self, weak s] _ in
+    warmTask?.cancel()
+    warmTask = Task {
+      try? await speech.warm()
+      if !Task.isCancelled && MemoryProfile.shared.eagerWarmWriter {
+        try? await writer.warm()
+      }
+    }
+    meter = Timer(timeInterval: 0.1, repeats: true) { [weak self, weak s] _ in
       MainActor.assumeIsolated {
         guard let self, let s else { return }
-        self.overlay.bar.meter(s.stream.level())
-        ticks += 1
-        if ticks % 6 == 0, let audio = s.stream.chunk(final: false) { self.enqueue(audio, s) }
+        if let audio = s.stream.chunk(final: false) { self.enqueue(audio, s) }
       }
     }
     RunLoop.main.add(meter!, forMode: .common)
@@ -326,7 +353,12 @@ private enum CapturePurpose {
       var all = try await previous?.value ?? []
       try Task.checkCancellation()
       let transcript = try await engine.read(audio, terms: terms)
-      if !transcript.text.isEmpty { all.append(transcript) }
+      if !transcript.text.isEmpty {
+        all.append(transcript)
+        if let draftPipeline = s.draftPipeline {
+          await draftPipeline.append(transcript)
+        }
+      }
       return all
     }
   }
@@ -334,6 +366,7 @@ private enum CapturePurpose {
     guard let s = active else { return }
     active = nil
     meter?.invalidate()
+    overlay.bar.sampleProvider = nil
     switch s.purpose {
     case .voice(.rewrite), .command: overlay.show(.rewriting)
     case .voice: overlay.show(.thinking)
@@ -356,8 +389,13 @@ private enum CapturePurpose {
         try await self.rewrite(s, instruction: raw.text, raw: sourceText)
       case .voice(let mode):
         let record = self.lexicon.record(raw: sourceText, mode: mode, app: s.app)
-        let text = try await self.writer.write(
-          raw, mode: mode, hints: s.vocab.hints(app: s.app, text: raw.text))
+        let text: String
+        if let draftPipeline = s.draftPipeline {
+          text = try await draftPipeline.finish().draft
+        } else {
+          text = try await self.writer.write(
+            raw, mode: mode, hints: s.vocab.hints(app: s.app, text: raw.text))
+        }
         try await self.deliver(text, record: record, learn: mode)
       case .skill(let skill):
         try await self.generate(skill, input: raw.text, raw: sourceText, app: s.app, caret: s.caret)
@@ -367,7 +405,8 @@ private enum CapturePurpose {
 
   private func render(_ id: UUID = UUID(), _ operation: @escaping () async throws -> Void) {
     working = id
-    sleepJob?.invalidate()
+    speechSleepJob?.invalidate()
+    writerSleepJob?.invalidate()
     renderTask = Task {
       do { try await operation() }
       catch {
@@ -465,10 +504,14 @@ private enum CapturePurpose {
     selectionTask?.cancel()
     renderTask?.cancel()
     active?.pipeline?.cancel()
+    if let draftPipeline = active?.draftPipeline {
+      Task { await draftPipeline.cancel() }
+    }
     if active != nil { mic.end() }
     active = nil
     working = nil
     meter?.invalidate()
+    overlay.bar.sampleProvider = nil
     overlay.hide()
     scheduleIdle()
   }

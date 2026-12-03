@@ -52,6 +52,8 @@ enum ModelLibrary {
   static let catalog = root.deletingLastPathComponent().appendingPathComponent("models.json")
   static let selection = root.deletingLastPathComponent().appendingPathComponent(
     "selected-models.json")
+  private static let mergedCatalogKey = "mergedCatalogModelIDs"
+
   static func defaults() throws -> [LibraryModel] {
     try JSONDecoder().decode([LibraryModel].self, from: Data(contentsOf: resource("ModelCatalog")))
   }
@@ -60,12 +62,87 @@ enum ModelLibrary {
     else { throw VoiceError("安装包缺少 \(name).json。") }
     return url
   }
+
+  static func recommendedDefault(
+    for role: ModelRole, in list: [LibraryModel],
+    physicalBytes: Int = MemoryProfile.shared.physicalBytes
+  ) -> LibraryModel? {
+    let group = list.filter { $0.role == role }
+    guard role == .speech else { return group.first }
+    let preferLarge = physicalBytes <= 0 || physicalBytes > 16 * 1024 * 1024 * 1024
+    let keyword = preferLarge ? "Qwen3-ASR-1.7B" : "Qwen3-ASR-0.6B"
+    return group.first { $0.repository?.contains(keyword) == true || $0.name.contains(keyword) }
+      ?? group.first
+  }
+
+  static func legacyDefaultID(for role: ModelRole, in defaults: [LibraryModel]) -> String? {
+    if let url = try? resource("YujiModels"), let data = try? Data(contentsOf: url),
+      let inventory = try? ModelInventory.read(data),
+      let urlString = inventory.files.first(where: {
+        $0.path.hasPrefix(role.rawValue + "/") && $0.url != nil
+      })?.url?.absoluteString,
+      let matched = defaults.first(where: {
+        guard $0.role == role, let repo = $0.repository, let rev = $0.revision else {
+          return false
+        }
+        return urlString.hasPrefix("https://huggingface.co/\(repo)/resolve/\(rev)/")
+      })
+    {
+      return matched.id
+    }
+    if role == .speech {
+      return defaults.first {
+        $0.role == .speech && $0.repository?.contains("Qwen3-ASR-0.6B") == true
+      }?.id ?? defaults.first { $0.role == .speech }?.id
+    }
+    return defaults.first { $0.role == role }?.id
+  }
+
+  static func mergeCatalog(
+    existing: [LibraryModel], builtIn: [LibraryModel], mergedIDs: inout Set<String>
+  ) -> (entries: [LibraryModel], changed: Bool) {
+    if mergedIDs.isEmpty {
+      mergedIDs.formUnion(existing.map(\.id))
+    }
+    var result = existing
+    var changed = false
+    for model in builtIn {
+      if !result.contains(where: { $0.id == model.id }) && !mergedIDs.contains(model.id) {
+        result.append(model)
+        changed = true
+      }
+      mergedIDs.insert(model.id)
+    }
+    return (result, changed)
+  }
+
+  private static func writeCatalog(_ entries: [LibraryModel]) throws {
+    let encoder = JSONEncoder()
+    encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
+    try encoder.encode(entries).write(to: catalog, options: .atomic)
+  }
+
   static func entries() throws -> [LibraryModel] {
     if !FileManager.default.fileExists(atPath: catalog.path) {
       try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
       try FileManager.default.copyItem(at: resource("ModelCatalog"), to: catalog)
+      if let builtIn = try? defaults() {
+        UserDefaults.standard.set(builtIn.map(\.id), forKey: mergedCatalogKey)
+      }
     }
-    let entries = try JSONDecoder().decode([LibraryModel].self, from: Data(contentsOf: catalog))
+    var entries = try JSONDecoder().decode([LibraryModel].self, from: Data(contentsOf: catalog))
+    if let builtIn = try? defaults() {
+      var mergedIDs = Set(UserDefaults.standard.stringArray(forKey: mergedCatalogKey) ?? [])
+      let beforeCount = mergedIDs.count
+      let merged = mergeCatalog(existing: entries, builtIn: builtIn, mergedIDs: &mergedIDs)
+      if merged.changed {
+        entries = merged.entries
+        try writeCatalog(entries)
+      }
+      if merged.changed || mergedIDs.count != beforeCount {
+        UserDefaults.standard.set(Array(mergedIDs).sorted(), forKey: mergedCatalogKey)
+      }
+    }
     for entry in entries { try entry.validate() }
     guard Set(entries.map(\.id)).count == entries.count else { throw VoiceError("清单里有重复的模型来源。") }
     return entries
@@ -74,9 +151,7 @@ enum ModelLibrary {
     var all = try entries()
     if all.contains(where: { $0.id == entry.id }) { return }
     all.append(entry)
-    let encoder = JSONEncoder()
-    encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
-    try encoder.encode(all).write(to: catalog, options: .atomic)
+    try writeCatalog(all)
   }
 
   static func selectedID(_ role: ModelRole) -> String? {

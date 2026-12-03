@@ -802,50 +802,84 @@ private struct MockEditor<Content: View>: View {
 }
 
 private struct VoicePill: View {
+  private static let ivory = Color(red: 0.965, green: 0.949, blue: 0.910)
+  private static let jade = Color(red: 0.478, green: 0.788, blue: 0.667)
+  private static let pineTop = Color(red: 0.106, green: 0.137, blue: 0.122)
+  private static let pineBottom = Color(red: 0.059, green: 0.078, blue: 0.071)
+
   var body: some View {
-    HStack(spacing: 9) {
+    HStack(spacing: 8) {
       Circle()
-        .fill(OnboardingInk.paperTop.opacity(0.16))
-        .frame(width: 20, height: 20)
+        .fill(Self.ivory.opacity(0.11))
+        .frame(width: 22, height: 22)
         .overlay(
           Image(systemName: "xmark")
-            .font(.system(size: 8, weight: .bold))
-            .foregroundStyle(OnboardingInk.paperTop.opacity(0.9)))
-      WaveformView(tint: OnboardingInk.paperTop)
+            .font(.system(size: 8.5, weight: .bold))
+            .foregroundStyle(Self.ivory.opacity(0.92)))
+      TwinSilkRibbonPreview(primary: Self.ivory, counter: Self.jade, width: 88, height: 26)
       Circle()
-        .fill(OnboardingInk.paperTop)
-        .frame(width: 20, height: 20)
+        .fill(Self.ivory)
+        .frame(width: 22, height: 22)
         .overlay(
           Image(systemName: "checkmark")
             .font(.system(size: 9, weight: .bold))
-            .foregroundStyle(OnboardingInk.ink))
+            .foregroundStyle(Self.pineBottom))
     }
-    .padding(.horizontal, 7)
-    .frame(height: 36)
-    .background(Capsule(style: .continuous).fill(OnboardingInk.ink))
-    .shadow(color: Color.black.opacity(0.18), radius: 16, y: 6)
+    .padding(.horizontal, 6)
+    .frame(height: 34)
+    .background(
+      Capsule(style: .continuous)
+        .fill(LinearGradient(colors: [Self.pineTop, Self.pineBottom], startPoint: .top, endPoint: .bottom))
+    )
+    .overlay(
+      Capsule(style: .continuous)
+        .strokeBorder(
+          LinearGradient(colors: [Self.ivory.opacity(0.24), Self.ivory.opacity(0.05)], startPoint: .top, endPoint: .bottom),
+          lineWidth: 0.8
+        )
+    )
+    .shadow(color: Self.jade.opacity(0.22), radius: 10, y: 2)
+    .shadow(color: Color.black.opacity(0.26), radius: 14, y: 5)
     .accessibilityLabel("正在录音")
   }
 }
 
-private struct WaveformView: View {
-  let tint: Color
-  var count = 9
-  var amplitude: CGFloat = 13
+private struct TwinSilkRibbonPreview: View {
+  let primary: Color
+  let counter: Color
+  var width: CGFloat = 88
+  var height: CGFloat = 26
 
   var body: some View {
-    TimelineView(.animation(minimumInterval: 1.0 / 24.0)) { context in
-      let time = context.date.timeIntervalSinceReferenceDate
-      HStack(alignment: .center, spacing: 2.5) {
-        ForEach(0..<count, id: \.self) { index in
-          Capsule(style: .continuous)
-            .fill(tint)
-            .frame(
-              width: 2,
-              height: 2.5 + amplitude * CGFloat(abs(sin(time * 3.4 + Double(index) * 0.82))))
+    TimelineView(.animation) { context in
+      let t = context.date.timeIntervalSinceReferenceDate
+      Canvas { ctx, size in
+        let midY = size.height * 0.5
+        let maxAmp = size.height * 0.38
+        let steps = 40
+        let level = 0.42 + 0.34 * sin(t * 2.3) + 0.18 * sin(t * 5.1)
+
+        func path(phaseOffset: Double, sign: Double, freq: Double) -> Path {
+          var p = Path()
+          for i in 0...steps {
+            let u = Double(i) / Double(steps)
+            let x = 2 + (size.width - 4) * u
+            let env = pow(sin(.pi * u), 1.4)
+            let wave = sin(2 * .pi * freq * u - t * 3.8 * sign + phaseOffset)
+              + 0.35 * sin(2 * .pi * (freq * 1.7) * u + t * 2.4 * sign)
+            let y = midY + maxAmp * CGFloat(env * level * wave * 0.72)
+            let pt = CGPoint(x: x, y: y)
+            if i == 0 { p.move(to: pt) } else { p.addLine(to: pt) }
+          }
+          return p
         }
+
+        let counterPath = path(phaseOffset: 0.7, sign: -1, freq: 2.1)
+        let primaryPath = path(phaseOffset: 0.0, sign: 1, freq: 1.8)
+        ctx.stroke(counterPath, with: .color(counter.opacity(0.85)), style: StrokeStyle(lineWidth: 1.7, lineCap: .round, lineJoin: .round))
+        ctx.stroke(primaryPath, with: .color(primary.opacity(0.95)), style: StrokeStyle(lineWidth: 2.0, lineCap: .round, lineJoin: .round))
       }
-      .frame(height: amplitude + 3)
+      .frame(width: width, height: height)
     }
   }
 }
@@ -924,7 +958,12 @@ private struct CommandBubble: View {
 
   var body: some View {
     HStack(spacing: 8) {
-      WaveformView(tint: OnboardingInk.onGreen, count: 5, amplitude: 7)
+      TwinSilkRibbonPreview(
+        primary: OnboardingInk.onGreen,
+        counter: OnboardingInk.onGreen.opacity(0.62),
+        width: 34,
+        height: 16
+      )
       Text(text).font(.system(size: 12, weight: .medium))
     }
     .foregroundStyle(OnboardingInk.onGreen)

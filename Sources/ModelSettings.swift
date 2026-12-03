@@ -25,15 +25,18 @@ import SwiftUI
     do {
       entries = try ModelLibrary.entries()
       defaultModels = try ModelLibrary.defaults()
+      refreshInstallations()
       for role in ModelRole.allCases {
         let group = entries.filter { $0.role == role }
         let ids = [
-          choices[role], ModelLibrary.selectedID(role), defaultModels.first { $0.role == role }?.id,
+          choices[role],
+          ModelLibrary.selectedID(role),
+          activeIDs[role],
+          ModelLibrary.recommendedDefault(for: role, in: entries)?.id,
         ]
         choices[role] =
           ids.compactMap { $0 }.first { id in group.contains { $0.id == id } } ?? group.first?.id
       }
-      refreshInstallations()
       catalogError = nil
     } catch {
       entries = []
@@ -51,7 +54,7 @@ import SwiftUI
       if let id = ModelLibrary.selectedID(role) {
         if installedSizes[id] != nil { activeIDs[role] = id }
       } else if ModelLibrary.installed(ModelLibrary.directory(role)) {
-        activeIDs[role] = defaultModels.first { $0.role == role }?.id
+        activeIDs[role] = ModelLibrary.legacyDefaultID(for: role, in: defaultModels)
       }
     }
   }
