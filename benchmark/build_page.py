@@ -992,6 +992,12 @@ def cmd_add(args: argparse.Namespace) -> None:
         if m["id"] in extracted:
             m["values"][vid] = extracted[m["id"]]
         elif m["section"] == "params":
+            existing_cell = m["values"].get(vid) if existing_idx >= 0 else None
+            has_existing_display = bool(
+                existing_cell and isinstance(existing_cell.get("display"), str) and existing_cell["display"].strip()
+            )
+            if has_existing_display and not (m["id"] == "param_artifact" and args.asr100):
+                continue
             if m["id"] == "param_commit":
                 m["values"][vid] = {"value": None, "display": f"{ver_obj['commit']} ({today})"}
             elif m["id"] == "param_artifact":

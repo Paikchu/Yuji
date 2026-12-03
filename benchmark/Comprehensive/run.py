@@ -49,7 +49,7 @@ def _model_id(entry: dict[str, Any]) -> str:
     return hashlib.sha256(source.encode("utf-8")).hexdigest()
 
 
-def _collect_environment(app: Path) -> dict[str, Any]:
+def _collect_environment(app: Path, git_commit: str | None = None) -> dict[str, Any]:
     info_plist = app / "Contents" / "Info.plist"
     info = plistlib.loads(info_plist.read_bytes()) if info_plist.exists() else {}
     support = Path.home() / "Library" / "Application Support" / "Yuji"
@@ -85,7 +85,7 @@ def _collect_environment(app: Path) -> dict[str, Any]:
         "bundle": info.get("CFBundleIdentifier", ""),
         "version": info.get("CFBundleShortVersionString", ""),
         "build": info.get("CFBundleVersion", ""),
-        "git_commit": _cmd("git", "-C", str(REPO_ROOT), "rev-parse", "--short", "HEAD"),
+        "git_commit": git_commit or _cmd("git", "-C", str(REPO_ROOT), "rev-parse", "--short", "HEAD"),
         "os": _cmd("sw_vers", "-productVersion"),
         "hardware": _cmd("sysctl", "-n", "hw.model"),
         "chip": _cmd("sysctl", "-n", "machdep.cpu.brand_string"),
@@ -160,7 +160,7 @@ def cmd_collect(args: argparse.Namespace) -> int:
         raise ValueError(f"--suites must be subset of {sorted(valid_suites)}")
 
     args.out.mkdir(parents=True, exist_ok=True)
-    env_info = _collect_environment(app)
+    env_info = _collect_environment(app, git_commit=args.git_commit)
 
     ec_cases = _load_jsonl(SUITES_DIR / "edit_capture.jsonl") if "edit_capture" in suites else []
     seed_style = _load_jsonl(SUITES_DIR / "style_profiles.jsonl") if "style_align" in suites else []
@@ -585,6 +585,7 @@ def main(argv: list[str] | None = None) -> int:
     p_col.add_argument("--asr100-predictions", type=Path)
     p_col.add_argument("--asr100-sample-mode", choices=["stratified", "changed", "all"], default="stratified")
     p_col.add_argument("--asr100-limit", type=int, default=24)
+    p_col.add_argument("--git-commit", help="Override tested binary git commit label in environment metadata")
 
     p_jdg = sub.add_parser("judge", help="Prepare Agent judge packet or invoke external LLM API")
     p_jdg.add_argument("--run", type=Path, required=True)
