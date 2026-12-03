@@ -148,29 +148,6 @@ uv run --python 3.12.12 benchmark/ASR100/retest.py \
 
 当准备发布正式版本并写入 `benchmark/ASR100/runs/<run_id>/` 与 `benchmark/ChineseASR/runs/<run_id>/` 时，严格按 [benchmark/README.md](README.md) 的五步流程执行（五轮交替 `series.py` + `functional.py` + `interaction.py` + `release_placement.py` + AISHELL-1/ASCEND 全集 + Whisper 对照 + `blind.py` + `archive.py`）。
 
-### Level 4：综合能力与外部 Agent 主观评测（修改捕捉 · 风格改写 · 生成语句检测）
-
-覆盖用户修改捕捉（62 条确定性评测）、动态用户风格改写贴合度（`learned_dictation` / `voice_rewrite` / `voice_skill`，24 条种子 + 动态扩展）以及生成语句质量检测（32 条探针 + ASR100 抽样，规则硬门控 + 外部 Agent 逐句审计）。完整说明见 [benchmark/Comprehensive/README.md](Comprehensive/README.md)。
-
-1. **采集输出并生成待评数据包**：
-   ```bash
-   python3 benchmark/Comprehensive/run.py collect \
-     --app "dist/语记.app" \
-     --out ".build-local/comprehensive/$RUN_ID" \
-     --asr100-predictions ".build-local/asr100/runs/$RUN_ID/predictions.jsonl" \
-     --asr100-sample-mode stratified \
-     --asr100-limit 24
-   ```
-   - 如需动态轮换测试集，先按 `benchmark/Comprehensive/rubrics/dynamic_generation_prompt.md` 生成 `dynamic_cases.jsonl`，经 `python3 benchmark/Comprehensive/run.py validate-dynamic --file ...` 校验后，追加 `--corpus-mode hybrid --dynamic-cases <path.jsonl>`。
-2. **由外部 Agent 进行主观评分**：
-   - 阅读 `.build-local/comprehensive/$RUN_ID/judge/judge_prompt.md` 与 `judge/judge_packet.json`，逐条填写风格评分（`style_closeness`, `fact_fidelity`, `naturalness`, `instruction_or_history_uptake`, `usable_as_is`, `personalization_delta`, `defect_tags`, `rationale`）与生成语句审计（`fluency`, `semantic_fidelity`, `no_hallucination_or_reply`, `editing_restraint`, `deliverability`, `usable_as_is`, `has_hallucination`, `has_assistant_reply`, `defect_tags`, `rationale`），写入 `.build-local/comprehensive/$RUN_ID/judge/agent_judgments.json`。
-   - 或使用独立外部模型 API：`python3 benchmark/Comprehensive/run.py judge --run ".build-local/comprehensive/$RUN_ID" --mode api --provider openai --model <model>`。
-3. **校验门控并产出最终报告**：
-   ```bash
-   python3 benchmark/Comprehensive/run.py finalize --run ".build-local/comprehensive/$RUN_ID"
-   ```
-   随后可在 `build_page.py add` 时附加 `--comprehensive ".build-local/comprehensive/$RUN_ID"` 一并写入总账。
-
 ---
 
 ## 4. 权限与环境边界处理
@@ -236,7 +213,24 @@ python3 benchmark/build_page.py add \
   --commit "$(git rev-parse --short HEAD)" \
   --model "1.7B" \
   --rounds "1 轮" \
-  --asr100 ".build-local/asr100/runs/<替换为你的run_id>"
+  --asr100 ".build-local/asr100/runs/<替换为你的run_id>" \
+  --fidelity ".build-local/fidelity/<替换为你的run_id>"
 ```
 
 若手动编辑过 [data/benchmarks.json](data/benchmarks.json)，请运行 `python3 benchmark/build_page.py` 重新生成页面，并以 `python3 benchmark/build_page.py validate` 确认同步无误。
+
+---
+
+## 4. 零幻觉与语音-文字匹配度专项评测（`benchmark/Fidelity`）
+
+除 ASR100 与公开中文基准外，日常回归及发版前需同步验收[零幻觉与语音匹配基准](Fidelity/README.md)（10 条静音/噪声/键盘对照 + 28 条全链路音频防幻觉探针 + 100 条 ASR100 语音对齐），直接通过正式包内置 `--evaluate` 驱动：
+
+```bash
+RUN_DIR=".build-local/fidelity/$(date +%Y%m%d-%H%M%S)"
+python3 benchmark/Fidelity/run.py verify
+python3 benchmark/Fidelity/run.py collect --app "/Applications/语记.app" --out "$RUN_DIR"
+# 外部 Agent 阅读 $RUN_DIR/judge/judge_prompt.md 并写入 $RUN_DIR/judge/agent_judgments.json 后：
+python3 benchmark/Fidelity/run.py finalize --run "$RUN_DIR"
+```
+
+该套件强制执行五项门禁：**无声/噪声/键盘零幻觉 (`== 0`)**、**总幻觉与越权代答总数 (`== 0`)**、**意外语种切翻 (`== 0`)**、**语音-文字匹配综合分 (`>= 90`)** 与 **核心词句召回率 (`>= 95%`)**，汇总结果可通过 `--fidelity "$RUN_DIR"` 同步写入可视化总账。

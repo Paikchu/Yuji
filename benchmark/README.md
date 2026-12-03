@@ -1,14 +1,14 @@
 # 语记 Benchmark 复测与发布流程
 
-ASR100 检查语记交付给用户的成稿、词典、切段和输入框写入。通用中文识别使用 AISHELL-1 和 ASCEND 的完整官方 test。综合动态能力（用户修改捕捉、动态用户风格改写贴合度与生成语句质量检测）由 [Comprehensive 动态基准](Comprehensive/README.md) 评估。发布时用同一个版本标识关联两份明细和一份总报告。[最新结果总报告 · v1.0.13，2026-12-03](2026-12-03-v1.0.13.md) · [Agent 执行指引](AGENT-GUIDE.md) · [版本参数与效果对比总账](COMPARISON.md) · [交互式对比页](index.html)
+ASR100 检查语记交付给用户的成稿、词典、切段和输入框写入。通用中文识别使用 AISHELL-1 和 ASCEND 的完整官方 test。发布时用同一个版本标识关联两份明细和一份总报告。[最新结果总报告 · v1.0.13，2026-12-03](2026-12-03-v1.0.13.md) · [Agent 执行指引](AGENT-GUIDE.md) · [版本参数与效果对比总账](COMPARISON.md) · [交互式对比页](index.html)
 
 | 目的 | 运行内容 | 主要产物 |
 |---|---|---|
 | Agent 快速回归与参数对照 | 按 [Agent 执行指引](AGENT-GUIDE.md) 检查源码锚点、运行 `retest.py` 并提取指标 | `.build-local/asr100/runs/`、[版本参数与效果对比总账](COMPARISON.md) 与[交互式对比页](index.html) |
-| 综合动态能力（修改捕捉 / 风格 / 语句检测） | 运行 `benchmark/Comprehensive/run.py collect`，由外部 Agent 主观评分后执行 `finalize` | `.build-local/comprehensive/`（`summary.json`、`report.md` 及三张明细 CSV） |
 | 日常检查一个版本 | 对已安装的语记运行 `uv run --python 3.12.12 benchmark/ASR100/retest.py --app "/Applications/语记.app"`，附加 `--full` 可测词典、切段和真实编辑器 | 100 条逐条转写、成稿和错例。完整模式另有功能与交互记录 |
 | 正式比较两个版本 | 按下面五步，同机交替各测五轮，候选版本加测产品功能和两套公开语料 | 两个归档、独立验算记录、真人盲审状态和版本总报告 |
 | 复核已发布数据 | 使用文末命令从十轮原始预测重算 | 与已发布数据可逐字节比较的评分汇总 |
+| 零幻觉与语音匹配专项 | 运行 `python3 benchmark/Fidelity/run.py collect --app "/Applications/语记.app"`，完成外部复核后 `finalize` | `summary.json`、`report.md` 与逐条零幻觉/语音对齐 CSV（[Fidelity 手册](Fidelity/README.md)） |
 
 ## 1. 固定发行包、模型和本轮目录
 

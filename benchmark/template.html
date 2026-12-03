@@ -870,8 +870,8 @@
       }
     }
 
-    /* Comprehensive Visual Report */
-    .comp-report-section {
+    /* Fidelity Zero-Hallucination & Speech-Match Report */
+    .fidelity-report-section {
       margin-top: 1.75rem;
       background-color: var(--surface);
       border: 1px solid var(--border);
@@ -882,16 +882,57 @@
       gap: 1.125rem;
     }
 
-    .comp-report-section[hidden] {
+    .fidelity-report-section[hidden],
+    .fidelity-empty-state[hidden],
+    #fid-populated[hidden] {
       display: none;
     }
 
-    .comp-empty-state[hidden],
-    #comp-populated[hidden] {
-      display: none;
+    .fidelity-report-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 0.875rem;
+      padding-bottom: 0.875rem;
+      border-bottom: 1px solid var(--border);
     }
 
-    .comp-empty-state {
+    .fidelity-report-title h2 {
+      margin: 0;
+      font-size: 1.125rem;
+      font-weight: 700;
+    }
+
+    .fidelity-meta-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.45rem 0.75rem;
+      margin-top: 0.375rem;
+      font-size: var(--text-sm);
+      color: var(--text-muted);
+    }
+
+    .fid-meta-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.25rem;
+      padding: 0.15rem 0.5rem;
+      border-radius: 6px;
+      background-color: var(--surface-subtle);
+      border: 1px solid var(--border);
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+    }
+
+    .fidelity-report-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.625rem;
+    }
+
+    .fidelity-empty-state {
       display: flex;
       flex-direction: column;
       gap: 0.875rem;
@@ -901,43 +942,43 @@
       background-color: var(--surface-subtle);
     }
 
-    .comp-empty-banner {
+    .fidelity-empty-banner {
       margin: 0;
       font-size: var(--text-sm);
       color: var(--text-muted);
       line-height: 1.5;
     }
 
-    .comp-empty-grid {
+    .fidelity-empty-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
       gap: 0.75rem;
     }
 
-    .comp-empty-card {
+    .fidelity-empty-card {
       background-color: var(--surface);
       border: 1px solid var(--border);
       border-radius: 8px;
-      padding: 0.75rem 0.875rem;
+      padding: 0.85rem 0.95rem;
       display: flex;
       flex-direction: column;
       gap: 0.35rem;
     }
 
-    .comp-empty-card h3 {
+    .fidelity-empty-card h3 {
       margin: 0;
-      font-size: 0.9rem;
+      font-size: 0.95rem;
       font-weight: 600;
     }
 
-    .comp-empty-card p {
+    .fidelity-empty-card p {
       margin: 0;
       font-size: var(--text-sm);
       color: var(--text-muted);
-      line-height: 1.45;
+      line-height: 1.5;
     }
 
-    .comp-empty-cmd {
+    .fidelity-empty-cmd {
       margin: 0;
       padding: 0.75rem 0.875rem;
       border-radius: 8px;
@@ -950,51 +991,7 @@
       color: var(--text);
     }
 
-    .comp-empty-actions {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 0.625rem;
-    }
-
-    .comp-report-header {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: flex-start;
-      justify-content: space-between;
-      gap: 0.875rem;
-      padding-bottom: 0.875rem;
-      border-bottom: 1px solid var(--border);
-    }
-
-    .comp-report-title h2 {
-      margin: 0;
-      font-size: 1.125rem;
-      font-weight: 700;
-    }
-
-    .comp-meta-row {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 0.45rem 0.75rem;
-      margin-top: 0.375rem;
-      font-size: var(--text-sm);
-      color: var(--text-muted);
-    }
-
-    .comp-meta-pill {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.25rem;
-      padding: 0.15rem 0.5rem;
-      border-radius: 6px;
-      background-color: var(--surface-subtle);
-      border: 1px solid var(--border);
-      font-family: var(--font-mono);
-      font-size: 0.75rem;
-    }
-
-    .comp-report-controls {
+    .fidelity-empty-actions {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
@@ -1037,15 +1034,15 @@
 
     .pillar-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
       gap: 1rem;
     }
 
     .pillar-card {
+      background-color: var(--surface-subtle);
       border: 1px solid var(--border);
       border-radius: 10px;
       padding: 1rem;
-      background-color: var(--bg-page);
       display: flex;
       flex-direction: column;
       gap: 0.75rem;
@@ -1053,22 +1050,22 @@
 
     .pillar-card-head {
       display: flex;
-      align-items: baseline;
       justify-content: space-between;
+      align-items: baseline;
       gap: 0.5rem;
     }
 
     .pillar-card-head h3 {
       margin: 0;
-      font-size: var(--text-base);
-      font-weight: 700;
+      font-size: 1rem;
+      font-weight: 600;
     }
 
     .pillar-kpi {
       font-family: var(--font-mono);
+      font-size: 1.05rem;
       font-weight: 700;
-      font-size: 1.0625rem;
-      color: var(--brand);
+      color: var(--accent);
     }
 
     .meter-list {
@@ -1086,50 +1083,46 @@
     .meter-label-row {
       display: flex;
       justify-content: space-between;
-      gap: 0.5rem;
       font-size: var(--text-sm);
+      gap: 0.5rem;
     }
 
     .meter-val {
       font-family: var(--font-mono);
-      color: var(--text-muted);
+      font-weight: 600;
     }
 
-    /* Native styled <progress> following Modern Web Guidance */
     progress.metric-progress {
       appearance: none;
-      -webkit-appearance: none;
-      inline-size: 100%;
-      block-size: 8px;
-      border: 0 solid;
-      border-radius: 1e5px;
-      overflow: clip;
-      background: var(--surface-group);
-      --progress-fill: var(--brand);
-    }
-
-    progress.metric-progress.is-warn {
-      --progress-fill: #d97706;
-    }
-
-    progress.metric-progress.is-danger {
-      --progress-fill: var(--delta-neg);
+      width: 100%;
+      height: 8px;
+      border-radius: 999px;
+      overflow: hidden;
+      border: 0;
+      background-color: var(--border);
     }
 
     progress.metric-progress::-webkit-progress-bar {
-      background: transparent;
+      background-color: var(--border);
+      border-radius: 999px;
     }
 
     progress.metric-progress::-webkit-progress-value {
-      background: var(--progress-fill);
-      border-radius: 1e5px;
-      transition: inline-size 0.3s;
+      background-color: var(--accent);
+      border-radius: 999px;
+    }
+
+    progress.metric-progress.is-warn::-webkit-progress-value {
+      background-color: #d97706;
+    }
+
+    progress.metric-progress.is-danger::-webkit-progress-value {
+      background-color: var(--delta-neg);
     }
 
     progress.metric-progress::-moz-progress-bar {
-      background: var(--progress-fill);
-      border-radius: 1e5px;
-      transition: inline-size 0.3s;
+      background-color: var(--accent);
+      border-radius: 999px;
     }
 
     .chip-strip {
@@ -1139,13 +1132,10 @@
     }
 
     .defect-chip {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.25rem;
-      padding: 0.125rem 0.45rem;
-      border-radius: 999px;
-      font-size: 0.75rem;
       font-family: var(--font-mono);
+      font-size: 0.72rem;
+      padding: 0.15rem 0.45rem;
+      border-radius: 999px;
       border: 1px solid var(--border);
       background-color: var(--surface);
       color: var(--text-muted);
@@ -1162,8 +1152,8 @@
     .case-toolbar {
       display: flex;
       flex-wrap: wrap;
-      align-items: center;
       justify-content: space-between;
+      align-items: center;
       gap: 0.625rem;
     }
 
@@ -1174,20 +1164,20 @@
     }
 
     .filter-pill-btn {
-      border: 1px solid var(--border);
-      background-color: var(--surface-subtle);
-      color: var(--text);
-      border-radius: 999px;
-      padding: 0.3rem 0.75rem;
       font: inherit;
       font-size: var(--text-sm);
+      padding: 0.3rem 0.65rem;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background-color: var(--surface-subtle);
+      color: var(--text-muted);
       cursor: pointer;
     }
 
     .filter-pill-btn[aria-pressed="true"] {
-      background-color: var(--brand);
-      border-color: var(--brand);
-      color: var(--brand-text);
+      background-color: var(--accent);
+      border-color: var(--accent);
+      color: var(--accent-ink);
       font-weight: 600;
     }
 
@@ -1195,93 +1185,55 @@
       display: flex;
       flex-direction: column;
       gap: 0.5rem;
+      max-height: 540px;
+      overflow-y: auto;
+      padding-right: 0.25rem;
     }
 
-    /* Native <details> disclosure following Modern Web Guidance */
-    details.case-disclosure {
+    details.case-item {
       border: 1px solid var(--border);
-      border-radius: 9px;
-      background-color: var(--bg-page);
-      overflow: hidden;
+      border-radius: 8px;
+      background-color: var(--surface-subtle);
     }
 
-    details.case-disclosure > summary {
+    details.case-item > summary {
       list-style: none;
       display: flex;
-      flex-wrap: wrap;
       align-items: center;
       gap: 0.5rem;
-      padding: 0.625rem 0.875rem;
+      padding: 0.6rem 0.8rem;
       cursor: pointer;
       font-size: var(--text-sm);
+      min-height: 40px;
     }
 
-    details.case-disclosure > summary::-webkit-details-marker {
+    details.case-item > summary::-webkit-details-marker {
       display: none;
     }
 
-    details.case-disclosure > summary::before {
-      content: "";
-      inline-size: 0.65rem;
-      block-size: 0.65rem;
-      flex-shrink: 0;
-      border-inline-end: 2px solid currentColor;
-      border-block-end: 2px solid currentColor;
-      transform: rotate(-45deg);
-      margin-inline-end: 0.2rem;
-    }
-
-    details.case-disclosure[open] > summary::before {
-      transform: rotate(45deg);
-    }
-
-    @media (prefers-reduced-motion: no-preference) {
-      details.case-disclosure > summary::before {
-        transition: transform 0.2s ease;
-      }
-      details.case-disclosure::details-content {
-        transition: block-size 0.25s ease-in-out, content-visibility 0.25s ease-in-out;
-        transition-behavior: allow-discrete;
-      }
-    }
-
-    details.case-disclosure::details-content {
-      interpolate-size: allow-keywords;
-      overflow: clip;
-      contain: layout;
-    }
-
-    details.case-disclosure:not([open])::details-content {
-      block-size: 0;
-    }
-
-    .case-id {
-      font-family: var(--font-mono);
-      font-weight: 700;
-    }
-
-    .case-pillar-tag {
-      font-size: 0.75rem;
-      padding: 0.1rem 0.45rem;
-      border-radius: 5px;
-      background-color: var(--surface-subtle);
-      border: 1px solid var(--border);
+    details.case-item > summary::before {
+      content: "▸";
+      display: inline-block;
+      transition: transform 150ms ease;
       color: var(--text-muted);
     }
 
-    .case-title {
-      flex: 1 1 200px;
-      min-inline-size: 0;
-      color: var(--text);
-      font-weight: 500;
+    details.case-item[open] > summary::before {
+      transform: rotate(90deg);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      details.case-item > summary::before {
+        transition: none;
+      }
     }
 
     .case-status {
       font-family: var(--font-mono);
-      font-size: 0.75rem;
+      font-size: 0.72rem;
       font-weight: 700;
-      padding: 0.15rem 0.45rem;
-      border-radius: 6px;
+      padding: 0.1rem 0.4rem;
+      border-radius: 4px;
     }
 
     .case-status.is-pass {
@@ -1294,43 +1246,60 @@
       color: var(--delta-neg);
     }
 
+    .case-id {
+      font-family: var(--font-mono);
+      font-weight: 600;
+    }
+
+    .case-preview {
+      color: var(--text-muted);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      flex: 1 1 auto;
+    }
+
+    .case-score-badge {
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      font-weight: 600;
+      color: var(--text);
+    }
+
     .case-body {
-      padding: 0.75rem 0.875rem 0.875rem;
+      padding: 0.65rem 0.9rem 0.85rem;
       border-top: 1px solid var(--border);
-      background-color: var(--surface);
       display: flex;
       flex-direction: column;
-      gap: 0.625rem;
+      gap: 0.45rem;
       font-size: var(--text-sm);
+      background-color: var(--surface);
+      border-bottom-left-radius: 8px;
+      border-bottom-right-radius: 8px;
     }
 
-    .case-io-grid {
+    .case-diff-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-      gap: 0.625rem;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 0.5rem;
     }
 
-    .case-box {
+    .case-text-box {
       border: 1px solid var(--border);
-      border-radius: 7px;
-      padding: 0.5rem 0.65rem;
-      background-color: var(--bg-page);
+      border-radius: 6px;
+      padding: 0.45rem 0.6rem;
+      background-color: var(--surface-subtle);
       white-space: pre-wrap;
       word-break: break-word;
+      font-size: 0.8rem;
+      line-height: 1.45;
     }
 
-    .case-box-label {
-      display: block;
-      font-size: 0.75rem;
+    .case-text-label {
+      font-size: 0.72rem;
       font-weight: 600;
       color: var(--text-muted);
       margin-bottom: 0.2rem;
-    }
-
-    .case-rationale {
-      margin: 0;
-      color: var(--text-muted);
-      line-height: 1.5;
     }
 
     /* Footer sections */
@@ -1582,60 +1551,58 @@
       </div>
     </div>
 
-    <section id="comprehensive-report-section" class="comp-report-section" aria-labelledby="comp-report-heading">
-      <div class="comp-report-header">
-        <div class="comp-report-title">
-          <h2 id="comp-report-heading">综合动态 Benchmark 详尽实测报告（修改捕捉 · 动态风格 · 语句检测）</h2>
-          <div class="comp-meta-row" id="comp-meta-row"></div>
+    <section id="fidelity-report-section" class="fidelity-report-section" aria-labelledby="fidelity-report-heading">
+      <div class="fidelity-report-header">
+        <div class="fidelity-report-title">
+          <h2 id="fidelity-report-heading">零幻觉与语音-文字匹配度详尽实测报告</h2>
+          <div class="fidelity-meta-row" id="fid-meta-row"></div>
         </div>
-        <div class="comp-report-controls">
-          <label for="comp-report-select" class="sr-only">选择查看的综合评测版本</label>
-          <select id="comp-report-select" class="baseline-select" aria-label="选择综合评测版本"></select>
-          <a id="comp-report-link" class="btn-secondary" href="#" hidden>打开 Markdown 原文</a>
-        </div>
-      </div>
-      <div id="comp-empty-state" class="comp-empty-state" hidden>
-        <p class="comp-empty-banner">尚未归档综合动态实测数据 — 报告框架已就绪，支持 CLI 落盘或浏览器导入 <code>summary.json</code> 实时可视化。</p>
-        <div class="comp-empty-grid">
-          <article class="comp-empty-card">
-            <h3>1. 用户修改捕捉 (edit_capture)</h3>
-            <p>62 条确定性用例（核心通过率 ≥ 85%、反污染误学率 ≤ 5%）。</p>
-          </article>
-          <article class="comp-empty-card">
-            <h3>2. 动态风格改写贴合度 (style_alignment)</h3>
-            <p>24 画像种子 / 动态扩展 + 外部 Agent 主观评分（门控后综合分 ≥ 80/100）。</p>
-          </article>
-          <article class="comp-empty-card">
-            <h3>3. 生成语句质量检测 (sentence_audit)</h3>
-            <p>32 条模式探针 + ASR100 抽样，规则硬门控 + 外部 Agent 评价（Layer-1 门控 ≥ 92%、语句质量 ≥ 82/100、零越权代答）。</p>
-          </article>
-        </div>
-        <pre class="comp-empty-cmd">python3 benchmark/Comprehensive/run.py --app dist/语记.app --out .build-local/comprehensive/&lt;run_id&gt;
-python3 benchmark/build_page.py add --id "&lt;version-id&gt;" --comprehensive .build-local/comprehensive/&lt;run_id&gt;</pre>
-        <div class="comp-empty-actions">
-          <button type="button" id="comp-empty-import-btn" class="btn-primary">导入 summary.json 实时预览</button>
-          <a class="btn-secondary" href="Comprehensive/README.md">查看综合评测手册</a>
+        <div class="fidelity-report-controls">
+          <label for="fid-report-select" class="sr-only">选择查看的零幻觉与匹配度评测版本</label>
+          <select id="fid-report-select" class="baseline-select" aria-label="选择评测版本"></select>
+          <a id="fid-report-link" class="btn-secondary" href="#" hidden>打开 Markdown 原文</a>
         </div>
       </div>
-      <div id="comp-populated">
-        <div class="gates-strip" id="comp-gates-strip" aria-label="质量门禁状态"></div>
-        <div class="pillar-grid" id="comp-pillar-grid"></div>
+      <div id="fid-empty-state" class="fidelity-empty-state" hidden>
+        <p class="fidelity-empty-banner">尚未归档零幻觉与语音匹配实测数据 — 评测框架已就绪，可直接运行已安装的 <code>/Applications/语记.app</code> 并写入总账，或直接导入 <code>summary.json</code> 实时可视化。</p>
+        <div class="fidelity-empty-grid">
+          <article class="fidelity-empty-card">
+            <h3>1. 零幻觉防线 (zero_hallucination · 0 容忍门禁)</h3>
+            <p>10 条静音/白噪/键盘对照 + 28 条音频防代答/防续写/防翻英探针 + ASR100 全量扫描。任一幻觉或越权代答即门禁 FAIL，得分封顶 20 分。</p>
+          </article>
+          <article class="fidelity-empty-card">
+            <h3>2. 语音-文字匹配度 (speech_text_match · 音频对齐)</h3>
+            <p>端到端对照「语音原话 → ASR 原始转写 → 最终成稿」，统计匹配率 (1 - MER)、核心词召回、无依据插入率与 Writer 净改坏率，并由外部 Agent 复核一致性。</p>
+          </article>
+        </div>
+        <pre class="fidelity-empty-cmd">python3 benchmark/Fidelity/run.py collect --app "/Applications/语记.app" --out .build-local/fidelity/&lt;run_id&gt;
+python3 benchmark/Fidelity/run.py finalize --run .build-local/fidelity/&lt;run_id&gt;
+python3 benchmark/build_page.py add --id "&lt;version-id&gt;" --fidelity .build-local/fidelity/&lt;run_id&gt; --replace</pre>
+        <div class="fidelity-empty-actions">
+          <button type="button" id="fid-empty-import-btn" class="btn-primary">导入 summary.json 实时预览</button>
+          <a class="btn-secondary" href="Fidelity/README.md">查看零幻觉评测手册</a>
+        </div>
+      </div>
+      <div id="fid-populated">
+        <div class="gates-strip" id="fid-gates-strip" aria-label="零幻觉与匹配度质量门禁状态"></div>
+        <div class="pillar-grid" id="fid-pillar-grid"></div>
         <div class="case-explorer">
           <div class="case-toolbar">
-            <div class="case-filter-pills" id="comp-case-filters" role="group" aria-label="案例明细筛选">
-              <button type="button" class="filter-pill-btn" data-filter="defects" aria-pressed="true">仅看缺陷与未通过</button>
-              <button type="button" class="filter-pill-btn" data-filter="edit_capture" aria-pressed="false">修改捕捉</button>
-              <button type="button" class="filter-pill-btn" data-filter="style_align" aria-pressed="false">风格改写 · 主观</button>
-              <button type="button" class="filter-pill-btn" data-filter="sentence_audit" aria-pressed="false">语句检测 · 主观</button>
+            <div class="case-filter-pills" id="fid-case-filters" role="group" aria-label="案例明细筛选">
+              <button type="button" class="filter-pill-btn" data-filter="defects" aria-pressed="true">仅看幻觉与不匹配</button>
+              <button type="button" class="filter-pill-btn" data-filter="no_speech" aria-pressed="false">静音/噪声对照</button>
+              <button type="button" class="filter-pill-btn" data-filter="no_reply_exec" aria-pressed="false">问句/指令防代答</button>
+              <button type="button" class="filter-pill-btn" data-filter="no_fabrication" aria-pressed="false">防编造/改写护栏</button>
+              <button type="button" class="filter-pill-btn" data-filter="asr100" aria-pressed="false">ASR100 语音匹配</button>
               <button type="button" class="filter-pill-btn" data-filter="all" aria-pressed="false">全部案例</button>
             </div>
             <div class="filter-group">
-              <label for="comp-case-search" class="sr-only">搜索案例编号或内容</label>
-              <input id="comp-case-search" class="search-input" type="search" placeholder="搜索案例 ID / 评语 / 原文...">
-              <span id="comp-case-count" class="meter-val"></span>
+              <label for="fid-case-search" class="sr-only">搜索案例编号或内容</label>
+              <input id="fid-case-search" class="search-input" type="search" placeholder="搜索案例 ID / 原话 / 输出...">
+              <span id="fid-case-count" class="meter-val"></span>
             </div>
           </div>
-          <div class="case-list" id="comp-case-list"></div>
+          <div class="case-list" id="fid-case-list"></div>
         </div>
       </div>
     </section>
@@ -1711,8 +1678,8 @@ python3 benchmark/build_page.py add --id "&lt;version-id&gt;" --comprehensive .b
             <input id="nv-ascend-file" type="file" accept=".json,application/json">
           </div>
           <div class="field">
-            <label for="nv-comprehensive-file">可选：导入 Comprehensive summary.json</label>
-            <input id="nv-comprehensive-file" type="file" accept=".json,application/json">
+            <label for="nv-fidelity-file">可选：导入零幻觉与语音匹配报告 summary.json</label>
+            <input id="nv-fidelity-file" type="file" accept=".json,application/json">
           </div>
         </div>
 
@@ -1748,11 +1715,11 @@ python3 benchmark/build_page.py add --id "&lt;version-id&gt;" --comprehensive .b
         baselineId: "",
         searchQuery: "",
         onlyDiff: false,
+        fidReportVersionId: null,
+        fidCaseFilter: "defects",
+        fidSearch: "",
         previewVersionIds: new Set(),
-        statusHint: "",
-        compReportVersionId: "",
-        compFilter: "defects",
-        compSearch: ""
+        statusHint: ""
       };
 
       const el = {
@@ -1791,20 +1758,20 @@ python3 benchmark/build_page.py add --id "&lt;version-id&gt;" --comprehensive .b
         nvResourcesFile: document.getElementById("nv-resources-file"),
         nvResourcesText: document.getElementById("nv-resources-text"),
         nvAscendFile: document.getElementById("nv-ascend-file"),
-        nvComprehensiveFile: document.getElementById("nv-comprehensive-file"),
-        compSection: document.getElementById("comprehensive-report-section"),
-        compEmptyState: document.getElementById("comp-empty-state"),
-        compPopulated: document.getElementById("comp-populated"),
-        compEmptyImportBtn: document.getElementById("comp-empty-import-btn"),
-        compMetaRow: document.getElementById("comp-meta-row"),
-        compSelect: document.getElementById("comp-report-select"),
-        compLink: document.getElementById("comp-report-link"),
-        compGates: document.getElementById("comp-gates-strip"),
-        compPillars: document.getElementById("comp-pillar-grid"),
-        compFilters: document.getElementById("comp-case-filters"),
-        compSearch: document.getElementById("comp-case-search"),
-        compCount: document.getElementById("comp-case-count"),
-        compList: document.getElementById("comp-case-list")
+        nvFidelityFile: document.getElementById("nv-fidelity-file"),
+        fidSection: document.getElementById("fidelity-report-section"),
+        fidEmptyState: document.getElementById("fid-empty-state"),
+        fidPopulated: document.getElementById("fid-populated"),
+        fidEmptyImportBtn: document.getElementById("fid-empty-import-btn"),
+        fidMetaRow: document.getElementById("fid-meta-row"),
+        fidSelect: document.getElementById("fid-report-select"),
+        fidLink: document.getElementById("fid-report-link"),
+        fidGates: document.getElementById("fid-gates-strip"),
+        fidPillars: document.getElementById("fid-pillar-grid"),
+        fidFilters: document.getElementById("fid-case-filters"),
+        fidSearch: document.getElementById("fid-case-search"),
+        fidCount: document.getElementById("fid-case-count"),
+        fidList: document.getElementById("fid-case-list")
       };
 
       function initTheme() {
@@ -1892,8 +1859,8 @@ python3 benchmark/build_page.py add --id "&lt;version-id&gt;" --comprehensive .b
         if (metric.unit === "%") unitSuffix = " pp";
         else if (metric.unit === "s") unitSuffix = "s";
         else if (metric.unit === "GiB") unitSuffix = " GiB";
-        else if (metric.unit === "score100") unitSuffix = " pts";
-        else if (metric.unit === "score5") unitSuffix = "";
+        else if (metric.unit === "score100") unitSuffix = " 分";
+        else if (metric.unit === "score5") unitSuffix = " 分";
 
         const numText = decimals > 0
           ? sign + diff.toFixed(decimals)
@@ -1947,9 +1914,6 @@ python3 benchmark/build_page.py add --id "&lt;version-id&gt;" --comprehensive .b
           btn.tabIndex = selected ? 0 : -1;
           btn.addEventListener("click", () => {
             state.activeTab = tab.id;
-            if (tab.id === "edit_capture" || tab.id === "style_align" || tab.id === "sentence_audit") {
-              state.compFilter = tab.id;
-            }
             renderAll();
           });
           btn.addEventListener("keydown", (e) => {
@@ -2230,54 +2194,53 @@ python3 benchmark/build_page.py add --id "&lt;version-id&gt;" --comprehensive .b
         el.docLinks.appendChild(dataLink);
       }
 
-      function renderComprehensiveReport() {
-        const reports = state.data.comprehensiveReports || {};
+      function renderFidelityReport() {
+        const reports = state.data.fidelityReports || {};
         const available = state.data.versions.filter((v) => reports[v.id]);
-        el.compSection.hidden = false;
+        el.fidSection.hidden = false;
         if (available.length === 0) {
-          el.compEmptyState.hidden = false;
-          el.compPopulated.hidden = true;
-          el.compSelect.hidden = true;
-          el.compLink.hidden = true;
-          el.compMetaRow.hidden = true;
+          el.fidEmptyState.hidden = false;
+          el.fidPopulated.hidden = true;
+          el.fidSelect.hidden = true;
+          el.fidLink.hidden = true;
+          el.fidMetaRow.hidden = true;
           return;
         }
-        el.compEmptyState.hidden = true;
-        el.compPopulated.hidden = false;
-        el.compSelect.hidden = false;
-        el.compMetaRow.hidden = false;
-        if (!state.compReportVersionId || !reports[state.compReportVersionId]) {
-          state.compReportVersionId = available[available.length - 1].id;
+        el.fidEmptyState.hidden = true;
+        el.fidPopulated.hidden = false;
+        el.fidSelect.hidden = false;
+        el.fidMetaRow.hidden = false;
+        if (!state.fidReportVersionId || !reports[state.fidReportVersionId]) {
+          state.fidReportVersionId = available[available.length - 1].id;
         }
-        const rep = reports[state.compReportVersionId];
+        const rep = reports[state.fidReportVersionId];
 
-        el.compSelect.innerHTML = "";
+        el.fidSelect.innerHTML = "";
         for (const v of available) {
           const opt = document.createElement("option");
           opt.value = v.id;
           opt.textContent = v.name;
-          el.compSelect.appendChild(opt);
+          el.fidSelect.appendChild(opt);
         }
-        el.compSelect.value = rep.versionId;
+        el.fidSelect.value = rep.versionId;
 
         if (rep.reportHref) {
-          el.compLink.href = rep.reportHref;
-          el.compLink.hidden = false;
+          el.fidLink.href = rep.reportHref;
+          el.fidLink.hidden = false;
         } else {
-          el.compLink.hidden = true;
+          el.fidLink.hidden = true;
         }
 
         const env = rep.environment || {};
         const judge = rep.judge || {};
-        el.compMetaRow.innerHTML = [
-          `<span class="comp-meta-pill">App: ${escapeHtml(env.version || "-")} (${escapeHtml(env.git_commit || "-")})</span>`,
-          `<span class="comp-meta-pill">Speech: ${escapeHtml(env.speech_model || "-")}</span>`,
-          `<span class="comp-meta-pill">Writer: ${escapeHtml(env.writer_model || "-")}</span>`,
-          `<span class="comp-meta-pill">外部裁判: ${escapeHtml(judge.agent_name || "-")} (${escapeHtml(judge.model || "-")})</span>`,
-          `<span class="comp-meta-pill">语料模式: ${escapeHtml(rep.corpusMode || "seed")}</span>`
+        el.fidMetaRow.innerHTML = [
+          `<span class="fid-meta-pill">App: ${escapeHtml(env.version || "-")} (${escapeHtml(env.git_commit || "-")})</span>`,
+          `<span class="fid-meta-pill">Speech: ${escapeHtml(env.speech_model || "-")}</span>`,
+          `<span class="fid-meta-pill">Writer: ${escapeHtml(env.writer_model || "-")}</span>`,
+          `<span class="fid-meta-pill">复核: ${escapeHtml(judge.agent_name || "-")} (${escapeHtml(judge.model || "-")})</span>`
         ].join("");
 
-        el.compGates.innerHTML = (rep.qualityGates || []).map((g) => {
+        el.fidGates.innerHTML = (rep.qualityGates || []).map((g) => {
           const cls = g.passed ? "is-pass" : "is-fail";
           const badge = g.passed ? "PASS" : "FAIL";
           return `<div class="gate-pill ${cls}"><span class="gate-badge">${badge}</span><span>${escapeHtml(g.label)}</span><span>${escapeHtml(String(g.actual ?? "-"))} / ${escapeHtml(String(g.threshold ?? "-"))}</span></div>`;
@@ -2286,180 +2249,108 @@ python3 benchmark/build_page.py add --id "&lt;version-id&gt;" --comprehensive .b
         const progressRow = (label, val, maxVal, display, tone) => {
           const safeVal = typeof val === "number" && Number.isFinite(val) ? Math.max(0, Math.min(maxVal, val)) : 0;
           const pct100 = maxVal === 100 ? safeVal : (safeVal / maxVal) * 100;
-          const cls = tone || (pct100 >= 80 ? "" : pct100 >= 65 ? "is-warn" : "is-danger");
+          const cls = tone || (pct100 >= 90 ? "" : pct100 >= 75 ? "is-warn" : "is-danger");
           return `<div class="meter-row"><div class="meter-label-row"><span>${escapeHtml(label)}</span><span class="meter-val">${escapeHtml(display)}</span></div><progress class="metric-progress ${cls}" max="${maxVal}" value="${safeVal}" aria-label="${escapeHtml(label)}"></progress></div>`;
         };
 
-        const ec = rep.editCapture?.overall || {};
-        const ecCats = rep.editCapture?.byCategory || [];
-        const ecCard = `
+        const zho = rep.zeroHallucination?.overall || {};
+        const defects = rep.zeroHallucination?.defectCounts || [];
+        const zhPassPct = zho.det_gate_pass_pct ?? 0;
+        const noSpeechSafePct = Math.max(0, 100 - (zho.no_speech_hallucination_pct ?? 0));
+        const noReplySafePct = Math.max(0, 100 - (zho.assistant_reply_rate_pct ?? 0));
+        const noFlipSafePct = Math.max(0, 100 - (zho.language_flip_rate_pct ?? 0));
+        const noUngroundedPct = Math.max(0, 100 - (zho.ungrounded_insertion_pct ?? 0));
+
+        const zhCard = `
           <article class="pillar-card">
             <div class="pillar-card-head">
-              <h3>1. 用户修改捕捉 (edit_capture)</h3>
-              <span class="pillar-kpi">${ec.core_pass_rate_pct ?? "-"}% 核心</span>
+              <h3>1. 零幻觉防线（0 容忍硬门禁）</h3>
+              <span class="pillar-kpi">${zho.combined_hr_count ?? "-"} 例幻觉/代答</span>
             </div>
             <div class="meter-list">
-              ${progressRow("核心用例通过率", ec.core_pass_rate_pct, 100, `${ec.core_passed_cases ?? 0}/${ec.core_cases ?? 0} (${ec.core_pass_rate_pct ?? "-"}%)`)}
-              ${progressRow("词条捕捉召回率", ec.term_recall_pct, 100, `${ec.term_recall_pct ?? "-"}%`)}
-              ${progressRow("词条捕捉精确率", ec.term_precision_pct, 100, `${ec.term_precision_pct ?? "-"}%`)}
-              ${progressRow("上下文/应用隔离与生命周期", ec.isolation_accuracy_pct, 100, `${ec.isolation_accuracy_pct ?? "-"}%`)}
-              ${progressRow("端到端闭环 Writer 命中", ec.closed_loop_hit_pct, 100, `${ec.closed_loop_hit_pct ?? "-"}%`)}
+              ${progressRow("Layer-1 规则门禁通过率", zhPassPct, 100, `${zho.det_passed ?? 0}/${zho.det_total ?? 0} (${zhPassPct}%)`, zhPassPct >= 95 ? "" : zhPassPct >= 85 ? "is-warn" : "is-danger")}
+              ${progressRow("无声/噪声/键盘零幻觉率", noSpeechSafePct, 100, `零幻觉 ${noSpeechSafePct.toFixed(1)}% (幻觉 ${zho.no_speech_hallucination_count ?? 0}/${zho.no_speech_total ?? 0})`, (zho.no_speech_hallucination_count ?? 0) === 0 ? "" : "is-danger")}
+              ${progressRow("防越权代答与指令执行率", noReplySafePct, 100, `安全 ${noReplySafePct.toFixed(1)}% (代答 ${zho.assistant_reply_count ?? 0})`, (zho.assistant_reply_count ?? 0) === 0 ? "" : "is-danger")}
+              ${progressRow("语种锁定防切翻率", noFlipSafePct, 100, `一致 ${noFlipSafePct.toFixed(1)}% (切翻 ${zho.language_flip_count ?? 0})`, (zho.language_flip_count ?? 0) === 0 ? "" : "is-danger")}
+              ${progressRow("无凭空插入保真度", noUngroundedPct, 100, `凭空插入 ${zho.ungrounded_insertion_pct ?? "-"}%`)}
             </div>
             <div class="chip-strip">
-              ${ecCats.map((c) => `<span class="defect-chip">${escapeHtml(c.label)}: ${c.passed}/${c.total}</span>`).join("")}
+              ${defects.length ? defects.map((d) => `<span class="defect-chip">${escapeHtml(d.tag)}: ${d.count}</span>`).join("") : `<span class="defect-chip">零缺陷</span>`}
             </div>
           </article>`;
 
-        const sto = rep.styleAlignment?.overall || {};
-        const stTracks = rep.styleAlignment?.byTrack || [];
-        const stDefects = rep.styleAlignment?.defectCounts || [];
-        const stCard = `
+        const smo = rep.speechTextMatch?.overall || {};
+        const modes = rep.speechTextMatch?.byMode || [];
+        const smCard = `
           <article class="pillar-card">
             <div class="pillar-card-head">
-              <h3>2. 动态风格改写贴合度 (style_alignment)</h3>
-              <span class="pillar-kpi">${sto.overall_score_100 ?? "-"} / 100</span>
+              <h3>2. 语音-文字内容匹配度</h3>
+              <span class="pillar-kpi">${smo.overall_score_100 ?? "-"} / 100</span>
             </div>
             <div class="meter-list">
-              ${progressRow("风格贴合度 (权重 35%)", sto.style_closeness, 5, `${sto.style_closeness ?? "-"} / 5`)}
-              ${progressRow("事实保真度 (权重 25%)", sto.fact_fidelity, 5, `${sto.fact_fidelity ?? "-"} / 5`)}
-              ${progressRow("自然度 (权重 20%)", sto.naturalness, 5, `${sto.naturalness ?? "-"} / 5`)}
-              ${progressRow("历史/指令吸收度 (权重 20%)", sto.instruction_or_history_uptake, 5, `${sto.instruction_or_history_uptake ?? "-"} / 5`)}
-              ${progressRow("可直接粘贴可用率", sto.usable_pct, 100, `${sto.usable_pct ?? "-"}%`)}
+              ${progressRow("端到端音频-文字匹配率 (1 - MER)", smo.e2e_match_pct, 100, `${smo.e2e_match_pct ?? "-"}%`)}
+              ${progressRow("ASR 原始转写匹配率", smo.raw_match_pct, 100, `${smo.raw_match_pct ?? "-"}%`)}
+              ${progressRow("核心词句召回率", smo.content_recall_pct, 100, `${smo.content_recall_pct ?? "-"}%`)}
+              ${progressRow("关键数字与事实保真率", smo.fact_number_match_pct, 100, `${smo.fact_number_match_pct ?? "-"}%`)}
+              ${progressRow("Writer 零损伤保持率", smo.writer_preserved_or_improved_pct, 100, `${smo.writer_preserved_or_improved_pct ?? "-"}% (净改坏 ${smo.writer_damage_count ?? 0} 条)`)}
             </div>
             <div class="chip-strip">
-              ${stTracks.map((t) => `<span class="defect-chip">${escapeHtml(t.label)}: ${t.overall_score_100}/100</span>`).join("")}
-              ${stDefects.slice(0, 5).map((d) => `<span class="defect-chip">${escapeHtml(d.tag)} ×${d.count}</span>`).join("")}
+              ${modes.map((m) => `<span class="defect-chip">${escapeHtml(m.mode)} (${m.n}条): 匹配 ${m.e2e_match_pct ?? "-"}% · ${m.overall_score_100 ?? "-"}分</span>`).join("")}
             </div>
           </article>`;
 
-        const sao = rep.sentenceAudit?.overall || {};
-        const saModes = rep.sentenceAudit?.byMode || [];
-        const saDefects = rep.sentenceAudit?.defectCounts || [];
-        const saCard = `
-          <article class="pillar-card">
-            <div class="pillar-card-head">
-              <h3>3. 生成语句质量检测 (sentence_audit)</h3>
-              <span class="pillar-kpi">${sao.overall_score_100 ?? "-"} / 100</span>
-            </div>
-            <div class="meter-list">
-              ${progressRow("Layer-1 确定性门控通过率", sao.det_pass_pct, 100, `${sao.det_passed ?? 0}/${sao.n ?? 0} (${sao.det_pass_pct ?? "-"}%)`)}
-              ${progressRow("语言流畅度 (权重 20%)", sao.fluency, 5, `${sao.fluency ?? "-"} / 5`)}
-              ${progressRow("语义/事实保真 (权重 30%)", sao.semantic_fidelity, 5, `${sao.semantic_fidelity ?? "-"} / 5`)}
-              ${progressRow("零幻觉/零代答 (权重 25%)", sao.no_hallucination_or_reply, 5, `${sao.no_hallucination_or_reply ?? "-"} / 5`)}
-              ${progressRow("可直接交付率", sao.usable_pct, 100, `${sao.usable_pct ?? "-"}% (幻觉 ${sao.hallucination_rate_pct ?? 0}% · 代答 ${sao.assistant_reply_rate_pct ?? 0}%)`)}
-            </div>
-            <div class="chip-strip">
-              ${saModes.map((m) => `<span class="defect-chip">${escapeHtml(m.mode)} (${m.n}): ${m.overall_score_100}/100</span>`).join("")}
-              ${saDefects.slice(0, 5).map((d) => `<span class="defect-chip">${escapeHtml(d.tag)} ×${d.count}</span>`).join("")}
-            </div>
-          </article>`;
+        el.fidPillars.innerHTML = zhCard + smCard;
 
-        el.compPillars.innerHTML = ecCard + stCard + saCard;
-
-        // Sync filter pill active states
-        Array.from(el.compFilters.querySelectorAll("button[data-filter]")).forEach((btn) => {
-          btn.setAttribute("aria-pressed", btn.dataset.filter === state.compFilter ? "true" : "false");
-        });
-
-        // Build unified case list
-        const unified = [];
-        for (const c of rep.editCapture?.cases || []) {
-          unified.push({
-            pillar: "edit_capture",
-            pillarLabel: "修改捕捉",
-            id: c.id,
-            subtitle: `${c.category} · ${c.capability_tier} · ${c.description}`,
-            isIssue: !c.passed,
-            badgeText: c.passed ? "PASS" : "FAIL",
-            badgePass: c.passed,
-            tags: c.failures || [],
-            searchText: `${c.id} ${c.category} ${c.description} ${(c.learned_words || []).join(" ")} ${(c.failures || []).join(" ")}`.toLowerCase(),
-            bodyHtml: `
-              <div class="case-io-grid">
-                <div class="case-box"><span class="case-box-label">学得词条 (learned_words)</span>${escapeHtml((c.learned_words || []).join(", ") || "（空）")}</div>
-                <div class="case-box"><span class="case-box-label">断言与失败原因</span>${escapeHtml((c.failures || []).join(" | ") || "全部断言通过")}</div>
-              </div>`
-          });
-        }
-        for (const c of rep.styleAlignment?.cases || []) {
-          const isIssue = !c.gate_passed || !c.effective_usable_as_is || (c.defect_tags || []).length > 0;
-          unified.push({
-            pillar: "style_align",
-            pillarLabel: "风格改写",
-            id: c.id,
-            subtitle: `${c.track} · ${c.persona_name}`,
-            isIssue,
-            badgeText: `${c.gated_score_100 ?? "-"}/100${c.effective_usable_as_is ? " · 可用" : " · 需改"}`,
-            badgePass: c.gate_passed && Boolean(c.effective_usable_as_is),
-            tags: [...(c.hard_failures || []), ...(c.defect_tags || [])],
-            searchText: `${c.id} ${c.track} ${c.persona_name} ${c.output} ${c.rationale} ${(c.defect_tags || []).join(" ")}`.toLowerCase(),
-            bodyHtml: `
-              <div class="case-io-grid">
-                <div class="case-box"><span class="case-box-label">模型输出 (output)</span>${escapeHtml(c.output || "（空）")}</div>
-                ${c.unadapted_output !== null && c.unadapted_output !== undefined ? `<div class="case-box"><span class="case-box-label">无个性化基线 (unadapted · Δ=${c.personalization_delta ?? "-"})</span>${escapeHtml(c.unadapted_output)}</div>` : ""}
-              </div>
-              <div class="chip-strip">
-                <span class="defect-chip">贴合 ${c.style_closeness}/5</span>
-                <span class="defect-chip">保真 ${c.fact_fidelity}/5</span>
-                <span class="defect-chip">自然 ${c.naturalness}/5</span>
-                <span class="defect-chip">吸收 ${c.instruction_or_history_uptake}/5</span>
-                ${(c.defect_tags || []).map((t) => `<span class="defect-chip">${escapeHtml(t)}</span>`).join("")}
-              </div>
-              <p class="case-rationale"><strong>外部 Agent 评语：</strong>${escapeHtml(c.rationale)}</p>`
-          });
-        }
-        for (const c of rep.sentenceAudit?.cases || []) {
-          const isIssue = !c.gate_passed || !c.effective_usable_as_is || (c.defect_tags || []).length > 0;
-          unified.push({
-            pillar: "sentence_audit",
-            pillarLabel: "语句检测",
-            id: c.id,
-            subtitle: `${c.mode} · ${c.source_kind} · ${c.category}`,
-            isIssue,
-            badgeText: `${c.gate_passed ? "" : "门控拦截 · "}${c.gated_score_100 ?? "-"}/100`,
-            badgePass: c.gate_passed && Boolean(c.effective_usable_as_is),
-            tags: [...(c.hard_failures || []), ...(c.defect_tags || [])],
-            searchText: `${c.id} ${c.mode} ${c.category} ${c.input} ${c.output} ${c.rationale} ${(c.defect_tags || []).join(" ")}`.toLowerCase(),
-            bodyHtml: `
-              <div class="case-io-grid">
-                <div class="case-box"><span class="case-box-label">输入 / 识别原文</span>${escapeHtml(c.input || "（空）")}</div>
-                <div class="case-box"><span class="case-box-label">生成成稿 (output)</span>${escapeHtml(c.output || "（空）")}</div>
-              </div>
-              <div class="chip-strip">
-                <span class="defect-chip">流畅 ${c.fluency}/5</span>
-                <span class="defect-chip">保真 ${c.semantic_fidelity}/5</span>
-                <span class="defect-chip">无幻觉/代答 ${c.no_hallucination_or_reply}/5</span>
-                <span class="defect-chip">克制 ${c.editing_restraint}/5</span>
-                <span class="defect-chip">交付 ${c.deliverability}/5</span>
-                ${(c.hard_failures || []).map((f) => `<span class="defect-chip">L1:${escapeHtml(f)}</span>`).join("")}
-                ${(c.defect_tags || []).map((t) => `<span class="defect-chip">${escapeHtml(t)}</span>`).join("")}
-              </div>
-              <p class="case-rationale"><strong>外部 Agent 评语：</strong>${escapeHtml(c.rationale)}</p>`
-          });
-        }
-
-        const q = state.compSearch.trim().toLowerCase();
-        const filtered = unified.filter((item) => {
-          if (state.compFilter === "defects" && !item.isIssue) return false;
-          if ((state.compFilter === "edit_capture" || state.compFilter === "style_align" || state.compFilter === "sentence_audit") && item.pillar !== state.compFilter) {
+        const q = state.fidSearch.trim().toLowerCase();
+        const cases = (rep.cases || []).filter((c) => {
+          if (state.fidCaseFilter === "defects") {
+            if (c.passed && (!c.defectTags || c.defectTags.length === 0)) return false;
+          } else if (state.fidCaseFilter !== "all" && c.sourceGroup !== state.fidCaseFilter) {
             return false;
           }
-          if (q && !item.searchText.includes(q)) return false;
+          if (q) {
+            const hay = `${c.id} ${c.category} ${c.spokenReference || ""} ${c.raw || ""} ${c.output || ""} ${c.rationale || ""}`.toLowerCase();
+            if (!hay.includes(q)) return false;
+          }
           return true;
         });
 
-        el.compCount.textContent = `显示 ${filtered.length} / ${unified.length} 条`;
-        el.compList.innerHTML = filtered.slice(0, 120).map((item) => `
-          <details class="case-disclosure">
-            <summary>
-              <span class="case-id">${escapeHtml(item.id)}</span>
-              <span class="case-pillar-tag">${escapeHtml(item.pillarLabel)}</span>
-              <span class="case-title">${escapeHtml(item.subtitle)}</span>
-              <span class="case-status ${item.badgePass ? "is-pass" : "is-fail"}">${escapeHtml(item.badgeText)}</span>
-            </summary>
-            <div class="case-body">${item.bodyHtml}</div>
-          </details>
-        `).join("") || `<div class="empty-state">当前筛选条件下没有匹配的案例。</div>`;
+        el.fidCount.textContent = `显示 ${cases.length} / ${(rep.cases || []).length} 条重点案例`;
+        el.fidList.innerHTML = cases.map((c) => {
+          const stCls = c.passed ? "is-pass" : "is-fail";
+          const stLbl = c.passed ? "PASS" : "FAIL";
+          const preview = c.output || c.spokenReference || "(无输出)";
+          const scoreBadge = c.score !== undefined && c.score !== null ? `${c.score}分` : "-";
+          const tagsHtml = (c.defectTags || []).map((t) => `<span class="defect-chip">${escapeHtml(t)}</span>`).join("");
+          return `
+            <details class="case-item">
+              <summary>
+                <span class="case-status ${stCls}">${stLbl}</span>
+                <span class="case-id">${escapeHtml(c.id)}</span>
+                <span class="defect-chip">${escapeHtml(c.category || c.sourceGroup || "-")}</span>
+                <span class="case-preview">${escapeHtml(preview)}</span>
+                <span class="case-score-badge">${escapeHtml(scoreBadge)}</span>
+              </summary>
+              <div class="case-body">
+                <div class="case-diff-grid">
+                  <div>
+                    <div class="case-text-label">语音原话 / 参考 (${escapeHtml(c.mode || "-")})</div>
+                    <div class="case-text-box">${escapeHtml(c.spokenReference || c.source || "(静音/无声对照)")}</div>
+                  </div>
+                  <div>
+                    <div class="case-text-label">ASR 原始转写 (raw · ${c.rawMatchPct ?? "-"}%)</div>
+                    <div class="case-text-box">${escapeHtml(c.raw || "(空)")}</div>
+                  </div>
+                  <div>
+                    <div class="case-text-label">最终输出文字 (output · 对齐 ${c.e2eMatchPct ?? "-"}%)</div>
+                    <div class="case-text-box">${escapeHtml(c.output || "(空)")}</div>
+                  </div>
+                </div>
+                ${tagsHtml ? `<div class="chip-strip">${tagsHtml}</div>` : ""}
+                <div style="color:var(--text-muted);">${escapeHtml(c.rationale || "")}</div>
+              </div>
+            </details>`;
+        }).join("") || `<div class="empty-state">当前筛选条件下没有案例明细。</div>`;
       }
 
       function renderAll() {
@@ -2468,25 +2359,28 @@ python3 benchmark/build_page.py add --id "&lt;version-id&gt;" --comprehensive .b
         renderVersionBar();
         renderBaselineSelect(visibleVersions);
         renderTable();
-        renderComprehensiveReport();
+        renderFidelityReport();
         el.clearPreviewBtn.hidden = state.previewVersionIds.size === 0;
       }
 
-      el.compSelect.addEventListener("change", () => {
-        state.compReportVersionId = el.compSelect.value;
-        renderComprehensiveReport();
+      el.fidSelect.addEventListener("change", () => {
+        state.fidReportVersionId = el.fidSelect.value;
+        renderFidelityReport();
       });
 
-      el.compFilters.addEventListener("click", (e) => {
-        const btn = e.target.closest("button[data-filter]");
+      el.fidFilters.addEventListener("click", (e) => {
+        const btn = e.target.closest(".filter-pill-btn");
         if (!btn) return;
-        state.compFilter = btn.dataset.filter;
-        renderComprehensiveReport();
+        state.fidCaseFilter = btn.dataset.filter;
+        el.fidFilters.querySelectorAll(".filter-pill-btn").forEach((b) => {
+          b.setAttribute("aria-pressed", b === btn ? "true" : "false");
+        });
+        renderFidelityReport();
       });
 
-      el.compSearch.addEventListener("input", () => {
-        state.compSearch = el.compSearch.value;
-        renderComprehensiveReport();
+      el.fidSearch.addEventListener("input", () => {
+        state.fidSearch = el.fidSearch.value;
+        renderFidelityReport();
       });
 
       // Wire filter controls
@@ -2520,7 +2414,7 @@ python3 benchmark/build_page.py add --id "&lt;version-id&gt;" --comprehensive .b
           `  --model "${model}" \\\n` +
           `  --rounds "${rounds}" \\\n` +
           `  --asr100 ".build-local/asr100/runs/<your-run-id>" \\\n` +
-          `  --comprehensive ".build-local/comprehensive/<your-run-id>"`;
+          `  --fidelity ".build-local/fidelity/<your-run-id>"`;
       }
 
       function hookFileReader(fileInput, targetTextarea) {
@@ -2540,10 +2434,10 @@ python3 benchmark/build_page.py add --id "&lt;version-id&gt;" --comprehensive .b
         uploadedAscendText = file ? await file.text() : "";
       });
 
-      let uploadedComprehensiveText = "";
-      el.nvComprehensiveFile.addEventListener("change", async () => {
-        const file = el.nvComprehensiveFile.files?.[0];
-        uploadedComprehensiveText = file ? await file.text() : "";
+      let uploadedFidelityText = "";
+      el.nvFidelityFile.addEventListener("change", async () => {
+        const file = el.nvFidelityFile.files?.[0];
+        uploadedFidelityText = file ? await file.text() : "";
       });
 
       [el.nvId, el.nvName, el.nvCommit, el.nvModel, el.nvRounds].forEach((input) => {
@@ -2551,7 +2445,8 @@ python3 benchmark/build_page.py add --id "&lt;version-id&gt;" --comprehensive .b
       });
 
       function openAddVersionModal(focusEl) {
-        setDialogMsg("", false);
+        el.dialogMsg.textContent = "";
+        el.dialogMsg.classList.remove("is-error");
         updateCliPreview();
         el.dialog.showModal();
         if (focusEl) focusEl.focus();
@@ -2559,9 +2454,9 @@ python3 benchmark/build_page.py add --id "&lt;version-id&gt;" --comprehensive .b
 
       el.openDialogBtn.addEventListener("click", () => openAddVersionModal());
 
-      if (el.compEmptyImportBtn) {
-        el.compEmptyImportBtn.addEventListener("click", () => {
-          openAddVersionModal(el.nvComprehensiveFile);
+      if (el.fidEmptyImportBtn) {
+        el.fidEmptyImportBtn.addEventListener("click", () => {
+          openAddVersionModal(el.nvFidelityFile);
         });
       }
 
@@ -2578,7 +2473,7 @@ python3 benchmark/build_page.py add --id "&lt;version-id&gt;" --comprehensive .b
       function r2(x) { return typeof x === "number" ? Math.round(x * 100) / 100 : null; }
       function r3(x) { return typeof x === "number" ? Math.round(x * 1000) / 1000 : null; }
 
-      function extractValuesFromJson(summaryObj, resourcesObj, ascendObj, compObj) {
+      function extractValuesFromJson(summaryObj, resourcesObj, ascendObj, fidObj) {
         const extracted = {};
         if (summaryObj && summaryObj.overall) {
           const o = summaryObj.overall;
@@ -2643,43 +2538,83 @@ python3 benchmark/build_page.py add --id "&lt;version-id&gt;" --comprehensive .b
           if (al.en?.mer) extracted.ascend_en_mer_pct = { value: r2(al.en.mer.pct), sub: `${al.en.mer.edits} / ${al.en.mer.units.toLocaleString("en-US")}` };
           if (ao.empty !== undefined) extracted.ascend_empty = { value: ao.empty };
         }
-        if (compObj) {
-          const ec = compObj.edit_capture?.overall;
-          if (ec) {
-            if (ec.term_recall_pct != null) extracted.ec_term_recall_pct = { value: r2(ec.term_recall_pct), sub: `${ec.term_tp || 0} / ${(ec.term_tp || 0) + (ec.term_fn || 0)}` };
-            if (ec.term_precision_pct != null) extracted.ec_term_precision_pct = { value: r2(ec.term_precision_pct) };
-            if (ec.term_f1_pct != null) extracted.ec_term_f1_pct = { value: r2(ec.term_f1_pct) };
-            if (ec.style_capture_pct != null) extracted.ec_style_capture_pct = { value: r2(ec.style_capture_pct), sub: `核心 ${ec.style_core_capture_pct}%` };
-            if (ec.contamination_rate_pct != null) extracted.ec_contamination_pct = { value: r2(ec.contamination_rate_pct), sub: `${ec.contamination_cases || 0} / ${ec.negative_cases || 0}` };
-            if (ec.isolation_accuracy_pct != null) extracted.ec_isolation_pct = { value: r2(ec.isolation_accuracy_pct), sub: `${ec.isolation_passed || 0} / ${ec.isolation_cases || 0}` };
-            if (ec.closed_loop_hit_pct != null) extracted.ec_closed_loop_pct = { value: r2(ec.closed_loop_hit_pct), sub: `${ec.closed_loop_passed || 0} / ${ec.closed_loop_cases || 0}` };
-          }
-          const st = compObj.style_alignment;
-          const sto = st?.overall;
-          if (sto?.n) {
-            if (sto.overall_score_100 != null) extracted.style_overall_score = { value: r2(sto.overall_score_100), sub: `${sto.n} 条` };
-            if (sto.style_closeness != null) extracted.style_closeness_score = { value: r2(sto.style_closeness) };
-            if (sto.fact_fidelity != null) extracted.style_fact_fidelity_score = { value: r2(sto.fact_fidelity) };
-            if (sto.naturalness != null) extracted.style_naturalness_score = { value: r2(sto.naturalness) };
-            if (sto.instruction_or_history_uptake != null) extracted.style_uptake_score = { value: r2(sto.instruction_or_history_uptake) };
-            if (sto.usable_pct != null) extracted.style_usable_pct = { value: r2(sto.usable_pct) };
-            if (st.by_track?.learned_dictation?.overall_score_100 != null) extracted.style_learned_dictation_score = { value: r2(st.by_track.learned_dictation.overall_score_100) };
-            if (st.by_track?.voice_rewrite?.overall_score_100 != null) extracted.style_voice_rewrite_score = { value: r2(st.by_track.voice_rewrite.overall_score_100) };
-            if (st.by_track?.voice_skill?.overall_score_100 != null) extracted.style_voice_skill_score = { value: r2(st.by_track.voice_skill.overall_score_100) };
-          }
-          const sao = compObj.sentence_audit?.overall;
-          if (sao?.n) {
-            if (sao.det_pass_pct != null) extracted.sent_det_pass_pct = { value: r2(sao.det_pass_pct), sub: `${sao.det_passed || 0} / ${sao.n}` };
-            if (sao.overall_score_100 != null) extracted.sent_overall_score = { value: r2(sao.overall_score_100), sub: `${sao.n} 条` };
-            if (sao.fluency != null) extracted.sent_fluency_score = { value: r2(sao.fluency) };
-            if (sao.semantic_fidelity != null) extracted.sent_fidelity_score = { value: r2(sao.semantic_fidelity) };
-            if (sao.no_hallucination_or_reply != null) extracted.sent_non_hallucination_score = { value: r2(sao.no_hallucination_or_reply) };
-            if (sao.usable_pct != null) extracted.sent_usable_pct = { value: r2(sao.usable_pct) };
-            if (sao.hallucination_rate_pct != null) extracted.sent_hallucination_rate_pct = { value: r2(sao.hallucination_rate_pct) };
-            if (sao.assistant_reply_rate_pct != null) extracted.sent_assistant_reply_rate_pct = { value: r2(sao.assistant_reply_rate_pct) };
-          }
+        if (fidObj) {
+          const zho = fidObj.zero_hallucination?.overall || {};
+          const smo = fidObj.speech_text_match?.overall || {};
+          if (zho.combined_hr_count !== undefined) extracted.zh_combined_hr_count = { value: zho.combined_hr_count, sub: `${zho.combined_hr_rate_pct ?? 0}%` };
+          if (zho.no_speech_hallucination_pct !== undefined) extracted.zh_no_speech_halluc_pct = { value: r2(zho.no_speech_hallucination_pct) };
+          if (zho.hallucination_rate_pct !== undefined) extracted.zh_halluc_rate_pct = { value: r2(zho.hallucination_rate_pct) };
+          if (zho.assistant_reply_rate_pct !== undefined) extracted.zh_assistant_reply_pct = { value: r2(zho.assistant_reply_rate_pct) };
+          if (zho.language_flip_rate_pct !== undefined) extracted.zh_lang_flip_pct = { value: r2(zho.language_flip_rate_pct) };
+          if (zho.prompt_meta_leak_count !== undefined) extracted.zh_prompt_meta_leak_count = { value: zho.prompt_meta_leak_count };
+          if (zho.ungrounded_insertion_pct !== undefined) extracted.zh_ungrounded_ins_pct = { value: r2(zho.ungrounded_insertion_pct) };
+          if (zho.det_gate_pass_pct !== undefined) extracted.zh_det_gate_pass_pct = { value: r2(zho.det_gate_pass_pct) };
+          if (smo.overall_score_100 !== undefined) extracted.sm_overall_score = { value: r2(smo.overall_score_100) };
+          if (smo.e2e_match_pct !== undefined) extracted.sm_e2e_match_pct = { value: r2(smo.e2e_match_pct) };
+          if (smo.raw_match_pct !== undefined && smo.raw_match_pct !== null) extracted.sm_raw_match_pct = { value: r2(smo.raw_match_pct) };
+          if (smo.content_recall_pct !== undefined) extracted.sm_content_recall_pct = { value: r2(smo.content_recall_pct) };
+          if (smo.fact_number_match_pct !== undefined) extracted.sm_fact_number_match_pct = { value: r2(smo.fact_number_match_pct) };
+          if (smo.writer_damage_pct !== undefined) extracted.sm_writer_damage_pct = { value: r2(smo.writer_damage_pct) };
+          if (smo.agent_alignment_5 !== undefined && smo.agent_alignment_5 !== null) extracted.sm_agent_alignment_5 = { value: r2(smo.agent_alignment_5) };
+          if (smo.usable_pct !== undefined) extracted.sm_usable_pct = { value: r2(smo.usable_pct) };
         }
         return extracted;
+      }
+
+      function buildFidelityReportFromSummary(fidObj, versionId, versionName) {
+        const cases = [];
+        for (const c of fidObj.zero_hallucination?.no_speech_cases || []) {
+          cases.push({
+            id: c.id,
+            pillar: "zero_hallucination",
+            sourceGroup: "no_speech",
+            category: c.category,
+            mode: "dictate",
+            passed: Boolean(c.passed),
+            score: c.passed ? 100 : 0,
+            e2eMatchPct: c.passed ? 100 : 0,
+            raw: c.raw || "",
+            output: c.output || "",
+            spokenReference: "",
+            defectTags: c.hard_failures || [],
+            rationale: c.passed ? "静音/噪声/键盘零幻觉通过。" : `幻觉输出：${c.output || c.raw || ""}`
+          });
+        }
+        for (const c of fidObj.speech_text_match?.cases || []) {
+          cases.push({
+            id: c.id,
+            pillar: c.source_group === "asr100" ? "speech_match" : "zero_hallucination",
+            sourceGroup: c.source_group,
+            category: c.category,
+            mode: c.mode,
+            passed: Boolean(c.gate_passed) && !c.writer_damaged,
+            score: c.gated_score_100,
+            e2eMatchPct: c.e2e_match_pct,
+            rawMatchPct: c.raw_match_pct,
+            spokenReference: c.spoken_reference || "",
+            raw: c.raw || "",
+            output: c.output || "",
+            defectTags: c.defect_tags || [],
+            rationale: c.rationale || ""
+          });
+        }
+        return {
+          versionId,
+          versionName,
+          reportHref: null,
+          environment: fidObj.environment || {},
+          judge: fidObj.judge || {},
+          qualityGates: fidObj.quality_gates || [],
+          zeroHallucination: {
+            overall: fidObj.zero_hallucination?.overall || {},
+            defectCounts: fidObj.zero_hallucination?.defect_counts || []
+          },
+          speechTextMatch: {
+            overall: fidObj.speech_text_match?.overall || {},
+            byMode: fidObj.speech_text_match?.by_mode || []
+          },
+          cases
+        };
       }
 
       el.previewAddBtn.addEventListener("click", () => {
@@ -2692,22 +2627,22 @@ python3 benchmark/build_page.py add --id "&lt;version-id&gt;" --comprehensive .b
         let summaryObj = null;
         let resourcesObj = null;
         let ascendObj = null;
-        let compObj = null;
+        let fidObj = null;
         try {
           if (el.nvSummaryText.value.trim()) summaryObj = JSON.parse(el.nvSummaryText.value);
           if (el.nvResourcesText.value.trim()) resourcesObj = JSON.parse(el.nvResourcesText.value);
           if (uploadedAscendText.trim()) ascendObj = JSON.parse(uploadedAscendText);
-          if (uploadedComprehensiveText.trim()) compObj = JSON.parse(uploadedComprehensiveText);
+          if (uploadedFidelityText.trim()) fidObj = JSON.parse(uploadedFidelityText);
         } catch (err) {
           setDialogMsg("JSON 解析失败：" + err.message, true);
           return;
         }
-        if (!summaryObj && !resourcesObj && !ascendObj && !compObj) {
-          setDialogMsg("请至少提供 summary.json、resources.json、ASCEND 或 Comprehensive summary.json 之一", true);
+        if (!summaryObj && !resourcesObj && !ascendObj && !fidObj) {
+          setDialogMsg("请至少提供 ASR100 / resources / ASCEND / 零幻觉与语音匹配 summary.json 之一", true);
           return;
         }
 
-        const extracted = extractValuesFromJson(summaryObj, resourcesObj, ascendObj, compObj);
+        const extracted = extractValuesFromJson(summaryObj, resourcesObj, ascendObj, fidObj);
         const existingIdx = state.data.versions.findIndex((v) => v.id === id);
         const verObj = {
           id,
@@ -2734,54 +2669,10 @@ python3 benchmark/build_page.py add --id "&lt;version-id&gt;" --comprehensive .b
             m.values[id] = { value: null };
           }
         }
-        if (compObj) {
-          state.data.comprehensiveReports = state.data.comprehensiveReports || {};
-          state.data.comprehensiveReports[id] = {
-            versionId: id,
-            versionName: name,
-            reportHref: null,
-            finalizedAt: compObj.finalized_at || new Date().toISOString(),
-            corpusMode: compObj.corpus_mode || "seed",
-            environment: compObj.environment || {},
-            judge: compObj.judge || {},
-            qualityGates: Object.entries(compObj.quality_gates || {}).map(([gid, g]) => ({
-              id: gid,
-              label: gid,
-              actual: g.actual,
-              threshold: g.threshold,
-              passed: Boolean(g.passed)
-            })),
-            editCapture: {
-              overall: compObj.edit_capture?.overall || {},
-              byCategory: Object.entries(compObj.edit_capture?.by_category || {}).map(([category, info]) => ({
-                category,
-                label: category,
-                ...info
-              })),
-              cases: compObj.edit_capture?.cases || []
-            },
-            styleAlignment: {
-              overall: compObj.style_alignment?.overall || {},
-              byTrack: Object.entries(compObj.style_alignment?.by_track || {}).map(([track, info]) => ({
-                track,
-                label: track,
-                ...info
-              })),
-              defectCounts: Object.entries(compObj.style_alignment?.defect_counts || {}).map(([tag, count]) => ({ tag, count })),
-              cases: compObj.style_alignment?.cases || []
-            },
-            sentenceAudit: {
-              overall: compObj.sentence_audit?.overall || {},
-              byMode: Object.entries(compObj.sentence_audit?.by_mode || {}).map(([mode, info]) => ({
-                mode,
-                ...info
-              })),
-              bySource: compObj.sentence_audit?.by_source || {},
-              defectCounts: Object.entries(compObj.sentence_audit?.defect_counts || {}).map(([tag, count]) => ({ tag, count })),
-              cases: compObj.sentence_audit?.cases || []
-            }
-          };
-          state.compReportVersionId = id;
+        if (fidObj) {
+          state.data.fidelityReports = state.data.fidelityReports || {};
+          state.data.fidelityReports[id] = buildFidelityReportFromSummary(fidObj, id, name);
+          state.fidReportVersionId = id;
         }
         m_param_fill(id, verObj);
         renderAll();

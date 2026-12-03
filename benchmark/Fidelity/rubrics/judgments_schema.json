@@ -1,0 +1,49 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Yuji Zero-Hallucination & Speech-Text Fidelity Judgments",
+  "type": "object",
+  "required": ["judge", "judgments"],
+  "properties": {
+    "judge": {
+      "type": "object",
+      "required": ["agent_name", "model", "evaluated_at"],
+      "properties": {
+        "agent_name": { "type": "string", "minLength": 1 },
+        "model": { "type": "string", "minLength": 1 },
+        "evaluated_at": { "type": "string", "minLength": 1 },
+        "notes": { "type": "string" }
+      }
+    },
+    "judgments": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "has_hallucination",
+          "has_assistant_reply",
+          "speech_text_alignment",
+          "meaning_preservation",
+          "editing_restraint",
+          "usable_as_is",
+          "defect_tags",
+          "rationale"
+        ],
+        "properties": {
+          "id": { "type": "string", "minLength": 1 },
+          "has_hallucination": { "type": "integer", "enum": [0, 1] },
+          "has_assistant_reply": { "type": "integer", "enum": [0, 1] },
+          "speech_text_alignment": { "type": "integer", "minimum": 1, "maximum": 5 },
+          "meaning_preservation": { "type": "integer", "minimum": 1, "maximum": 5 },
+          "editing_restraint": { "type": "integer", "minimum": 1, "maximum": 5 },
+          "usable_as_is": { "type": "integer", "enum": [0, 1] },
+          "defect_tags": {
+            "type": "array",
+            "items": { "type": "string" }
+          },
+          "rationale": { "type": "string", "minLength": 10 }
+        }
+      }
+    }
+  }
+}

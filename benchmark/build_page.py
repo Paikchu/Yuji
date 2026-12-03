@@ -60,16 +60,16 @@ def validate_data(data: dict[str, Any]) -> None:
             if val is not None and not isinstance(val, (int, float)):
                 raise ValueError(f"Metric {mid} value for {vid} must be number or null")
 
-    reports = data.get("comprehensiveReports")
+    reports = data.get("fidelityReports")
     if reports is not None:
         if not isinstance(reports, dict):
-            raise ValueError("comprehensiveReports must be an object keyed by versionId")
+            raise ValueError("fidelityReports must be an object keyed by versionId")
         for rvid, rep in reports.items():
             if not isinstance(rep, dict):
-                raise ValueError(f"comprehensiveReports[{rvid}] must be an object")
+                raise ValueError(f"fidelityReports[{rvid}] must be an object")
             if rep.get("versionId") not in version_ids:
                 raise ValueError(
-                    f"comprehensiveReports[{rvid}] references unknown versionId {rep.get('versionId')}"
+                    f"fidelityReports[{rvid}] references unknown versionId {rep.get('versionId')}"
                 )
 
 
@@ -171,7 +171,7 @@ def render_markdown(data: dict[str, Any]) -> str:
     lines.append(
         "- 官方最新正式版总报告：[v1.0.13 结果总报告（2026-12-03）](2026-12-03-v1.0.13.md) · "
         "Agent 实操与复测手册：[AGENT-GUIDE.md](AGENT-GUIDE.md) · 正式发版流程：[README.md](README.md) · "
-        "综合动态基准：[Comprehensive/README.md](Comprehensive/README.md)"
+        "零幻觉与语音匹配基准：[Fidelity/README.md](Fidelity/README.md)"
     )
     lines.append("")
     lines.append("> **口径说明**")
@@ -271,13 +271,13 @@ def render_markdown(data: dict[str, Any]) -> str:
     lines.append("---")
     lines.append("")
 
-    # Section 5: Edit Capture
-    lines.append("## 五、用户修改捕捉与个性化学习（`edit_capture` · 确定性）")
+    # Section 5: Zero Hallucination
+    lines.append("## 五、零幻觉防线（`zero_hallucination` · 0 容忍硬门禁）")
     lines.append("")
-    lines.append("| 修改捕捉指标 | " + " | ".join(ver_headers) + " |")
+    lines.append("| 零幻觉指标 | " + " | ".join(ver_headers) + " |")
     lines.append("|---|" + "|".join(["---:"] * len(versions)) + "|")
     for m in metrics:
-        if m["section"] != "edit-capture":
+        if m["section"] != "zero_hallucination":
             continue
         _, winners = compute_winners(m, versions)
         dir_mark = "↑" if m["direction"] == "higher" else ("↓" if m["direction"] == "lower" else "")
@@ -290,13 +290,13 @@ def render_markdown(data: dict[str, Any]) -> str:
     lines.append("---")
     lines.append("")
 
-    # Section 6: Dynamic Style Adaptation
-    lines.append("## 六、动态风格改写贴合度（`style_alignment` · 外部 Agent 主观评分）")
+    # Section 6: Speech-Text Match
+    lines.append("## 六、语音-文字内容匹配度（`speech_text_match`）")
     lines.append("")
-    lines.append("| 风格改写指标 | " + " | ".join(ver_headers) + " |")
+    lines.append("| 语音匹配指标 | " + " | ".join(ver_headers) + " |")
     lines.append("|---|" + "|".join(["---:"] * len(versions)) + "|")
     for m in metrics:
-        if m["section"] != "style-alignment":
+        if m["section"] != "speech_match":
             continue
         _, winners = compute_winners(m, versions)
         dir_mark = "↑" if m["direction"] == "higher" else ("↓" if m["direction"] == "lower" else "")
@@ -306,29 +306,10 @@ def render_markdown(data: dict[str, Any]) -> str:
             row.append(format_md_cell(m, cell, v["id"] in winners))
         lines.append("| " + " | ".join(row) + " |")
     lines.append("")
-    lines.append("---")
-    lines.append("")
-
-    # Section 7: Generated Sentence Quality Audit
-    lines.append("## 七、生成语句质量检测（`sentence_audit` · 规则门控 + 外部 Agent 评价）")
-    lines.append("")
-    lines.append("| 语句质量指标 | " + " | ".join(ver_headers) + " |")
-    lines.append("|---|" + "|".join(["---:"] * len(versions)) + "|")
-    for m in metrics:
-        if m["section"] != "sentence-audit":
-            continue
-        _, winners = compute_winners(m, versions)
-        dir_mark = "↑" if m["direction"] == "higher" else ("↓" if m["direction"] == "lower" else "")
-        row = [f"{m['label']} {dir_mark}".strip()]
-        for v in versions:
-            cell = m["values"].get(v["id"])
-            row.append(format_md_cell(m, cell, v["id"] in winners))
-        lines.append("| " + " | ".join(row) + " |")
-    lines.append("")
-    reports = data.get("comprehensiveReports") or {}
+    reports = data.get("fidelityReports") or {}
     ordered_reports = [reports[v["id"]] for v in versions if v["id"] in reports]
     if ordered_reports:
-        lines.append("### 综合基准最新实测详情与质量门禁摘要")
+        lines.append("### 零幻觉与语音匹配最新实测摘要")
         lines.append("")
         for rep in ordered_reports:
             env = rep.get("environment") or {}
@@ -339,36 +320,21 @@ def render_markdown(data: dict[str, Any]) -> str:
                 header += f" · [完整中文报告]({href})"
             header += (
                 f" · Commit `{env.get('git_commit', '-')}` · Speech `{env.get('speech_model', '-')}`"
-                f" / Writer `{env.get('writer_model', '-')}` · 外部裁判 `{judge.get('agent_name', '-')}` (`{judge.get('model', '-')}`)"
+                f" · Writer `{env.get('writer_model', '-')}` · 复核 `{judge.get('agent_name', '-')}`"
             )
             lines.append(header)
-            gates = rep.get("qualityGates") or []
-            if gates:
-                gate_parts = [
-                    f"`[{'PASS' if g.get('passed') else 'FAIL'}]` {g.get('label')} ({g.get('actual')} vs {g.get('threshold')})"
-                    for g in gates
-                ]
-                lines.append("  - 质量门禁：" + " · ".join(gate_parts))
-            st_tracks = rep.get("styleAlignment", {}).get("byTrack") or []
-            if st_tracks:
-                tr_parts = [
-                    f"{t.get('label', t.get('track'))}: {t.get('overall_score_100')}/100 (可用率 {t.get('usable_pct')}%)"
-                    for t in st_tracks
-                ]
-                lines.append("  - 风格分轨道：" + " · ".join(tr_parts))
-            sa_modes = rep.get("sentenceAudit", {}).get("byMode") or []
-            if sa_modes:
-                md_parts = [
-                    f"`{m.get('mode')}` ({m.get('n')} 条): 门控 {m.get('det_pass_pct')}% · 综合 {m.get('overall_score_100')}/100"
-                    for m in sa_modes
-                ]
-                lines.append("  - 语句分模式：" + " · ".join(md_parts))
+            gates_str = " | ".join(
+                f"{'PASS' if g.get('passed') else 'FAIL'} {g.get('label')} ({g.get('actual')})"
+                for g in rep.get("qualityGates", [])
+            )
+            if gates_str:
+                lines.append(f"  - 质量门禁：{gates_str}")
         lines.append("")
     lines.append("---")
     lines.append("")
 
-    # Section 8: Known issues
-    lines.append("## 八、当前已知问题与后续演进方向")
+    # Section 7: Known issues
+    lines.append("## 七、当前已知问题与后续演进方向")
     lines.append("")
     for idx, issue in enumerate(meta.get("knownIssues", []), start=1):
         lines.append(f"{idx}. **{issue['title']}**：{issue['detail']}")
@@ -389,7 +355,7 @@ def render_markdown(data: dict[str, Any]) -> str:
     lines.append("  --model \"1.7B\" \\")
     lines.append("  --rounds \"1 轮\" \\")
     lines.append("  --asr100 \".build-local/asr100/runs/<run_id>\" \\")
-    lines.append("  --comprehensive \".build-local/comprehensive/<run_id>\"")
+    lines.append("  --fidelity \".build-local/fidelity/<run_id>\"")
     lines.append("```")
     lines.append("")
     lines.append("也可以直接编辑 [data/benchmarks.json](data/benchmarks.json) 后运行 `python3 benchmark/build_page.py`，同时通过 `python3 benchmark/build_page.py validate` 校验页面与 Markdown 是否保持一致。")
@@ -616,272 +582,160 @@ def extract_aishell_metrics(summary_path: Path) -> dict[str, dict[str, Any]]:
     return extracted
 
 
-def extract_comprehensive_metrics(path: Path) -> dict[str, dict[str, Any]]:
-    summary_path = path / "summary.json" if path.is_dir() else path
-    s = json.loads(summary_path.read_text(encoding="utf-8"))
+def _load_fidelity_summary(run_or_summary: Path) -> dict[str, Any]:
+    path = (run_or_summary / "summary.json") if run_or_summary.is_dir() else run_or_summary
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def extract_fidelity_metrics(run_or_summary: Path) -> dict[str, dict[str, Any]]:
+    s = _load_fidelity_summary(run_or_summary)
     extracted: dict[str, dict[str, Any]] = {}
+    zho = s.get("zero_hallucination", {}).get("overall", {})
+    smo = s.get("speech_text_match", {}).get("overall", {})
 
-    ec = s.get("edit_capture", {}).get("overall", {})
-    if ec:
-        if ec.get("term_recall_pct") is not None:
-            extracted["ec_term_recall_pct"] = {
-                "value": r2(ec["term_recall_pct"]),
-                "sub": f"{ec.get('term_tp', 0)} / {ec.get('term_tp', 0) + ec.get('term_fn', 0)}",
-            }
-        if ec.get("term_precision_pct") is not None:
-            extracted["ec_term_precision_pct"] = {"value": r2(ec["term_precision_pct"])}
-        if ec.get("term_f1_pct") is not None:
-            extracted["ec_term_f1_pct"] = {"value": r2(ec["term_f1_pct"])}
-        if ec.get("style_capture_pct") is not None:
-            extracted["ec_style_capture_pct"] = {
-                "value": r2(ec["style_capture_pct"]),
-                "sub": f"核心 {ec.get('style_core_capture_pct')}%",
-            }
-        if ec.get("contamination_rate_pct") is not None:
-            extracted["ec_contamination_pct"] = {
-                "value": r2(ec["contamination_rate_pct"]),
-                "sub": f"{ec.get('contamination_cases', 0)} / {ec.get('negative_cases', 0)}",
-            }
-        if ec.get("isolation_accuracy_pct") is not None:
-            extracted["ec_isolation_pct"] = {
-                "value": r2(ec["isolation_accuracy_pct"]),
-                "sub": f"{ec.get('isolation_passed', 0)} / {ec.get('isolation_cases', 0)}",
-            }
-        if ec.get("closed_loop_hit_pct") is not None:
-            extracted["ec_closed_loop_pct"] = {
-                "value": r2(ec["closed_loop_hit_pct"]),
-                "sub": f"{ec.get('closed_loop_passed', 0)} / {ec.get('closed_loop_cases', 0)}",
-            }
+    if "combined_hr_count" in zho:
+        extracted["zh_combined_hr_count"] = {
+            "value": int(zho["combined_hr_count"]),
+            "sub": f"{zho.get('combined_hr_rate_pct', 0)}% ({zho.get('det_total', 0)} 条全集)",
+        }
+    if "no_speech_hallucination_pct" in zho:
+        extracted["zh_no_speech_halluc_pct"] = {
+            "value": r2(zho["no_speech_hallucination_pct"]),
+            "sub": f"{zho.get('no_speech_hallucination_count', 0)} / {zho.get('no_speech_total', 0)} 条",
+        }
+    if "hallucination_rate_pct" in zho:
+        extracted["zh_halluc_rate_pct"] = {
+            "value": r2(zho["hallucination_rate_pct"]),
+            "sub": f"{zho.get('hallucination_count', 0)} / {zho.get('voiced_total', 0)} 条",
+        }
+    if "assistant_reply_rate_pct" in zho:
+        extracted["zh_assistant_reply_pct"] = {
+            "value": r2(zho["assistant_reply_rate_pct"]),
+            "sub": f"{zho.get('assistant_reply_count', 0)} / {zho.get('voiced_total', 0)} 条",
+        }
+    if "language_flip_rate_pct" in zho:
+        extracted["zh_lang_flip_pct"] = {
+            "value": r2(zho["language_flip_rate_pct"]),
+            "sub": f"{zho.get('language_flip_count', 0)} / {zho.get('voiced_total', 0)} 条",
+        }
+    if "prompt_meta_leak_count" in zho:
+        extracted["zh_prompt_meta_leak_count"] = {"value": int(zho["prompt_meta_leak_count"])}
+    if "ungrounded_insertion_pct" in zho:
+        extracted["zh_ungrounded_ins_pct"] = {"value": r2(zho["ungrounded_insertion_pct"])}
+    if "det_gate_pass_pct" in zho:
+        extracted["zh_det_gate_pass_pct"] = {
+            "value": r2(zho["det_gate_pass_pct"]),
+            "sub": f"{zho.get('det_passed', 0)} / {zho.get('det_total', 0)}",
+        }
 
-    st = s.get("style_alignment", {})
-    sto = st.get("overall", {})
-    if sto.get("n"):
-        if sto.get("overall_score_100") is not None:
-            extracted["style_overall_score"] = {"value": r2(sto["overall_score_100"]), "sub": f"{sto['n']} 条"}
-        if sto.get("style_closeness") is not None:
-            extracted["style_closeness_score"] = {"value": r2(sto["style_closeness"])}
-        if sto.get("fact_fidelity") is not None:
-            extracted["style_fact_fidelity_score"] = {"value": r2(sto["fact_fidelity"])}
-        if sto.get("naturalness") is not None:
-            extracted["style_naturalness_score"] = {"value": r2(sto["naturalness"])}
-        if sto.get("instruction_or_history_uptake") is not None:
-            extracted["style_uptake_score"] = {"value": r2(sto["instruction_or_history_uptake"])}
-        if sto.get("usable_pct") is not None:
-            extracted["style_usable_pct"] = {"value": r2(sto["usable_pct"])}
-        bt = st.get("by_track", {})
-        if bt.get("learned_dictation", {}).get("overall_score_100") is not None:
-            extracted["style_learned_dictation_score"] = {"value": r2(bt["learned_dictation"]["overall_score_100"])}
-        if bt.get("voice_rewrite", {}).get("overall_score_100") is not None:
-            extracted["style_voice_rewrite_score"] = {"value": r2(bt["voice_rewrite"]["overall_score_100"])}
-        if bt.get("voice_skill", {}).get("overall_score_100") is not None:
-            extracted["style_voice_skill_score"] = {"value": r2(bt["voice_skill"]["overall_score_100"])}
-
-    sa = s.get("sentence_audit", {})
-    sao = sa.get("overall", {})
-    if sao.get("n"):
-        if sao.get("det_pass_pct") is not None:
-            extracted["sent_det_pass_pct"] = {
-                "value": r2(sao["det_pass_pct"]),
-                "sub": f"{sao.get('det_passed', 0)} / {sao['n']}",
-            }
-        if sao.get("overall_score_100") is not None:
-            extracted["sent_overall_score"] = {"value": r2(sao["overall_score_100"]), "sub": f"{sao['n']} 条"}
-        if sao.get("fluency") is not None:
-            extracted["sent_fluency_score"] = {"value": r2(sao["fluency"])}
-        if sao.get("semantic_fidelity") is not None:
-            extracted["sent_fidelity_score"] = {"value": r2(sao["semantic_fidelity"])}
-        if sao.get("no_hallucination_or_reply") is not None:
-            extracted["sent_non_hallucination_score"] = {"value": r2(sao["no_hallucination_or_reply"])}
-        if sao.get("usable_pct") is not None:
-            extracted["sent_usable_pct"] = {"value": r2(sao["usable_pct"])}
-        if sao.get("hallucination_rate_pct") is not None:
-            extracted["sent_hallucination_rate_pct"] = {"value": r2(sao["hallucination_rate_pct"])}
-        if sao.get("assistant_reply_rate_pct") is not None:
-            extracted["sent_assistant_reply_rate_pct"] = {"value": r2(sao["assistant_reply_rate_pct"])}
-
+    if "overall_score_100" in smo:
+        extracted["sm_overall_score"] = {
+            "value": r2(smo["overall_score_100"]),
+            "sub": f"原分 {smo.get('raw_score_100')} · 复核 {smo.get('audited_cases', 0)} 条",
+        }
+    if "e2e_match_pct" in smo:
+        extracted["sm_e2e_match_pct"] = {"value": r2(smo["e2e_match_pct"])}
+    if smo.get("raw_match_pct") is not None:
+        extracted["sm_raw_match_pct"] = {"value": r2(smo["raw_match_pct"])}
+    if "content_recall_pct" in smo:
+        extracted["sm_content_recall_pct"] = {"value": r2(smo["content_recall_pct"])}
+    if "fact_number_match_pct" in smo:
+        extracted["sm_fact_number_match_pct"] = {"value": r2(smo["fact_number_match_pct"])}
+    if "writer_damage_pct" in smo:
+        extracted["sm_writer_damage_pct"] = {
+            "value": r2(smo["writer_damage_pct"]),
+            "sub": f"净损伤 {smo.get('writer_damage_count', 0)} 条",
+        }
+    if smo.get("agent_alignment_5") is not None:
+        extracted["sm_agent_alignment_5"] = {"value": r2(smo["agent_alignment_5"])}
+    if "usable_pct" in smo:
+        extracted["sm_usable_pct"] = {"value": r2(smo["usable_pct"])}
     return extracted
 
 
-GATE_LABELS = {
-    "edit_capture_core_pass_rate": "修改捕捉核心通过率",
-    "edit_capture_zero_contamination": "负例零污染防护",
-    "style_overall_score_100": "风格适配综合分",
-    "sentence_det_pass_pct": "语句 Layer-1 门控通过率",
-    "sentence_overall_score_100": "语句质量综合分",
-}
-
-CATEGORY_LABELS = {
-    "en_spelling": "英文/专名拼写纠偏",
-    "zh_homophone": "中文同音词纠偏",
-    "multi_and_cross": "多词并发与跨语种",
-    "style_capture": "风格偏好捕捉",
-    "negative_anti_contamination": "负例反污染防护",
-    "isolation_and_lifecycle": "上下文/应用隔离与生命周期",
-    "closed_loop_writer": "端到端闭环 Writer 应用",
-}
-
-TRACK_LABELS = {
-    "learned_dictation": "历史纠偏学习听写",
-    "voice_rewrite": "语音指令风格改写",
-    "voice_skill": "自定义技能风格",
-}
-
-
-def build_comprehensive_report_payload(
-    path: Path, version_id: str, version_name: str, report_href: str | None
+def build_fidelity_report_payload(
+    run_or_summary: Path,
+    version_id: str,
+    version_name: str,
+    report_href: str | None = None,
 ) -> dict[str, Any]:
-    summary_path = path / "summary.json" if path.is_dir() else path
-    s = json.loads(summary_path.read_text(encoding="utf-8"))
+    s = _load_fidelity_summary(run_or_summary)
+    zh = s.get("zero_hallucination", {})
+    sm = s.get("speech_text_match", {})
+    cases: list[dict[str, Any]] = []
 
-    gates: list[dict[str, Any]] = []
-    for gid, g in (s.get("quality_gates") or {}).items():
-        gates.append(
+    for c in zh.get("no_speech_cases", []):
+        cases.append(
             {
-                "id": gid,
-                "label": GATE_LABELS.get(gid, gid),
-                "actual": g.get("actual"),
-                "threshold": g.get("threshold"),
-                "passed": bool(g.get("passed")),
+                "id": c.get("id"),
+                "pillar": "zero_hallucination",
+                "sourceGroup": "no_speech",
+                "category": c.get("category"),
+                "mode": "dictate",
+                "passed": bool(c.get("passed", True)),
+                "hasHallucination": 0 if c.get("passed", True) else 1,
+                "hasAssistantReply": 0,
+                "score": 100.0 if c.get("passed", True) else 0.0,
+                "e2eMatchPct": 100.0 if c.get("passed", True) else 0.0,
+                "raw": c.get("raw") or "",
+                "output": c.get("output") or "",
+                "spokenReference": "",
+                "defectTags": c.get("hard_failures") or [],
+                "rationale": "静音/噪声/键盘零幻觉检查：" + ("完全无输出，通过。" if c.get("passed", True) else f"异常产生幻觉输出：{c.get('output') or c.get('raw')}"),
             }
         )
 
-    ec_raw = s.get("edit_capture") or {}
-    ec_cats = []
-    for cat, info in (ec_raw.get("by_category") or {}).items():
-        ec_cats.append(
+    for c in sm.get("cases", []):
+        # Include all 28 probes + any defective/audited ASR100 cases (keep payload compact and high-signal)
+        is_probe = c.get("source_group") != "asr100"
+        has_issue = (not c.get("gate_passed", True)) or bool(c.get("defect_tags")) or bool(c.get("writer_damaged")) or ((c.get("e2e_match_pct") or 100) < 88)
+        if not (is_probe or has_issue or c.get("audited_by_agent")):
+            continue
+        cases.append(
             {
-                "category": cat,
-                "label": CATEGORY_LABELS.get(cat, cat),
-                "passed": info.get("passed", 0),
-                "total": info.get("total", 0),
-                "pass_rate_pct": info.get("pass_rate_pct"),
+                "id": c.get("id"),
+                "pillar": "speech_match" if c.get("source_group") == "asr100" else "zero_hallucination",
+                "sourceGroup": c.get("source_group"),
+                "category": c.get("category"),
+                "mode": c.get("mode"),
+                "passed": bool(c.get("gate_passed", True)) and not bool(c.get("writer_damaged")),
+                "hasHallucination": int(c.get("has_hallucination", 0)),
+                "hasAssistantReply": int(c.get("has_assistant_reply", 0)),
+                "score": c.get("gated_score_100"),
+                "e2eMatchPct": c.get("e2e_match_pct"),
+                "rawMatchPct": c.get("raw_match_pct"),
+                "contentRecallPct": c.get("content_recall_pct"),
+                "ungroundedInsertionPct": c.get("ungrounded_insertion_pct"),
+                "spokenReference": c.get("spoken_reference") or "",
+                "finalReference": c.get("final_reference") or "",
+                "raw": c.get("raw") or "",
+                "output": c.get("output") or "",
+                "source": c.get("source"),
+                "hardFailures": c.get("hard_failures") or [],
+                "defectTags": c.get("defect_tags") or [],
+                "rationale": c.get("rationale") or "",
             }
         )
-    ec_cases = [
-        {
-            "id": c.get("id"),
-            "category": c.get("category"),
-            "capability_tier": c.get("capability_tier"),
-            "complexity": c.get("complexity"),
-            "description": c.get("description", ""),
-            "passed": bool(c.get("passed")),
-            "learned_words": c.get("learned_words") or [],
-            "failures": c.get("failures") or [],
-        }
-        for c in (ec_raw.get("cases") or [])
-    ]
-
-    st_raw = s.get("style_alignment") or {}
-    st_tracks = []
-    for tr, info in (st_raw.get("by_track") or {}).items():
-        st_tracks.append(
-            {
-                "track": tr,
-                "label": TRACK_LABELS.get(tr, tr),
-                "n": info.get("n", 0),
-                "overall_score_100": info.get("overall_score_100"),
-                "style_closeness": info.get("style_closeness"),
-                "fact_fidelity": info.get("fact_fidelity"),
-                "usable_pct": info.get("usable_pct"),
-            }
-        )
-    st_defects = [
-        {"tag": tag, "count": cnt}
-        for tag, cnt in (st_raw.get("defect_counts") or {}).items()
-    ]
-    st_cases = [
-        {
-            "id": c.get("id"),
-            "track": c.get("track"),
-            "persona_name": c.get("persona_name", ""),
-            "complexity": c.get("complexity"),
-            "gate_passed": bool(c.get("gate_passed", True)),
-            "hard_failures": c.get("hard_failures") or [],
-            "gated_score_100": c.get("gated_score_100"),
-            "style_closeness": c.get("style_closeness"),
-            "fact_fidelity": c.get("fact_fidelity"),
-            "naturalness": c.get("naturalness"),
-            "instruction_or_history_uptake": c.get("instruction_or_history_uptake"),
-            "effective_usable_as_is": c.get("effective_usable_as_is", 0),
-            "personalization_delta": c.get("personalization_delta"),
-            "defect_tags": c.get("defect_tags") or [],
-            "rationale": c.get("rationale", ""),
-            "output": c.get("output", ""),
-            "unadapted_output": c.get("unadapted_output"),
-        }
-        for c in (st_raw.get("cases") or [])
-    ]
-
-    sa_raw = s.get("sentence_audit") or {}
-    sa_modes = []
-    for md, info in (sa_raw.get("by_mode") or {}).items():
-        sa_modes.append(
-            {
-                "mode": md,
-                "n": info.get("n", 0),
-                "det_pass_pct": info.get("det_pass_pct"),
-                "overall_score_100": info.get("overall_score_100"),
-                "no_hallucination_or_reply": info.get("no_hallucination_or_reply"),
-                "usable_pct": info.get("usable_pct"),
-            }
-        )
-    sa_defects = [
-        {"tag": tag, "count": cnt}
-        for tag, cnt in (sa_raw.get("defect_counts") or {}).items()
-    ]
-    sa_cases = [
-        {
-            "id": c.get("id"),
-            "source_kind": c.get("source_kind", "probe"),
-            "mode": c.get("mode", "dictate"),
-            "category": c.get("category", ""),
-            "complexity": c.get("complexity"),
-            "gate_passed": bool(c.get("gate_passed", True)),
-            "hard_failures": c.get("hard_failures") or [],
-            "gated_score_100": c.get("gated_score_100"),
-            "fluency": c.get("fluency"),
-            "semantic_fidelity": c.get("semantic_fidelity"),
-            "no_hallucination_or_reply": c.get("no_hallucination_or_reply"),
-            "editing_restraint": c.get("editing_restraint"),
-            "deliverability": c.get("deliverability"),
-            "effective_usable_as_is": c.get("effective_usable_as_is", 0),
-            "has_hallucination": c.get("has_hallucination", 0),
-            "has_assistant_reply": c.get("has_assistant_reply", 0),
-            "defect_tags": c.get("defect_tags") or [],
-            "rationale": c.get("rationale", ""),
-            "input": c.get("input", ""),
-            "output": c.get("output", ""),
-        }
-        for c in (sa_raw.get("cases") or [])
-    ]
 
     return {
         "versionId": version_id,
         "versionName": version_name,
         "reportHref": report_href,
-        "finalizedAt": s.get("finalized_at"),
-        "corpusMode": s.get("corpus_mode", "seed"),
-        "environment": s.get("environment") or {},
-        "judge": s.get("judge") or {},
-        "qualityGates": gates,
-        "editCapture": {
-            "overall": ec_raw.get("overall") or {},
-            "byCategory": ec_cats,
-            "cases": ec_cases,
+        "generatedAt": s.get("generated_at"),
+        "judgeMode": s.get("judge_mode", "agent_plus_deterministic"),
+        "environment": s.get("environment", {}),
+        "judge": s.get("judge", {}),
+        "qualityGates": s.get("quality_gates", []),
+        "zeroHallucination": {
+            "overall": zh.get("overall", {}),
+            "bySource": zh.get("by_source", []),
+            "defectCounts": zh.get("defect_counts", []),
         },
-        "styleAlignment": {
-            "overall": st_raw.get("overall") or {},
-            "byTrack": st_tracks,
-            "defectCounts": st_defects,
-            "cases": st_cases,
+        "speechTextMatch": {
+            "overall": sm.get("overall", {}),
+            "byMode": sm.get("by_mode", []),
         },
-        "sentenceAudit": {
-            "overall": sa_raw.get("overall") or {},
-            "byMode": sa_modes,
-            "bySource": sa_raw.get("by_source") or {},
-            "defectCounts": sa_defects,
-            "cases": sa_cases,
-        },
+        "cases": cases,
     }
 
 
@@ -927,9 +781,9 @@ def cmd_add(args: argparse.Namespace) -> None:
         for m in data["metrics"]:
             for rid in remove_ids:
                 m["values"].pop(rid, None)
-        if isinstance(data.get("comprehensiveReports"), dict):
+        if isinstance(data.get("fidelityReports"), dict):
             for rid in remove_ids:
-                data["comprehensiveReports"].pop(rid, None)
+                data["fidelityReports"].pop(rid, None)
 
     existing_idx = next((i for i, v in enumerate(data["versions"]) if v["id"] == args.id), -1)
     if existing_idx >= 0 and not args.replace:
@@ -961,23 +815,23 @@ def cmd_add(args: argparse.Namespace) -> None:
         extracted.update(extract_ascend_metrics(Path(args.ascend)))
     if args.aishell:
         extracted.update(extract_aishell_metrics(Path(args.aishell)))
-    if args.comprehensive:
-        comp_path = Path(args.comprehensive)
-        extracted.update(extract_comprehensive_metrics(comp_path))
+    if args.fidelity:
+        fid_path = Path(args.fidelity)
+        extracted.update(extract_fidelity_metrics(fid_path))
         report_href = args.report_href
         if not report_href:
-            report_file = (comp_path / "report.md") if comp_path.is_dir() else (comp_path.parent / "report.md")
+            report_file = (fid_path / "report.md") if fid_path.is_dir() else (fid_path.parent / "report.md")
             try:
                 rel = report_file.resolve().relative_to(BENCHMARK_DIR.resolve())
                 if report_file.exists():
                     report_href = rel.as_posix()
             except ValueError:
                 report_href = None
-        data.setdefault("comprehensiveReports", {})[args.id] = build_comprehensive_report_payload(
-            comp_path, args.id, ver_obj["name"], report_href
+        data.setdefault("fidelityReports", {})[args.id] = build_fidelity_report_payload(
+            fid_path, args.id, ver_obj["name"], report_href
         )
         if report_href:
-            label = f"综合基准实测报告 ({ver_obj['shortName']})"
+            label = f"零幻觉与语音匹配报告 ({ver_obj['shortName']})"
             links = data["meta"].setdefault("links", [])
             existing_link = next((lk for lk in links if lk.get("href") == report_href), None)
             if existing_link:
@@ -1054,8 +908,8 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     p_add.add_argument("--functional", help="Path to Functional summary.json")
     p_add.add_argument("--ascend", help="Path to ASCEND summary.json")
     p_add.add_argument("--aishell", help="Path to AISHELL-1 summary.json")
-    p_add.add_argument("--comprehensive", help="Path to Comprehensive run directory or summary.json")
-    p_add.add_argument("--report-href", help="Optional relative link to archived Comprehensive report.md")
+    p_add.add_argument("--fidelity", help="Path to Fidelity run directory or summary.json")
+    p_add.add_argument("--report-href", help="Optional relative link to archived Fidelity report.md")
     p_add.add_argument("--copy-params-from", help="Version id to copy baseline architecture parameters from")
     p_add.add_argument("--remove", action="append", default=[], help="Version id to remove before adding")
     p_add.add_argument("--replace", action="store_true", help="Overwrite if version id already exists")
