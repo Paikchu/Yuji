@@ -254,7 +254,7 @@ struct TranslationFacts {
     + #"))*(?![a-z])|[零〇一二两三四五六七八九十百千万亿]+(?:点[零〇一二三四五六七八九]+[万亿千]?)?)(?:\s*(?<currency>"# + currency + ")" + minorUnits + ")?")
   private static let budgetPrefix = regex(#"(?:预算|金额|价格|费用|成本|budget|amount|cost|price)\s*(?:保持在|维持在|设为|为|是|在|at|of|is|to)?\s*$"#)
 
-  private static func number(_ input: String) -> Decimal? {
+  static func number(_ input: String) -> Decimal? {
     let raw = input.lowercased().replacingOccurrences(of: "〇", with: "零")
     if raw.first?.isNumber == true && raw.first?.isASCII == true {
       let clean = raw.replacingOccurrences(of: ",", with: "")

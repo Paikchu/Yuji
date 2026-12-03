@@ -281,7 +281,8 @@ actor Writer {
     case .translate:
       return try await translate(raw, preferences: preferences)
     case .dictate:
-      let prepared = Transcript(text: DictationDraft.text(from: raw.text), language: raw.language)
+      let prepared = Transcript(
+        text: ArabicNumerals.format(DictationDraft.text(from: raw.text)), language: raw.language)
       if (raw.language == "zh" || raw.language == "en"),
         DictationRouter.bundled?.allowsDirect(raw.text, hints: hints) == true {
         return Draft(text: prepared.text, route: .direct)
@@ -360,7 +361,7 @@ actor Writer {
       return try await self.complete(source, prompt + "\n" + facts.guidance(target: target), maxTokens: limit)
     }
     switch translation {
-    case .translated(let text): return Draft(text: text, route: .writer)
+    case .translated(let text): return Draft(text: ArabicNumerals.format(text), route: .writer)
     case .original(let raw): return Draft(text: raw, route: .translationFallback)
     }
   }
