@@ -26,6 +26,7 @@ struct Evaluation {
       let asrSeconds = recorded.asrSeconds
       let result: String
       var tailWriterSeconds: Double?
+      var dictationRoute: String?
       if transcript.text.isEmpty || rawOnly {
         result = transcript.text
       } else if mode == .rewrite {
@@ -37,6 +38,7 @@ struct Evaluation {
         let finished = try await pipeline.finish()
         result = finished.draft
         tailWriterSeconds = finished.tailWriterSeconds
+        dictationRoute = finished.usedWriter ? "writer" : "direct"
       } else {
         result = try await writer.write(transcript, mode: mode, hints: hints)
       }
@@ -46,6 +48,7 @@ struct Evaluation {
         "audio_s": Double(samples.count) / Double(AudioStream.sampleRate),
       ]
       if let tailWriterSeconds { rec["tail_writer_s"] = tailWriterSeconds }
+      if let dictationRoute { rec["dictation_route"] = dictationRoute }
       let json = try JSONSerialization.data(withJSONObject: rec, options: [.sortedKeys])
       FileHandle.standardOutput.write(json)
       FileHandle.standardOutput.write(Data([10]))

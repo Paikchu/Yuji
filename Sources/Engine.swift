@@ -171,7 +171,19 @@ actor Writer {
   }
 
   func write(_ raw: Transcript, mode: VoiceMode, hints: String) async throws -> String {
-    try await writeSegment(raw, mode: mode, hints: hints, priority: .high)
+    try await routedDraft(raw, mode: mode, hints: hints).text
+  }
+
+  func routedDraft(_ raw: Transcript, mode: VoiceMode, hints: String) async throws
+    -> (text: String, usedWriter: Bool)
+  {
+    try Task.checkCancellation()
+    if mode == .dictate, raw.language == "zh" || raw.language == "en",
+      DictationRouter.bundled?.allowsDirect(raw.text, hints: hints) == true {
+      return (raw.text, false)
+    }
+    let text = try await writeSegment(raw, mode: mode, hints: hints, priority: .high)
+    return (text, true)
   }
 
   func writeSegment(

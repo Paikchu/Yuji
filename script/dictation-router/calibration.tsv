@@ -1,0 +1,121 @@
+family	route	text
+museum_tour	direct	小展厅还有人吗？
+museum_tour	direct	我在东侧楼梯等你。
+museum_tour	direct	别碰柜子里的藏品。
+museum_tour	direct	不是闭馆了，门在另一侧。
+museum_tour	direct	可以拍照吗
+museum_tour	direct	明天免费
+museum_tour	writer	我在北厅，不对，在南厅。
+museum_tour	writer	寄存在五号柜，啊，是十五号柜。
+museum_tour	writer	从二楼开始讲，改口，从一楼开始。
+museum_tour	writer	我想看看看看那幅画。
+museum_tour	writer	呃，那个，门票我忘在家里了。
+museum_tour	writer	介绍分三部分，第一讲年代，第二讲材料，第三讲修复。
+pet_care	direct	今天不用给它洗澡。
+pet_care	direct	它是不是还在睡觉
+pet_care	direct	猫没事，医生说可以回家了。
+pet_care	direct	再晚也请给我发个消息。
+pet_care	direct	要换成大一点的笼子吗？
+pet_care	direct	我真的不敢碰它。
+pet_care	writer	给半杯，噢我口误，给四分之一杯。
+pet_care	writer	预约在八点半，等一下，八点整。
+pet_care	writer	药一天两次，说反了，是两天一次。
+pet_care	writer	把把把牵引绳拿走
+pet_care	writer	就是那个，那个，诊所的电话找到了。
+pet_care	writer	先说三件事，一是喂粮，二是换水，三是锁门。
+astronomy_en	direct	The moon is visible tonight.
+astronomy_en	direct	Did you pack the lens?
+astronomy_en	direct	I am not sure that angle is right.
+astronomy_en	direct	Wait here until it gets dark.
+astronomy_en	direct	There are actually two stars in that frame
+astronomy_en	direct	The sky will be clear by midnight
+astronomy_en	writer	Use the north lens, sorry, the south lens.
+astronomy_en	writer	Aim ten degrees up, no, let me correct that, twenty.
+astronomy_en	writer	The image is from April, I take that back, it is from August.
+astronomy_en	writer	The telescope is is is out on the deck.
+astronomy_en	writer	Well um the uh display looks normal.
+astronomy_en	writer	Three things to note, first the date, second the exposure, third the location.
+sports_en	direct	Did the referee see that?
+sports_en	direct	Keep playing until the whistle.
+sports_en	direct	I meant what I said.
+sports_en	direct	The game starts at noon
+sports_en	direct	The score looks wrong to me.
+sports_en	direct	Thanks for saving a seat.
+sports_en	writer	He scored eight, make that nine
+sports_en	writer	I want to play centre, hold on, put me on the wing.
+sports_en	writer	They meet at ten, wait a moment, they meet at eleven.
+sports_en	writer	I was I was I was just warming up.
+sports_en	writer	It was, uh, sort of, uh, our first time there.
+sports_en	writer	Write the first drill on one line and start a fresh line for the second drill.
+calendar_mix	direct	晚上的 briefing 在楼下。
+calendar_mix	direct	今晚的 meetup 你来吗
+calendar_mix	direct	我刚调完 calendar。
+calendar_mix	direct	我发你的 invite 里有地点。
+calendar_mix	direct	“先取消再预约”是 booking 页上的提示。
+calendar_mix	direct	把这条 reminder 留给自己。
+calendar_mix	writer	会议用 room 6，no，room 8。
+calendar_mix	writer	是周三的 review，等等，应该是周二。
+calendar_mix	writer	我念错了，取消的是晚场，早场保留。
+calendar_mix	writer	我在，我在，我在等帮我开门的人。
+calendar_mix	writer	那个，呃，那个 session 是线上还是现场？
+calendar_mix	writer	列两项，首先确认 host，其次发 calendar invite。
+roommates	direct	门没锁。
+roommates	direct	你还要用洗衣机吗？
+roommates	direct	不用改密码，我记住了。
+roommates	direct	好呀
+roommates	direct	已经修好了
+roommates	direct	先别把旧桌子扔了
+roommates	writer	拿两把，拿错了，我只要一把
+roommates	writer	在衣柜里，不，沙发后面
+roommates	writer	七点起，不对，六点
+roommates	writer	我我我先出去一下
+roommates	writer	嗯怎么说呢就是那个包在门口
+roommates	writer	分开写，一行写房租，下一行写网费。
+canoe_orders	direct	还能坐一个人吗
+canoe_orders	direct	我不会游泳呀
+canoe_orders	direct	哪艘船是我们的
+canoe_orders	direct	行，那就去上游。
+canoe_orders	direct	桨在船尾，绳子在船头。
+canoe_orders	direct	我们带了两杯 coffee
+canoe_orders	writer	把尾绳抓住不对先把桨放好
+canoe_orders	writer	选单人艇哦应该双人
+canoe_orders	writer	我念错了明早七点到码头
+canoe_orders	writer	那个呃救生衣呃在柜子里
+canoe_orders	writer	我还想我还想问租金
+canoe_orders	writer	押金另起一行写在租金的下面
+station_en	direct	Are those seats free
+station_en	direct	We have all our bags
+station_en	direct	That is actually a bus lane
+station_en	direct	The blue sign points to the exit.
+station_en	direct	It’s quiet up here.
+station_en	direct	Did you hear that announcement?
+station_en	writer	Track eight no track ten
+station_en	writer	Oh um well I was just asking
+station_en	writer	Let me correct the time we leave at six
+station_en	writer	The pass the pass is in the jacket
+station_en	writer	I was going to say noon, hang on, midnight
+station_en	writer	Line one should show my name and line two the station
+museum_audio	direct	耳机戴得挺舒服的。
+museum_audio	direct	我看过玻璃上的说明了。
+museum_audio	direct	旁白讲得慢，语气很清楚。
+museum_audio	direct	我一会儿再听一次。
+museum_audio	direct	I bought two tickets online.
+museum_audio	direct	Do I have to keep the receiver?
+museum_audio	writer	我想先听一会儿我想先听一会儿这段录音
+museum_audio	writer	这个展柜后面，这个展柜旁边就是出口
+museum_audio	writer	先把声音调小些，先把声音调小些再说话
+museum_audio	writer	这个按钮是亮着的这个按钮是开着的
+museum_audio	writer	I'd rather listen to the I'd rather listen to the older recording
+museum_audio	writer	I picked up two tickets, I picked up two headsets at the desk.
+choir_practice	direct	明晚还要排练吗？
+choir_practice	direct	要是来不及就下次再唱。
+choir_practice	direct	前八拍速度慢，后八拍速度快。
+choir_practice	direct	我们都唱第二声部。
+choir_practice	direct	The last verse feels a little high.
+choir_practice	direct	Could we hear the piano first?
+choir_practice	writer	我们刚才唱的是我们刚才唱的是第二段
+choir_practice	writer	请大家吸口气，请大家先休息一下
+choir_practice	writer	我想把最后一句，我想把最后一句唱慢一点
+choir_practice	writer	轮到我的时候我会轮到我的时候我会起立
+choir_practice	writer	She asked me to sing she asked me to sing the opening note
+choir_practice	writer	Listen to the last verse, listen to the last line again.

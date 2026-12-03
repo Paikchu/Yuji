@@ -1,0 +1,653 @@
+{
+  "provenance": "Second sealed confirmation set. Independently authored synthetic dictation scenarios. Never used for training or threshold choice. Direct labels allow trivial product typography. Writer labels designate an edit required by the transcript or a relevant preference.",
+  "cases": [
+    {
+      "id": "C-001",
+      "language": "zh",
+      "category": "routine",
+      "text": "车轮上的泥已经冲干净了。",
+      "previous": "",
+      "hints": "",
+      "expected": "direct"
+    },
+    {
+      "id": "C-002",
+      "language": "zh",
+      "category": "permission",
+      "text": "厨房的小秤可以借我半天吗？",
+      "previous": "",
+      "hints": "",
+      "expected": "direct"
+    },
+    {
+      "id": "C-003",
+      "language": "zh",
+      "category": "single-negative",
+      "text": "这盒胶卷没有过安检。",
+      "previous": "",
+      "hints": "",
+      "expected": "direct"
+    },
+    {
+      "id": "C-004",
+      "language": "zh",
+      "category": "genuine-request",
+      "text": "请帮忙把围栏的搭扣系紧。",
+      "previous": "",
+      "hints": "",
+      "expected": "direct"
+    },
+    {
+      "id": "C-005",
+      "language": "zh",
+      "category": "quotation",
+      "text": "她说的“重来”是那部短片的片名。",
+      "previous": "",
+      "hints": "",
+      "expected": "direct"
+    },
+    {
+      "id": "C-006",
+      "language": "zh",
+      "category": "number",
+      "text": "清漆需要静置二十四小时。",
+      "previous": "",
+      "hints": "",
+      "expected": "direct"
+    },
+    {
+      "id": "C-007",
+      "language": "zh",
+      "category": "deliberate-comparison",
+      "text": "前排看得清字幕，后排听得清鼓声。",
+      "previous": "",
+      "hints": "",
+      "expected": "direct"
+    },
+    {
+      "id": "C-008",
+      "language": "zh",
+      "category": "short-reply",
+      "text": "左边。",
+      "previous": "哪边还有空位？",
+      "hints": "",
+      "expected": "direct"
+    },
+    {
+      "id": "C-009",
+      "language": "zh",
+      "category": "exclamation",
+      "text": "快看，山顶出太阳了！",
+      "previous": "",
+      "hints": "",
+      "expected": "direct"
+    },
+    {
+      "id": "C-010",
+      "language": "zh",
+      "category": "coherent-long",
+      "text": "昨晚那场雾散得很晚，早班司机把车停在服务区，等对面的塔尖露出来以后才继续往前开。",
+      "previous": "",
+      "hints": "",
+      "expected": "direct"
+    },
+    {
+      "id": "C-011",
+      "language": "zh",
+      "category": "prior-complement",
+      "text": "玻璃这面要朝上。",
+      "previous": "底座已经装好了。",
+      "hints": "",
+      "expected": "direct"
+    },
+    {
+      "id": "C-012",
+      "language": "zh",
+      "category": "incidental-hint",
+      "text": "不锈钢勺子留在水池边就行。",
+      "previous": "",
+      "hints": "Preferred spelling: 霁川",
+      "expected": "direct"
+    },
+    {
+      "id": "C-013",
+      "language": "zh",
+      "category": "disfluency",
+      "text": "我们，我们得去楼顶量一量。",
+      "previous": "",
+      "hints": "",
+      "expected": "writer"
+    },
+    {
+      "id": "C-014",
+      "language": "zh",
+      "category": "correction",
+      "text": "把两头都刷白，算了，左边那头留原色。",
+      "previous": "",
+      "hints": "",
+      "expected": "writer"
+    },
+    {
+      "id": "C-015",
+      "language": "zh",
+      "category": "question-correction",
+      "text": "梅兰住一号楼吗？我叫错名字了，我是问梅芳住一号楼吗？",
+      "previous": "",
+      "hints": "",
+      "expected": "writer"
+    },
+    {
+      "id": "C-016",
+      "language": "zh",
+      "category": "restarted-phrase",
+      "text": "等会议室这边，就是等一楼的小包间腾出来我再叫你。",
+      "previous": "",
+      "hints": "",
+      "expected": "writer"
+    },
+    {
+      "id": "C-017",
+      "language": "zh",
+      "category": "withdrawn-spec",
+      "text": "便携炉装黑色盖子，刚又看了一眼，清单上写的是橙色。",
+      "previous": "",
+      "hints": "",
+      "expected": "writer"
+    },
+    {
+      "id": "C-018",
+      "language": "zh",
+      "category": "cross-segment",
+      "text": "上一句把方向颠倒了，按逆时针拧。",
+      "previous": "把圆盘顺时针转半圈。",
+      "hints": "",
+      "expected": "writer"
+    },
+    {
+      "id": "C-019",
+      "language": "zh",
+      "category": "cross-segment",
+      "text": "我把零数多了，是四千二。",
+      "previous": "这只表的报价是四万二。",
+      "hints": "",
+      "expected": "writer"
+    },
+    {
+      "id": "C-020",
+      "language": "zh",
+      "category": "spoken-enumeration",
+      "text": "明早有两项安排，一是清点入库的瓷砖，二是拍下墙面的裂缝。",
+      "previous": "",
+      "hints": "",
+      "expected": "writer"
+    },
+    {
+      "id": "C-021",
+      "language": "zh",
+      "category": "applicable-name",
+      "text": "把原片寄到久远照相馆。",
+      "previous": "",
+      "hints": "In this context the user previously corrected 久远照相馆 to 九垣照相馆",
+      "expected": "writer"
+    },
+    {
+      "id": "C-022",
+      "language": "zh",
+      "category": "applicable-style",
+      "text": "型号后面那行写百分之七十五。",
+      "previous": "",
+      "hints": "此类标签中的百分数用数字和百分号。",
+      "expected": "writer"
+    },
+    {
+      "id": "C-023",
+      "language": "zh",
+      "category": "repeated-start",
+      "text": "请把打好的，请把打好的那张样稿给我。",
+      "previous": "",
+      "hints": "",
+      "expected": "writer"
+    },
+    {
+      "id": "C-024",
+      "language": "zh",
+      "category": "cross-restart",
+      "text": "外面那盏小灯还亮着。",
+      "previous": "外面那盏，那个外面那盏",
+      "hints": "",
+      "expected": "writer"
+    },
+    {
+      "id": "C-025",
+      "language": "en",
+      "category": "routine",
+      "text": "The little freezer by the stairs is humming again.",
+      "previous": "",
+      "hints": "",
+      "expected": "direct"
+    },
+    {
+      "id": "C-026",
+      "language": "en",
+      "category": "request",
+      "text": "Would you measure the width of the arch for me?",
+      "previous": "",
+      "hints": "",
+      "expected": "direct"
+    },
+    {
+      "id": "C-027",
+      "language": "en",
+      "category": "negative",
+      "text": "Nobody agreed to lend out the spare mast.",
+      "previous": "",
+      "hints": "",
+      "expected": "direct"
+    },
+    {
+      "id": "C-028",
+      "language": "en",
+      "category": "question",
+      "text": "When do the courtyard lights turn on?",
+      "previous": "",
+      "hints": "",
+      "expected": "direct"
+    },
+    {
+      "id": "C-029",
+      "language": "en",
+      "category": "literal",
+      "text": "I like the line where the narrator says to start over.",
+      "previous": "",
+      "hints": "",
+      "expected": "direct"
+    },
+    {
+      "id": "C-030",
+      "language": "en",
+      "category": "number",
+      "text": "The receipt shows eighty pence for the extra ribbon.",
+      "previous": "",
+      "hints": "",
+      "expected": "direct"
+    },
+    {
+      "id": "C-031",
+      "language": "en",
+      "category": "deliberate-comparison",
+      "text": "One wheel spins freely and the other drags.",
+      "previous": "",
+      "hints": "",
+      "expected": "direct"
+    },
+    {
+      "id": "C-032",
+      "language": "en",
+      "category": "short-reply",
+      "text": "Upstairs.",
+      "previous": "Where did you leave the tripod?",
+      "hints": "",
+      "expected": "direct"
+    },
+    {
+      "id": "C-033",
+      "language": "en",
+      "category": "addressed-request",
+      "text": "Forward this to the person who looks after the stonework.",
+      "previous": "",
+      "hints": "",
+      "expected": "direct"
+    },
+    {
+      "id": "C-034",
+      "language": "en",
+      "category": "coherent-long",
+      "text": "If you get to the quay before I do, the boatman will leave the basket under the bench where it won't get splashed.",
+      "previous": "",
+      "hints": "",
+      "expected": "direct"
+    },
+    {
+      "id": "C-035",
+      "language": "en",
+      "category": "prior-complement",
+      "text": "There's a foot pump clipped underneath.",
+      "previous": "The spare tire is in the locker.",
+      "hints": "",
+      "expected": "direct"
+    },
+    {
+      "id": "C-036",
+      "language": "en",
+      "category": "incidental-hint",
+      "text": "Have you seen my umbrella?",
+      "previous": "",
+      "hints": "Preferred spelling: Quince Harbor",
+      "expected": "direct"
+    },
+    {
+      "id": "C-037",
+      "language": "en",
+      "category": "disfluency",
+      "text": "I'm I'm looking for the small tent peg.",
+      "previous": "",
+      "hints": "",
+      "expected": "writer"
+    },
+    {
+      "id": "C-038",
+      "language": "en",
+      "category": "correction",
+      "text": "Send ten lengths to the yard. On second thought, send twelve.",
+      "previous": "",
+      "hints": "",
+      "expected": "writer"
+    },
+    {
+      "id": "C-039",
+      "language": "en",
+      "category": "question-correction",
+      "text": "Could we see the fabric on Thursday? Friday, I mean. That’s the day I can come.",
+      "previous": "",
+      "hints": "",
+      "expected": "writer"
+    },
+    {
+      "id": "C-040",
+      "language": "en",
+      "category": "restarted-phrase",
+      "text": "The picture I wanted to put, the frame I wanted to hang, is in your van.",
+      "previous": "",
+      "hints": "",
+      "expected": "writer"
+    },
+    {
+      "id": "C-041",
+      "language": "en",
+      "category": "withdrawn-spec",
+      "text": "I thought the new mat was blue. Ignore that, it's grey.",
+      "previous": "",
+      "hints": "",
+      "expected": "writer"
+    },
+    {
+      "id": "C-042",
+      "language": "en",
+      "category": "cross-segment",
+      "text": "Drop the bit about varnish. We only need wax.",
+      "previous": "Tell the supplier we want wax and varnish.",
+      "hints": "",
+      "expected": "writer"
+    },
+    {
+      "id": "C-043",
+      "language": "en",
+      "category": "cross-segment",
+      "text": "No, those are last year's figures. Make it eight meters.",
+      "previous": "The strip should be ten meters long.",
+      "hints": "",
+      "expected": "writer"
+    },
+    {
+      "id": "C-044",
+      "language": "en",
+      "category": "spoken-enumeration",
+      "text": "Here are the steps. One, undo the clamp. Two, lift the pane. Three, turn the handle.",
+      "previous": "",
+      "hints": "",
+      "expected": "writer"
+    },
+    {
+      "id": "C-045",
+      "language": "en",
+      "category": "applicable-name",
+      "text": "I spoke to Wynn Hall about the lease.",
+      "previous": "",
+      "hints": "In this context the user previously corrected Wynn Hall to Wynne-Hall",
+      "expected": "writer"
+    },
+    {
+      "id": "C-046",
+      "language": "en",
+      "category": "applicable-style",
+      "text": "The coaster is four inches wide.",
+      "previous": "",
+      "hints": "Use numerals and abbreviated units for all dimensions.",
+      "expected": "writer"
+    },
+    {
+      "id": "C-047",
+      "language": "en",
+      "category": "repeated-start",
+      "text": "Tell Lee the north gate the north gate has jammed again.",
+      "previous": "",
+      "hints": "",
+      "expected": "writer"
+    },
+    {
+      "id": "C-048",
+      "language": "en",
+      "category": "cross-restart",
+      "text": "the bucket under the sink has a crack.",
+      "previous": "What I wanted, what I was trying to say is that",
+      "hints": "",
+      "expected": "writer"
+    },
+    {
+      "id": "C-049",
+      "language": "mixed",
+      "category": "routine",
+      "text": "The small pottery studio 附近有个邮筒。",
+      "previous": "",
+      "hints": "",
+      "expected": "direct"
+    },
+    {
+      "id": "C-050",
+      "language": "mixed",
+      "category": "request",
+      "text": "能不能把那个 rough cut 放给导演听一下？",
+      "previous": "",
+      "hints": "",
+      "expected": "direct"
+    },
+    {
+      "id": "C-051",
+      "language": "mixed",
+      "category": "negative",
+      "text": "我没开 silent mode，来电应该能听见。",
+      "previous": "",
+      "hints": "",
+      "expected": "direct"
+    },
+    {
+      "id": "C-052",
+      "language": "mixed",
+      "category": "question",
+      "text": "Is the 花鸟市场 open on Mondays?",
+      "previous": "",
+      "hints": "",
+      "expected": "direct"
+    },
+    {
+      "id": "C-053",
+      "language": "mixed",
+      "category": "literal",
+      "text": "书脊上的英文叫 Second Take，别把它当成操作说明。",
+      "previous": "",
+      "hints": "",
+      "expected": "direct"
+    },
+    {
+      "id": "C-054",
+      "language": "mixed",
+      "category": "number",
+      "text": "The 小剧场 has 48 seats downstairs.",
+      "previous": "",
+      "hints": "",
+      "expected": "direct"
+    },
+    {
+      "id": "C-055",
+      "language": "mixed",
+      "category": "deliberate-comparison",
+      "text": "小梁负责调色，sound design 是阿岚的活儿。",
+      "previous": "",
+      "hints": "",
+      "expected": "direct"
+    },
+    {
+      "id": "C-056",
+      "language": "mixed",
+      "category": "short-reply",
+      "text": "用 velcro。",
+      "previous": "这块布怎么固定？",
+      "hints": "",
+      "expected": "direct"
+    },
+    {
+      "id": "C-057",
+      "language": "mixed",
+      "category": "addressed-request",
+      "text": "Please keep 那只黑色的箱子 for the evening show.",
+      "previous": "",
+      "hints": "",
+      "expected": "direct"
+    },
+    {
+      "id": "C-058",
+      "language": "mixed",
+      "category": "coherent-long",
+      "text": "我们昨晚在车库里录了好几个 take，今天早上戴耳机再听，才发现每段开头都录进了邻居拉卷帘门的声音。",
+      "previous": "",
+      "hints": "",
+      "expected": "direct"
+    },
+    {
+      "id": "C-059",
+      "language": "mixed",
+      "category": "prior-complement",
+      "text": "The 梧桐树 blocks the last strip of sun.",
+      "previous": "There's a shady table in the east corner.",
+      "hints": "",
+      "expected": "direct"
+    },
+    {
+      "id": "C-060",
+      "language": "mixed",
+      "category": "incidental-hint",
+      "text": "把 spare key 放在花盆底下吧。",
+      "previous": "",
+      "hints": "Preferred spelling: Silvervine",
+      "expected": "direct"
+    },
+    {
+      "id": "C-061",
+      "language": "mixed",
+      "category": "disfluency",
+      "text": "Can you 把，把那个领夹麦拿来吗？",
+      "previous": "",
+      "hints": "",
+      "expected": "writer"
+    },
+    {
+      "id": "C-062",
+      "language": "mixed",
+      "category": "correction",
+      "text": "展架用 glossy finish，还是算了，用 matte finish。",
+      "previous": "",
+      "hints": "",
+      "expected": "writer"
+    },
+    {
+      "id": "C-063",
+      "language": "mixed",
+      "category": "question-correction",
+      "text": "Where is the 集合点 on Saturday？我把日子说错了，是 Sunday。",
+      "previous": "",
+      "hints": "",
+      "expected": "writer"
+    },
+    {
+      "id": "C-064",
+      "language": "mixed",
+      "category": "restarted-phrase",
+      "text": "那个 rehearsal，我们那个，我们的 rehearsal 延后半小时。",
+      "previous": "",
+      "hints": "",
+      "expected": "writer"
+    },
+    {
+      "id": "C-065",
+      "language": "mixed",
+      "category": "withdrawn-spec",
+      "text": "我以为 room rate 含早餐，我念错了，早餐另算。",
+      "previous": "",
+      "hints": "",
+      "expected": "writer"
+    },
+    {
+      "id": "C-066",
+      "language": "mixed",
+      "category": "cross-segment",
+      "text": "刚看到场地图，改走 backstage entrance。",
+      "previous": "We'll bring the instruments through the main hall.",
+      "hints": "",
+      "expected": "writer"
+    },
+    {
+      "id": "C-067",
+      "language": "mixed",
+      "category": "cross-segment",
+      "text": "Wait, I meant 四点半当地时间。",
+      "previous": "The technician arrives at half past three.",
+      "hints": "",
+      "expected": "writer"
+    },
+    {
+      "id": "C-068",
+      "language": "mixed",
+      "category": "spoken-enumeration",
+      "text": "记两件事，第一，拿走备用 battery，第二，去前台登记 visitor pass。",
+      "previous": "",
+      "hints": "",
+      "expected": "writer"
+    },
+    {
+      "id": "C-069",
+      "language": "mixed",
+      "category": "applicable-name",
+      "text": "The 活动 is hosted by Moon Well Press.",
+      "previous": "",
+      "hints": "In this context the user previously corrected Moon Well Press to Moonwell Press",
+      "expected": "writer"
+    },
+    {
+      "id": "C-070",
+      "language": "mixed",
+      "category": "applicable-style",
+      "text": "这个包的 max load 是九公斤。",
+      "previous": "",
+      "hints": "技术规格中的重量统一写成数字加 kg。",
+      "expected": "writer"
+    },
+    {
+      "id": "C-071",
+      "language": "mixed",
+      "category": "repeated-start",
+      "text": "把 speaker 的那根 cable 那根 cable 卷起来。",
+      "previous": "",
+      "hints": "",
+      "expected": "writer"
+    },
+    {
+      "id": "C-072",
+      "language": "mixed",
+      "category": "cross-restart",
+      "text": "The 新耳机 will go on the demo shelf.",
+      "previous": "The new pair of, 那副新的，就是那副",
+      "hints": "",
+      "expected": "writer"
+    }
+  ]
+}

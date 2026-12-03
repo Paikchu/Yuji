@@ -1,0 +1,383 @@
+{
+  "provenance": "Third sealed set of independently authored synthetic dictation examples. Frozen for a single final audit before observing predictions. Direct means wording can be passed through with optional typography; writer means an edit is needed.",
+  "cases": [
+    {
+      "id": "F01",
+      "language": "zh",
+      "category": "ordinary",
+      "text": "石榴籽在白瓷碟里特别好看。",
+      "previous": "",
+      "hints": "",
+      "expected": "direct"
+    },
+    {
+      "id": "F02",
+      "language": "zh",
+      "category": "question",
+      "text": "今晚还能用肉眼看见月偏食吗？",
+      "previous": "",
+      "hints": "",
+      "expected": "direct"
+    },
+    {
+      "id": "F03",
+      "language": "zh",
+      "category": "negative",
+      "text": "这个梨还不够熟。",
+      "previous": "",
+      "hints": "",
+      "expected": "direct"
+    },
+    {
+      "id": "F04",
+      "language": "zh",
+      "category": "ordinary-request",
+      "text": "帮我翻到讲织女星的那一页。",
+      "previous": "",
+      "hints": "",
+      "expected": "direct"
+    },
+    {
+      "id": "F05",
+      "language": "zh",
+      "category": "prior-question",
+      "text": "那它们冬天吃什么？",
+      "previous": "这对松鸦在这里住了好几年。",
+      "hints": "",
+      "expected": "direct"
+    },
+    {
+      "id": "F06",
+      "language": "zh",
+      "category": "ordinary-number",
+      "text": "公园里的那窝灰喜鹊一共有四只。",
+      "previous": "",
+      "hints": "",
+      "expected": "direct"
+    },
+    {
+      "id": "F07",
+      "language": "zh",
+      "category": "explicit-contrast",
+      "text": "我记得柿子是外婆摘的，枇杷才是我自己摘的。",
+      "previous": "",
+      "hints": "",
+      "expected": "direct"
+    },
+    {
+      "id": "F08",
+      "language": "zh",
+      "category": "correction",
+      "text": "东边第一颗是金星，是我看错了，那是木星。",
+      "previous": "",
+      "hints": "",
+      "expected": "writer"
+    },
+    {
+      "id": "F09",
+      "language": "zh",
+      "category": "restart",
+      "text": "我想找，我就是想找有茉莉香的那种茶。",
+      "previous": "",
+      "hints": "",
+      "expected": "writer"
+    },
+    {
+      "id": "F10",
+      "language": "zh",
+      "category": "stutter",
+      "text": "我在在在阳台上看过流星。",
+      "previous": "",
+      "hints": "",
+      "expected": "writer"
+    },
+    {
+      "id": "F11",
+      "language": "zh",
+      "category": "cross-segment-correction",
+      "text": "白露我念早了，节气应当写秋分。",
+      "previous": "这批石榴的采摘日期在白露之后。",
+      "hints": "",
+      "expected": "writer"
+    },
+    {
+      "id": "F12",
+      "language": "zh",
+      "category": "style",
+      "text": "望远镜的焦距是八百毫米。",
+      "previous": "",
+      "hints": "观测笔记的焦距写为数字和 mm。",
+      "expected": "writer"
+    },
+    {
+      "id": "F13",
+      "language": "zh",
+      "category": "list",
+      "text": "请记下两条观察，第一，最上面那朵花已经开了，第二，底层花蕾还是青的。",
+      "previous": "",
+      "hints": "",
+      "expected": "writer"
+    },
+    {
+      "id": "F14",
+      "language": "zh",
+      "category": "question-repair",
+      "text": "丹顶鹤会去河滩吗，啊我脑子里想的是白枕鹤，它们会去河滩吗？",
+      "previous": "",
+      "hints": "",
+      "expected": "writer"
+    },
+    {
+      "id": "F15",
+      "language": "en",
+      "category": "ordinary",
+      "text": "The crossword corner was blank when I opened the paper.",
+      "previous": "",
+      "hints": "",
+      "expected": "direct"
+    },
+    {
+      "id": "F16",
+      "language": "en",
+      "category": "question",
+      "text": "How many stones are left in this end?",
+      "previous": "",
+      "hints": "",
+      "expected": "direct"
+    },
+    {
+      "id": "F17",
+      "language": "en",
+      "category": "negative",
+      "text": "The cipher has no repeated letters.",
+      "previous": "",
+      "hints": "",
+      "expected": "direct"
+    },
+    {
+      "id": "F18",
+      "language": "en",
+      "category": "dictated-request",
+      "text": "Tell the umpire we can see the far boundary.",
+      "previous": "",
+      "hints": "",
+      "expected": "direct"
+    },
+    {
+      "id": "F19",
+      "language": "en",
+      "category": "context",
+      "text": "Only the yellow one.",
+      "previous": "Did both chess clocks run down?",
+      "hints": "",
+      "expected": "direct"
+    },
+    {
+      "id": "F20",
+      "language": "en",
+      "category": "clean-numbers",
+      "text": "Half the apricots are sweeter on the sunny side of the tree.",
+      "previous": "",
+      "hints": "",
+      "expected": "direct"
+    },
+    {
+      "id": "F21",
+      "language": "en",
+      "category": "literal-words",
+      "text": "The clue actually reads second thoughts in italics.",
+      "previous": "",
+      "hints": "",
+      "expected": "direct"
+    },
+    {
+      "id": "F22",
+      "language": "en",
+      "category": "correction",
+      "text": "The clue is seven letters long. Take another look, it's only six.",
+      "previous": "",
+      "hints": "",
+      "expected": "writer"
+    },
+    {
+      "id": "F23",
+      "language": "en",
+      "category": "restart",
+      "text": "Does the umpire have a, do we still have a spare scorecard?",
+      "previous": "",
+      "hints": "",
+      "expected": "writer"
+    },
+    {
+      "id": "F24",
+      "language": "en",
+      "category": "repetition",
+      "text": "He hid the answer under under the last square.",
+      "previous": "",
+      "hints": "",
+      "expected": "writer"
+    },
+    {
+      "id": "F25",
+      "language": "en",
+      "category": "cross-segment-correction",
+      "text": "Forget what I said about a tie. Green won by a single point.",
+      "previous": "We ended the match level on points.",
+      "hints": "",
+      "expected": "writer"
+    },
+    {
+      "id": "F26",
+      "language": "en",
+      "category": "preference",
+      "text": "Nora Finch set today's cryptic.",
+      "previous": "",
+      "hints": "In this context the user previously corrected Nora Finch to Norah Fynch",
+      "expected": "writer"
+    },
+    {
+      "id": "F27",
+      "language": "en",
+      "category": "list",
+      "text": "My notes have two headings. Number one, missing letters. Number two, extra syllables.",
+      "previous": "",
+      "hints": "",
+      "expected": "writer"
+    },
+    {
+      "id": "F28",
+      "language": "en",
+      "category": "question-repair",
+      "text": "Did you put the knight on b3? Sorry, I was thinking of d3. Is it on d3?",
+      "previous": "",
+      "hints": "",
+      "expected": "writer"
+    },
+    {
+      "id": "F29",
+      "language": "mixed",
+      "category": "ordinary",
+      "text": "The 字帖 uses a different brush for each heading.",
+      "previous": "",
+      "hints": "",
+      "expected": "direct"
+    },
+    {
+      "id": "F30",
+      "language": "mixed",
+      "category": "question",
+      "text": "这套字体有 small caps 吗？",
+      "previous": "",
+      "hints": "",
+      "expected": "direct"
+    },
+    {
+      "id": "F31",
+      "language": "mixed",
+      "category": "negative",
+      "text": "That 书法展 doesn't allow flash photography.",
+      "previous": "",
+      "hints": "",
+      "expected": "direct"
+    },
+    {
+      "id": "F32",
+      "language": "mixed",
+      "category": "dictated-request",
+      "text": "帮我找一下带 serif 的那套下拉菜单。",
+      "previous": "",
+      "hints": "",
+      "expected": "direct"
+    },
+    {
+      "id": "F33",
+      "language": "mixed",
+      "category": "context",
+      "text": "只开 kerning。",
+      "previous": "这段文字要开哪些功能？",
+      "hints": "",
+      "expected": "direct"
+    },
+    {
+      "id": "F34",
+      "language": "mixed",
+      "category": "literal-words",
+      "text": "这个字的英文注解就是 false start。",
+      "previous": "",
+      "hints": "",
+      "expected": "direct"
+    },
+    {
+      "id": "F35",
+      "language": "mixed",
+      "category": "clean-long",
+      "text": "I saw the 篆书版本 first and only noticed the tiny signature when I went back to the original scroll.",
+      "previous": "",
+      "hints": "",
+      "expected": "direct"
+    },
+    {
+      "id": "F36",
+      "language": "mixed",
+      "category": "correction",
+      "text": "正文用 italic，不，标题才需要 italic，正文用 roman。",
+      "previous": "",
+      "hints": "",
+      "expected": "writer"
+    },
+    {
+      "id": "F37",
+      "language": "mixed",
+      "category": "restart",
+      "text": "我看这行，这行 type sample 好像放反了。",
+      "previous": "",
+      "hints": "",
+      "expected": "writer"
+    },
+    {
+      "id": "F38",
+      "language": "mixed",
+      "category": "repetition",
+      "text": "The 印章 is on the the wrong side of the poem.",
+      "previous": "",
+      "hints": "",
+      "expected": "writer"
+    },
+    {
+      "id": "F39",
+      "language": "mixed",
+      "category": "cross-segment-correction",
+      "text": "行距那项我记岔了，改回 single spacing。",
+      "previous": "Use double spacing for the captions.",
+      "hints": "",
+      "expected": "writer"
+    },
+    {
+      "id": "F40",
+      "language": "mixed",
+      "category": "style",
+      "text": "这张字帖的 margin 留了五厘米。",
+      "previous": "",
+      "hints": "版式尺寸使用数字和 cm。",
+      "expected": "writer"
+    },
+    {
+      "id": "F41",
+      "language": "mixed",
+      "category": "spoken-list",
+      "text": "今天看两件作品，one 是门边的小楷，two 是中间的墨竹。",
+      "previous": "",
+      "hints": "",
+      "expected": "writer"
+    },
+    {
+      "id": "F42",
+      "language": "mixed",
+      "category": "question-repair",
+      "text": "Which calligrapher 写了这个题签？我问错了，是哪一位刻了这个印？",
+      "previous": "",
+      "hints": "",
+      "expected": "writer"
+    }
+  ]
+}

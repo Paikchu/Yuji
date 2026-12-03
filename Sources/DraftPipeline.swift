@@ -135,9 +135,14 @@ actor SegmentDraftPipeline {
     committedTasks.append(task)
   }
 
-  func finish() async throws -> (raw: Transcript, draft: String, tailWriterSeconds: Double) {
+  func finish() async throws -> (raw: Transcript, draft: String, tailWriterSeconds: Double, usedWriter: Bool) {
     let raw = try Transcript.joined(rawParts)
     let tailStart = now()
+    // Only bypass the Writer when the router can see the complete utterance.
+    if committedTasks.isEmpty {
+      let result = try await writer.routedDraft(raw, mode: mode, hints: hintsProvider(raw.text))
+      return (raw, result.text, now() - tailStart, result.usedWriter)
+    }
     var drafts: [String] = []
     for task in committedTasks {
       try Task.checkCancellation()
@@ -150,7 +155,7 @@ actor SegmentDraftPipeline {
         hints: hintsProvider(tailTranscript.text), priority: .high)
       drafts.append(tailDraft)
     }
-    return (raw, SegmentBoundary.joinDrafts(drafts), now() - tailStart)
+    return (raw, SegmentBoundary.joinDrafts(drafts), now() - tailStart, true)
   }
 
   func cancel() {

@@ -1,0 +1,505 @@
+family	route	text
+parcel	direct	包裹下午才到。
+parcel	direct	你签收快递了吗？
+parcel	direct	快递放在门外就行。
+parcel	direct	不用今天寄，明早寄就行。
+parcel	direct	送货单的地址不对。
+parcel	direct	快递先不要拆，我回家再看。
+parcel	writer	快递送到前台，呃不，是送到东门。
+parcel	writer	下午三点取件，等下，我看错了，是四点。
+parcel	writer	寄六份，不对，寄两份就够。
+parcel	writer	请寄到小区北门，北门这个撤掉，改寄南门。
+parcel	writer	呃，就是那个，就是那个新的取件柜。
+parcel	writer	我把退件地址读一下，地址，地址是楼下的驿站。
+garden	direct	花盆已经搬进来了。
+garden	direct	薄荷长得挺好。
+garden	direct	你浇过水了吗？
+garden	direct	别把两盆兰花摆在一起。
+garden	direct	其实那棵树已经开花了。
+garden	direct	“改成盆栽”是这篇文章的标题。
+garden	writer	薄荷放窗边，哦不，改放阳台。
+garden	writer	盆里留三株，三株说错了，留两株。
+garden	writer	嗯那个，那个靠墙的花盆也搬进来。
+garden	writer	我今天去了去了两次花店。
+garden	writer	浇水的时候，浇水的时候把窗户打开。
+garden	writer	我分三点说养花的事，第一温度要稳，第二少浇水，第三记得透气。
+workshop	direct	你把梯子放回去了吗？
+workshop	direct	柜门关不严。
+workshop	direct	这颗螺丝的型号不对，别硬拧。
+workshop	direct	我借了一把新的钳子。
+workshop	direct	转一下试试，再看有没有松。
+workshop	direct	能把这个把手换成铜色的吗？
+workshop	writer	给我短的，等一下，拿长的扳手。
+workshop	writer	钻两个孔，我刚说错了，要钻四个。
+workshop	writer	装在左侧，不是，我的意思是装在右侧。
+workshop	writer	工具有三件，第一件是锤子，第二件是钳子，第三件是锯子。
+workshop	writer	那个，呃，那个小钻头找到了。
+workshop	writer	修好以后另起一段写保养方式，然后换行写工具列表。
+bakery	direct	我想要两份酸面包。
+bakery	direct	店里还有无糖吐司吗？
+bakery	direct	我真的真的很喜欢这个味道。
+bakery	direct	不是烤焦了，是本来就这个颜色。
+bakery	direct	等一个小时也没关系。
+bakery	direct	面包袋上有一个问号。
+bakery	writer	给我三个可颂，等等，还是两个吧。
+bakery	writer	把糕点送去后厨，后厨不要了，改去收银台。
+bakery	writer	烤箱调到一百八，呃，是一百六十度。
+bakery	writer	再来一杯，来一杯，来一杯美式。
+bakery	writer	那个软的，就是就是最右边的面包。
+bakery	writer	我来列一下原料，第一项面粉，第二项盐，第三项水。
+travel	direct	票已经存在手机里。
+travel	direct	请问返程要换站吗？
+travel	direct	开往海边的车晚了半个小时。
+travel	direct	这张票不是我的。
+travel	direct	上车以后把位置发给我。
+travel	direct	我们先坐船再坐车。
+travel	writer	在西站接我，等会儿，我说错了，在南站。
+travel	writer	买周六早上的票，哦不对，是周日早上。
+travel	writer	我们预订了三间房，我是说两间房。
+travel	writer	然后，然后，然后我们再坐车回去。
+travel	writer	那个，怎么说来着，换乘的地方在桥边。
+travel	writer	行程分三段，首先坐船到岛上，其次走到灯塔，最后原路返回。
+archive	direct	旧照片已经扫好了。
+archive	direct	你听说过这位摄影师吗？
+archive	direct	别改原来的文件名。
+archive	direct	柜子第二层有一盒底片。
+archive	direct	这张卡真的不对劲。
+archive	direct	我整理一下抽屉，等会儿回你。
+archive	writer	把相片存进七月文件夹，不，是六月的。
+archive	writer	编号写成九十一，刚才说反了，是十九。
+archive	writer	打印两套，撤回，打印一套就够。
+archive	writer	呃，那个，那个黑色的胶卷袋在这。
+archive	writer	放到抽屉里面，里面，里面那一层。
+archive	writer	档案分三组，一是照片，二是信件，三是收据。
+call	direct	我听得见。
+call	direct	现在方便接电话吗？
+call	direct	我只想确认一下手机号。
+call	direct	有变化请告诉我。
+call	direct	我不是在催你。
+call	direct	可以帮我把铃声改成振动吗？
+call	writer	回拨七二六，不对，回拨七六二。
+call	writer	电话约在七点，等一下，是九点。
+call	writer	我说的是，请你，就是请你稍后联系。
+call	writer	嗯，嗯，刚才那个电话是我打的。
+call	writer	请留言冒号我到楼下了换行请开门。
+call	writer	我把要问的话列一下，第一费用是多少，第二什么时候回电。
+consent	direct	我还没有同意。
+consent	direct	请保留原来的授权范围。
+consent	direct	别共享我刚给你的照片。
+consent	direct	“不同意”这个选项在哪里？
+consent	direct	有一个地方还得修改。
+consent	direct	嗯，我听到了。
+consent	writer	投票选赞成，不，我是说反对。
+consent	writer	同意公开，刚才那句撤掉，只限内部看。
+consent	writer	授权到月底，说准确一点，是到本月二十八日。
+consent	writer	我，我，我还要再考虑一下。
+consent	writer	那个，就是，我们还没有最后决定。
+consent	writer	我的意见分两条，第一保密，第二到期删除。
+delivery_en	direct	The package arrived this morning.
+delivery_en	direct	Where should I leave the box?
+delivery_en	direct	Please keep the original receipt.
+delivery_en	direct	That is actually the right address.
+delivery_en	direct	Do not open the blue envelope.
+delivery_en	direct	I mean every word of it.
+delivery_en	writer	Ship it on Monday, scratch that, ship it on Thursday.
+delivery_en	writer	Send five cartons, sorry, send four cartons.
+delivery_en	writer	Leave it by the lift, no wait, by the stairs.
+delivery_en	writer	It was, it was, it was dropped off yesterday.
+delivery_en	writer	The uh the uh courier has called already.
+delivery_en	writer	New paragraph, the parcel was damaged when it arrived, full stop.
+lab_en	direct	The slide is ready for review.
+lab_en	direct	Would you check the blue sample?
+lab_en	direct	I do not think that result is right.
+lab_en	direct	The second tube is still cold.
+lab_en	direct	Keep the old label on the jar.
+lab_en	direct	The note actually says eight grams.
+lab_en	writer	Read the green tube, I mean the yellow one.
+lab_en	writer	The mass was six, make that sixteen grams.
+lab_en	writer	Use tray B, correction, tray D.
+lab_en	writer	The glass was, was, was rinsed before use.
+lab_en	writer	First clean the bench, second label every vial, third record the temperature.
+lab_en	writer	The sample is, um, well, the sample is frozen.
+reading_en	direct	Can I borrow the catalogue?
+reading_en	direct	There is a question mark in the title.
+reading_en	direct	I changed my mind about the ending.
+reading_en	direct	She asked me to rewrite the caption.
+reading_en	direct	Please put the novel back on the shelf.
+reading_en	direct	It is not rare, just hard to find.
+reading_en	writer	I need page forty, wait, I meant page fourteen.
+reading_en	writer	Quote the first line, actually use the final line instead.
+reading_en	writer	There are twelve volumes, no, sorry, twenty volumes.
+reading_en	writer	Um so uh I left a bookmark inside.
+reading_en	writer	I saw the cover the cover the cover yesterday.
+reading_en	writer	On a new line write the author's name and then start a new paragraph.
+kitchen_en	direct	The kettle is nearly empty.
+kitchen_en	direct	How much tea would you like?
+kitchen_en	direct	That was very, very good.
+kitchen_en	direct	Put the bowls on the left.
+kitchen_en	direct	It is not sugar, it is salt.
+kitchen_en	direct	I actually prefer the smaller spoon.
+kitchen_en	writer	Set it to nine minutes, no, make that five minutes.
+kitchen_en	writer	I want the flat pan, actually I meant the deep pan.
+kitchen_en	writer	I will take rice, scratch the rice, just soup please.
+kitchen_en	writer	I was going to, um, I was going to wash the cup.
+kitchen_en	writer	Bring the spoons the spoons the spoons as well.
+kitchen_en	writer	List the ingredients, number one flour, number two milk, number three honey.
+office_mix	direct	新的 PDF 我已经打开了。
+office_mix	direct	请把那份 memo 留给我。
+office_mix	direct	Link 发过来了吗？
+office_mix	direct	别把 beta 版放进共享盘。
+office_mix	direct	两个 tab 都在浏览器里。
+office_mix	direct	新的 demo 可不可以晚点放？
+office_mix	writer	文件存到 inbox，不对，放到 outbox。
+office_mix	writer	标成 beta，等一下，我是说标成 preview。
+office_mix	writer	把 link 给产品组，刚刚说错了，给设计组。
+office_mix	writer	请开一下开一下开一下 demo。
+office_mix	writer	那个，嗯，那个 live 链接过期了。
+office_mix	writer	记一下三项，第一导出 PDF，第二核对编号，第三发给 Mia。
+audio_mix	direct	今晚的 live 有字幕。
+audio_mix	direct	USB 接在耳机后面。
+audio_mix	direct	你能听到背景里的 bass 吗？
+audio_mix	direct	不用开 mute，我已经关掉了。
+audio_mix	direct	这个 preset 很适合小房间。
+audio_mix	direct	收到，Zoom 里见。
+audio_mix	writer	把音量设成十，oh wait，应该设成六。
+audio_mix	writer	用 track A，撤回，是 track C。
+audio_mix	writer	发我 wav，抱歉，刚才是想说 flac。
+audio_mix	writer	这段 loop，这段 loop，这段 loop 有点长。
+audio_mix	writer	我想那个，呃，想试一下新的 mic。
+audio_mix	writer	流程有两步，第一打开 mixer，第二调整 gain。
+design_mix	direct	这个 icon 有点偏左。
+design_mix	direct	那份 slide 里还有空位吗？
+design_mix	direct	我更喜欢第一页的 layout。
+design_mix	direct	保留原来的 logo 吧。
+design_mix	direct	不要把 banner 放到导航栏里。
+design_mix	direct	请把这行标题换成粗体。
+design_mix	writer	用圆形 icon，不对，改用方的。
+design_mix	writer	背景换成 blue，不，我后来想的是 gray。
+design_mix	writer	字体用十六号，啊不对，用十八号。
+design_mix	writer	把这个这个这个 logo 再放大一点。
+design_mix	writer	那个 spacing，就是，怎么说呢，再宽一点。
+design_mix	writer	第一步换掉背景，第二步把标题向右移，第三步导出 png。
+coordination	direct	他们刚开完会。
+coordination	direct	明天有谁能到场？
+coordination	direct	先听听各方意见。
+coordination	direct	不用回复这条通知。
+coordination	direct	星期三下午方便吗？
+coordination	direct	Please join the call when you are free.
+coordination	writer	约在九号，我是说，约在十九号。
+coordination	writer	请小张参加，名字说错了，请小邓参加。
+coordination	writer	先上第二个议题，等等，先讲第一个。
+coordination	writer	我想我想我想先听大家说。
+coordination	writer	嗯那个，咱们那个时间待会儿定。
+coordination	writer	下面分三条记录，一是到场人数，二是场地大小，三是预算。
+outdoors	direct	The water level looks fine.
+outdoors	direct	请沿着木栈道一直往前走。
+outdoors	direct	风大了，暂时别放船。
+outdoors	direct	我没有带指南针。
+outdoors	direct	On second thought is the name of the trail.
+outdoors	direct	别走错了，下一个路口向左。
+outdoors	writer	Turn left at the gate, sorry, I meant turn right.
+outdoors	writer	Meet at the upper lake, or rather, the lower lake.
+outdoors	writer	带红色雨衣，说错了，带蓝色的。
+outdoors	writer	我们要要要沿着河边走。
+outdoors	writer	嗯就是那个，那个小山坡要绕过去。
+outdoors	writer	分两条路走，第一条去营地，第二条去观景台。
+transit_chat	direct	行。
+transit_chat	direct	好的，我知道了。
+transit_chat	direct	你到了吗
+transit_chat	direct	对，我已经下楼了
+transit_chat	direct	没有，我还在路上
+transit_chat	direct	Do you see me
+transit_chat	writer	嗯呃我刚说错了
+transit_chat	writer	等下，不是，往左
+transit_chat	writer	不，还是明天
+transit_chat	writer	我我我到了
+transit_chat	writer	eh um no hold on
+transit_chat	writer	wait sorry the other way
+policy_notes	direct	请问值班室的人收到了你的通知吗？
+policy_notes	direct	我刚才说的是门口那只绿色的信箱，里面的东西我已经看过了。
+policy_notes	direct	我想确认一下，你坐的是不是靠近楼梯的那排座位？
+policy_notes	direct	可以把今天领到的两张表格收好，明天一起送到窗口吗？
+policy_notes	direct	You can leave the spare key with the neighbour if the office is closed when you arrive.
+policy_notes	direct	I was actually wondering whether the notice by the door refers to this floor or the one above.
+policy_notes	writer	下午能来吗，噢我问错了，是上午能来吗？
+policy_notes	writer	他能拿两把钥匙，哦不，是三把吗？
+policy_notes	writer	是不是，是不是，是不是得先跟楼上打个招呼？
+policy_notes	writer	嗯，那个，能再说一下是哪个门吗？
+policy_notes	writer	Could I have four, wait, could I have five copies?
+policy_notes	writer	Do we need the small form, or, um, sorry, did they say the large form?
+concert_hall	direct	她走上台的时候，前排的观众一起站起来给她鼓掌。
+concert_hall	direct	If the seats in the front row are taken we can sit together near the doors instead.
+concert_hall	direct	不是要改时间，是怕你到得太早没有人开门。
+concert_hall	direct	The conductor paused twice and then went straight through the ending.
+concert_hall	direct	他们连续三天都在排练同一首曲子，我这次终于听出来区别了。
+concert_hall	direct	I like the ending just the way it is, actually.
+concert_hall	writer	周日，改周五
+concert_hall	writer	啊，十七，不是七十
+concert_hall	writer	订左边，换右边
+concert_hall	writer	I uh I uh can't
+concert_hall	writer	Three seats, sorry, four
+concert_hall	writer	Stage left, no, right
+birdwatching	direct	能听到布谷鸟吗？
+birdwatching	direct	前面那只是夜鹭吧。
+birdwatching	direct	羽毛还湿着呢。
+birdwatching	direct	我不太确定。
+birdwatching	direct	就在河边，没有飞走。
+birdwatching	direct	你们那边的 guide 也带望远镜吗？
+birdwatching	writer	两只，哦，三只
+birdwatching	writer	不是鸥是鹭，上一句删了
+birdwatching	writer	后天，不不，是大后天
+birdwatching	writer	请记一下，嗯，那个，算了从头说，鸟很小
+birdwatching	writer	它在它在它在树梢
+birdwatching	writer	列三项观察，第一翅膀，第二嘴形，第三飞行方向
+pottery	direct	陶土还没干。
+pottery	direct	杯口磨好了吗
+pottery	direct	这个釉真的漂亮。
+pottery	direct	底款是手写的吧？
+pottery	direct	窑温降到室温，就可以开门了。
+pottery	direct	先看 kiln 的灯有没有灭。
+pottery	writer	泥料是瓷土，说岔了，是陶土。
+pottery	writer	烧两遍，改一下，烧一遍
+pottery	writer	外壁用白底，不，内壁
+pottery	writer	我们要要要一起揉泥
+pottery	writer	嗯这个，这个印章是新的
+pottery	writer	清单按顺序写，一号转盘，二号泥条，三号刮刀
+sewing	direct	蓝线用完了。
+sewing	direct	可以帮我别一下吗？
+sewing	direct	针眼太小了吧
+sewing	direct	这段布就这么宽。
+sewing	direct	别剪短，我还要卷边。
+sewing	direct	那个 label 怎么缝才不会翘？
+sewing	writer	缝三针，啊，应当五针
+sewing	writer	橘的，不，选灰的
+sewing	writer	领口用细线，把细线划了，写粗线
+sewing	writer	你把，把，把那个别针给我
+sewing	writer	我想说的是，嗯，说的是顺着布纹裁
+sewing	writer	先列材料，第一布料，第二衬条，再列工具
+gaming	direct	新地图开了吗？
+gaming	direct	我这里有些卡。
+gaming	direct	这个 boss 怎么打
+gaming	direct	好像掉帧了。
+gaming	direct	等我一下，我马上上线。
+gaming	direct	手柄按起来比键盘舒服多了。
+gaming	writer	进房间四，啊不，七
+gaming	writer	举盾，不对，先躲
+gaming	writer	名字是小青，重来，是小晴
+gaming	writer	那个那个那个角色很好用
+gaming	writer	嗯怎么讲就是我还不熟
+gaming	writer	把攻略写成三条，第一攒能量，第二开护盾，第三近身
+street	direct	这条巷子走得通吗？
+street	direct	还差一盏灯。
+street	direct	感觉挺近的呀
+street	direct	走小路更凉快。
+street	direct	牌子掉了，你看见了吗？
+street	direct	你知道路口那个 kiosk 是干嘛的吗？
+street	writer	过第二个灯，不是，第三个
+street	writer	左手边，sorry，右手边
+street	writer	靠外，不，靠里
+street	writer	有一段，有一段，有一段在修路
+street	writer	那个摊子在那个，就是说，在公园旁边
+street	writer	记录两个岔路，一是桥下，二是巷口
+lunchbreak	direct	还热着呢。
+lunchbreak	direct	还要加点汤吗？
+lunchbreak	direct	我这边可以开饭了。
+lunchbreak	direct	你们喜欢吃辣呀
+lunchbreak	direct	我不是很饿，等会儿再吃。
+lunchbreak	direct	今天的 special 卖完了吗？
+lunchbreak	writer	饭要小碗，算了换大碗
+lunchbreak	writer	再要奶，哦，不要奶
+lunchbreak	writer	一人份，不对，双人份
+lunchbreak	writer	我刚才问问问几个人
+lunchbreak	writer	呃怎么说呢那个是甜的
+lunchbreak	writer	记两个过敏原，一是花生，二是小麦
+indoors	direct	我把窗户留了一条缝。
+indoors	direct	咱们还有备用电池吗？
+indoors	direct	电灯亮了
+indoors	direct	真的修好啦？
+indoors	direct	客厅有点冷，不过床边还行。
+indoors	direct	客房的小 speaker 开着吗？
+indoors	writer	开窗，啊，说反了，关窗
+indoors	writer	换大号，不，换中号
+indoors	writer	三节，哦对，四节
+indoors	writer	呃呃呃刚才风吹进来了
+indoors	writer	那个靠窗的，靠窗的，靠窗的座位没人
+indoors	writer	安排写成两行，第一行检查门窗，第二行切断电源
+music_chat	direct	前奏很熟耶。
+music_chat	direct	你喜欢这段 solo 吗？
+music_chat	direct	对，就这首。
+music_chat	direct	录下来了没有
+music_chat	direct	她唱第二段的时候，灯刚好暗下来。
+music_chat	direct	和弦听起来还挺舒服的。
+music_chat	writer	调高两度，哦，调低两度
+music_chat	writer	主音是 D，改口，是 E
+music_chat	writer	九拍，不，六拍
+music_chat	writer	我听到听到听到鼓声了
+music_chat	writer	就是那个，呃，就是刚刚的旋律
+music_chat	writer	曲目分三栏，先列乐曲名，再列作曲者，最后列时长
+stationery_en	direct	Have you seen my pencil?
+stationery_en	direct	No worries.
+stationery_en	direct	That pen still works
+stationery_en	direct	We can use the other side.
+stationery_en	direct	Ava has the glue, I have the tape.
+stationery_en	direct	Do you want to write it in ink?
+stationery_en	writer	Six sheets, uh, five
+stationery_en	writer	Red, no, teal.
+stationery_en	writer	Page two. Wait. Page four.
+stationery_en	writer	I want I want I want a rule
+stationery_en	writer	The um well the corner is bent
+stationery_en	writer	Item one the paper, item two the envelopes, item three the stamps
+camping_en	direct	Is that rain?
+camping_en	direct	The torch works fine.
+camping_en	direct	Not tonight
+camping_en	direct	Are we still on for the weekend?
+camping_en	direct	We can wait under the tarp if the weather turns.
+camping_en	direct	I thought you had the spare rope.
+camping_en	writer	After dark, no, before dark
+camping_en	writer	Pack the poles. Sorry, the pegs.
+camping_en	writer	Bring two mats, correction, three
+camping_en	writer	The ground is is is damp here
+camping_en	writer	I would uh well I would like to head back
+camping_en	writer	First find a spot, second peg the corners, third tie the line
+mixed_strings	direct	新的 filter 挺好用。
+mixed_strings	direct	你知道 swipe 是什么意思吗？
+mixed_strings	direct	我在 beta 组呀
+mixed_strings	direct	这个 pass 明年还有效吗
+mixed_strings	direct	别点那个 skip，我还在读说明。
+mixed_strings	direct	这个 channel 名字很眼熟，但我可能没进去过。
+mixed_strings	writer	切到 slow，不，fast
+mixed_strings	writer	上午 sync，等会儿，是下午
+mixed_strings	writer	用 main，重说，用 staging
+mixed_strings	writer	你把这个 clip 这个 clip 这个 clip 删了
+mixed_strings	writer	我想那个就是说我想试个 feature
+mixed_strings	writer	请分行，第一行写 name，第二行写 handle
+fares	direct	优惠还在吗？
+fares	direct	打表就成。
+fares	direct	我这张卡挺方便的
+fares	direct	走高速要另外收费吗？
+fares	direct	我本来有零钱，后来全给司机了。
+fares	direct	你上车的时候 tap in 了吗？
+fares	writer	二十，呃，四十
+fares	writer	刷尾号八的，等等，刷尾号三的
+fares	writer	选月票，纠正一下，选次票
+fares	writer	折扣折扣折扣还能用
+fares	writer	那个，那个，换车要另外买票
+fares	writer	费用分成两项，第一项车费，第二项附加费。
+customer_counter	direct	可以发个电子凭条给我吗？
+customer_counter	direct	我领到了。
+customer_counter	direct	那个号码还有效。
+customer_counter	direct	收银员说下周才补货。
+customer_counter	direct	我把地址写完再来排队。
+customer_counter	direct	有没有货呀？
+customer_counter	writer	改一下改一下我重新念一遍
+customer_counter	writer	尾数八一口误尾数一八
+customer_counter	writer	是我说错了要两个纸袋
+customer_counter	writer	上句删掉我还没付款
+customer_counter	writer	嗯呃嗯我再找一下会员卡
+customer_counter	writer	请另起一段写上退款的原因再换行落款
+record_en	direct	Could you save a copy?
+record_en	direct	I can spell the title myself.
+record_en	direct	You wrote my name correctly.
+record_en	direct	The heading has a comma in it.
+record_en	direct	I have no further details to add.
+record_en	direct	It was a bright cold morning when we met.
+record_en	writer	It was spring sorry summer
+record_en	writer	I want purple wait I meant pink
+record_en	writer	I um I suppose uh we can leave now
+record_en	writer	new paragraph type the account number on the next line
+record_en	writer	The date was uh the date was in July
+record_en	writer	Twenty one no twenty three wait twenty four
+tailoring	direct	我想先看看布样。
+tailoring	direct	这件衣服上有个大大的问号。
+tailoring	direct	胸口放得下一行字。
+tailoring	direct	可以换行显示吗
+tailoring	direct	我写了一半，明天接着写。
+tailoring	direct	我刚才的意思你明白吗？
+tailoring	writer	请把前面那句划掉再写一遍
+tailoring	writer	请另起一行写敬上
+tailoring	writer	落款换行写名字再换行写今天的日期
+tailoring	writer	那个嗯就是布料怎么说有点厚
+tailoring	writer	长度六寸不对八寸
+tailoring	writer	当天，不是，我刚才想说当天的次日。
+gallery_en	direct	Is it close?
+gallery_en	direct	The original is on the ground floor.
+gallery_en	direct	There is a new line of visitors outside.
+gallery_en	direct	How long have you been here?
+gallery_en	direct	She took back the unsigned print yesterday.
+gallery_en	direct	I did not know that until now.
+gallery_en	writer	Start a new paragraph and put the closing quotation mark at the end
+gallery_en	writer	Say the upper hall sorry I mean the west wing
+gallery_en	writer	Put it between two commas wait between two brackets
+gallery_en	writer	Um I mean uh we're just looking
+gallery_en	writer	The poster was the poster was sent by mail
+gallery_en	writer	Scratch the previous sentence and write the word returned
+ceramics_market	direct	我想买一件小的。
+ceramics_market	direct	你能看看这个缺口吗？
+ceramics_market	direct	今天不开门，明天正常营业。
+ceramics_market	direct	我先买一只，等搬完家再买一只。
+ceramics_market	direct	颜色慢慢地淡下来了。
+ceramics_market	direct	I like it just as it is.
+ceramics_market	writer	这一只我打算要，这一只我打算买回家。
+ceramics_market	writer	那边摆着三排那边摆着三排盘子
+ceramics_market	writer	我想跟你说的是，我想跟你说的是桌腿有点晃
+ceramics_market	writer	把它放在，在那个，放在收银台旁边
+ceramics_market	writer	The plain one looks the plain one looks a little crooked.
+ceramics_market	writer	I've been looking for a, I've been hoping to find a shallow bowl.
+hiking_club	direct	队伍已经出发了。
+hiking_club	direct	等我系一下鞋带。
+hiking_club	direct	下坡走慢一点，上坡也慢一点。
+hiking_club	direct	在这里等，不要去找我们。
+hiking_club	direct	你听听，是不是有人叫你？
+hiking_club	direct	Are there any shallow crossings?
+hiking_club	writer	那个背着小包的，那个背着小包的姑娘到了
+hiking_club	writer	我们明早九点，我们明早七点上山。
+hiking_club	writer	在山坡后面有，在山坡后面有条溪
+hiking_club	writer	借我一下那个，借我一下手电
+hiking_club	writer	I will meet you at the I will meet you at the bridge.
+hiking_club	writer	I need your walking stick, I need your old walking stick to mark the path.
+paint_store	direct	那边的漆还没干呢。
+paint_store	direct	刷子在哪里？
+paint_store	direct	罐子太沉，我一只手拎不动。
+paint_store	direct	原来写的是深蓝，现在写的是海军蓝。
+paint_store	direct	Light blue looks good in the hall.
+paint_store	direct	Keep the tin.
+paint_store	writer	箱子里面还放着箱子里面还放着一把滚筒
+paint_store	writer	我们周末能刷完，我们周日能先刷一面
+paint_store	writer	那张靠窗的样本，那张靠窗的样本有个色号
+paint_store	writer	我先把黄色，我先从黄色那一格开始吧
+paint_store	writer	The bottom shelf has a, the bottom shelf has a leaking tin.
+paint_store	writer	Can you give me the label can you give me the label again
+food_bank	direct	志愿者八点上班。
+food_bank	direct	人手够用吗？
+food_bank	direct	我已经签到了。
+food_bank	direct	我们缺纸袋，我们也缺箱子。
+food_bank	direct	请每桌放两份。
+food_bank	direct	We usually have plenty of fruit.
+food_bank	writer	开始之前先请大家，开始之前先请大家把门关上
+food_bank	writer	今天得统计今天要清点剩下的罐头
+food_bank	writer	我在找最下面的，我在找那一箱纸巾
+food_bank	writer	你把蓝色贴纸呃把蓝色贴纸给我
+food_bank	writer	We're taking tins after, we're taking dry goods after lunch.
+food_bank	writer	I can be here at eight I can be here at eight tomorrow
+aquarium	direct	它们刚吃过。
+aquarium	direct	你看见那条鳐鱼了吗？
+aquarium	direct	水清了，就能看到箱底。
+aquarium	direct	大鱼吃大鱼的饲料，小鱼吃小鱼的。
+aquarium	direct	The filter is on.
+aquarium	direct	There are two kinds of coral here.
+aquarium	writer	今天换半缸水，今天换四分之一缸水
+aquarium	writer	小点的那个阀门小点的那个阀门拧不开
+aquarium	writer	等水安静下来，等水变清以后再拍
+aquarium	writer	我先确认水温我先看一下水温合不合适
+aquarium	writer	Could we look behind the could we look behind the tank?
+aquarium	writer	We should top up the tank, we should first check the tank.
+keys_shop	direct	你这儿配汽车钥匙吗？
+keys_shop	direct	我的钥匙能插进去，转不动。
+keys_shop	direct	我把卡放在卡包里了。
+keys_shop	direct	你说话的时候有回声。
+keys_shop	direct	The door locks itself.
+keys_shop	direct	Is that blank still available?
+keys_shop	writer	我把钥匙落在，我把钥匙忘在柜台了
+keys_shop	writer	照这把做三把照这把做三把备用的
+keys_shop	writer	刚才那把铜的，刚才那把铜的齿口有点短
+keys_shop	writer	我想把这个锁，我想把这扇门的锁配上
+keys_shop	writer	Can you cut a spare for can you cut a spare for my sister?
+keys_shop	writer	We can make this one, we can probably make the other one too.
