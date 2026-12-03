@@ -767,18 +767,25 @@ public class Qwen3ASRTextModel: Module {
 
 public class Qwen3ASRModel: Module {
     public let config: Qwen3ASRConfig
+    private let spectrogram: MelSpectrogram
 
     @ModuleInfo(key: "audio_tower") var audioTower: Qwen3ASRAudioEncoder
     @ModuleInfo(key: "model") var model: Qwen3ASRTextModel
     @ModuleInfo(key: "lm_head") var lmHead: Linear?
 
     public var tokenizer: Tokenizers.Tokenizer?
+    private let useCalibratedDecoder: Bool
 
     /// Sample rate expected by the model (16kHz).
     public let sampleRate: Int = 16000
 
-    public init(_ config: Qwen3ASRConfig) {
+    public init(_ config: Qwen3ASRConfig, useCalibratedDecoder: Bool = false) {
         self.config = config
+        self.useCalibratedDecoder = useCalibratedDecoder
+        spectrogram = MelSpectrogram(
+            sampleRate: 16_000, nFft: 400, hopLength: 160,
+            nMels: config.audioConfig.numMelBins, melScale: .slaney, hannPeriodic: true
+        )
 
         self._audioTower.wrappedValue = Qwen3ASRAudioEncoder(config.audioConfig)
         self._model.wrappedValue = Qwen3ASRTextModel(config.textConfig)
@@ -886,17 +893,7 @@ public class Qwen3ASRModel: Module {
     // MARK: - Audio Preprocessing
 
     public func preprocessAudio(_ audio: MLXArray) -> (MLXArray, MLXArray, Int) {
-        // Compute mel spectrogram (must match transformers' WhisperFeatureExtractor:
-        // slaney mel scale + periodic hann window)
-        let melSpec = computeMelSpectrogram(
-            audio: audio,
-            sampleRate: 16000,
-            nFft: 400,
-            hopLength: 160,
-            nMels: config.audioConfig.numMelBins,
-            melScale: .slaney,
-            hannPeriodic: true
-        )
+        let melSpec = spectrogram(audio)
 
         // melSpec shape: [numFrames, nMels] -> need [1, nMels, numFrames]
         let transposed = melSpec.transposed(1, 0)
@@ -985,7 +982,7 @@ public class Qwen3ASRModel: Module {
             return (nil, "")
         }
 
-        return ("English", trimmed)
+        return (nil, parsed.text.isEmpty ? trimmed : parsed.text)
     }
 
     static func mergeLanguages(_ languages: [String?]) -> String? {
@@ -1064,7 +1061,46 @@ public class Qwen3ASRModel: Module {
         language: String?,
         repetitionPenalty: Float = 1.0,
         repetitionContextSize: Int = 32
-    ) -> (text: String, language: String?, promptTokens: Int, generationTokens: Int) {
+    ) throws -> (text: String, language: String?, promptTokens: Int, generationTokens: Int) {
+        func decode(_ samples: MLXArray, language: String?, checkRepeatedWord: Bool = true) throws -> DecodedChunk {
+            try decodeChunk(audio: samples, maxTokens: maxTokens, temperature: temperature, context: context,
+                language: language, repetitionPenalty: repetitionPenalty, repetitionContextSize: repetitionContextSize,
+                checkRepeatedWord: useCalibratedDecoder && checkRepeatedWord)
+        }
+        var result = try decode(audio, language: language)
+        if result.triedMixedLanguage && !containsChineseAndEnglish(result.text) {
+            result = try decode(audio, language: "English")
+        }
+        if let alternative = result.polarityAlternative {
+            // Re-listen only if negation nearly tied the first of two identical tokens.
+            // A second acoustic view must support the entire proposed sentence.
+            let frames = Int(Float(audio.size - 1) / 0.95) + 1
+            let positions = MLXArray(0..<frames).asType(.float32) * 0.95
+            let left = positions.asType(.int32)
+            let fraction = positions - left.asType(.float32)
+            let resampled = audio[left] * (1 - fraction) + audio[minimum(left + 1, audio.size - 1)] * fraction
+            let replay = try decode(resampled, language: result.language, checkRepeatedWord: false)
+            if spokenUnits(replay.text) == spokenUnits(alternative) {
+                result.text = alternative
+            }
+        }
+        return (result.text, result.language, result.promptTokens, result.generationTokens)
+    }
+
+    private struct DecodedChunk {
+        var text: String
+        let language: String?
+        let promptTokens: Int
+        let generationTokens: Int
+        let triedMixedLanguage: Bool
+        let polarityAlternative: String?
+    }
+
+    private func decodeChunk(
+        audio: MLXArray, maxTokens: Int, temperature: Float, context: String, language: String?,
+        repetitionPenalty: Float, repetitionContextSize: Int, checkRepeatedWord: Bool
+    ) throws -> DecodedChunk {
+        try Task.checkCancellation()
         guard let tokenizer = tokenizer else {
             fatalError("Tokenizer not loaded")
         }
@@ -1106,14 +1142,11 @@ public class Qwen3ASRModel: Module {
         while totalTokens - processedTokens > 1 {
             let remaining = (totalTokens - processedTokens) - 1
             let n = min(prefillStepSize, remaining)
-            let chunkIds = inputIds[0..., processedTokens..<(processedTokens + n)]
+            try Task.checkCancellation()
             let chunkEmbeds = inputsEmbeds[0..., processedTokens..<(processedTokens + n), 0...]
-            let chunkLogits = callAsFunction(
-                inputIds: chunkIds,
-                inputEmbeddings: chunkEmbeds,
-                cache: cache
-            )
-            eval(chunkLogits)
+            _ = model(inputsEmbeds: chunkEmbeds, cache: cache)
+            // The next chunk reads every layer's K/V. Only the final prompt position needs logits.
+            eval(cache.flatMap { $0.innerState() })
             GPU.clearCache()
             processedTokens += n
         }
@@ -1134,14 +1167,23 @@ public class Qwen3ASRModel: Module {
         asyncEval(prevTokenArr)
 
         var generatedTokens: [Int] = []
+        var triedMixedLanguage = false
+        var currentLogits: MLXArray? = checkRepeatedWord ? firstLast : nil
+        var previousLogits: MLXArray?
+        var polarityAlternative: (index: Int, token: Int)?
 
         // AR loop with asyncEval pipelining: while CPU is consuming token N
         // (item() blocks briefly), GPU computes token N+1 in the background.
         for tokenIndex in 0..<maxTokens {
             let prevTokenInt = prevTokenArr.item(Int.self)
+            try Task.checkCancellation()
 
             if eosTokenIds.contains(prevTokenInt) {
                 break
+            }
+            if checkRepeatedWord, polarityAlternative == nil, prevTokenInt == generatedTokens.last,
+               let previousLogits, let token = competingNegation(previousLogits, selected: prevTokenInt, tokenizer: tokenizer) {
+                polarityAlternative = (generatedTokens.count - 1, token)
             }
             generatedTokens.append(prevTokenInt)
 
@@ -1181,7 +1223,19 @@ public class Qwen3ASRModel: Module {
                 )
                 nextLast[0..., recentArr] = penalized
             }
-            let nextTokenArr = nextLast.argMax(axis: -1)
+            var nextTokenArr = nextLast.argMax(axis: -1)
+            if tokenIndex == 0, useCalibratedDecoder, language == nil, prevTokenInt == tokenizer.convertTokenToId("language"),
+               let english = tokenizer.convertTokenToId("ĠEnglish"), let chinese = tokenizer.convertTokenToId("ĠChinese"),
+               nextTokenArr.item(Int.self) == english,
+               (nextLast[0, english] - nextLast[0, chinese]).item(Float.self) <= log(Float(100)) {
+                // An ambiguous English header can translate code-switching before the words are emitted.
+                nextTokenArr = MLXArray([Int32(chinese)])
+                triedMixedLanguage = true
+            }
+            if checkRepeatedWord {
+                previousLogits = currentLogits
+                currentLogits = nextLast
+            }
             asyncEval(nextTokenArr)
 
             prevTokenArr = nextTokenArr
@@ -1194,7 +1248,29 @@ public class Qwen3ASRModel: Module {
         let decodedText = tokenizer.decode(tokens: generatedTokens)
         let parsed = parseGeneratedChunk(decodedText, forcedLanguage: language)
 
-        return (parsed.text, parsed.language, promptTokenCount, generatedTokens.count)
+        let alternativeText = polarityAlternative.map { alternative in
+            generatedTokens[alternative.index] = alternative.token
+            return parseGeneratedChunk(tokenizer.decode(tokens: generatedTokens), forcedLanguage: language).text
+        }
+        return DecodedChunk(text: parsed.text, language: parsed.language, promptTokens: promptTokenCount,
+            generationTokens: generatedTokens.count, triedMixedLanguage: triedMixedLanguage, polarityAlternative: alternativeText)
+    }
+
+    private func containsChineseAndEnglish(_ text: String) -> Bool {
+        text.range(of: #"[A-Za-z]{2}"#, options: .regularExpression) != nil
+            && text.unicodeScalars.contains { (0x3400...0x9fff).contains($0.value) }
+    }
+
+    private func spokenUnits(_ text: String) -> String {
+        String(text.lowercased().unicodeScalars.filter(CharacterSet.alphanumerics.contains))
+    }
+
+    private func competingNegation(_ logits: MLXArray, selected: Int, tokenizer: Tokenizers.Tokenizer) -> Int? {
+        let top = argPartition(logits, kth: logits.dim(-1) - 2, axis: -1)[0, (-2)...].asArray(Int32.self)
+        guard let other = top.first(where: { Int($0) != selected }).map(Int.init),
+              ["不", "别", "没", "不要", "没有", "勿"].contains(tokenizer.decode(tokens: [other])),
+              (logits[0, selected] - logits[0, other]).item(Float.self) <= log(Float(10)) else { return nil }
+        return other
     }
 
     // MARK: - Weight Sanitization
@@ -1227,7 +1303,7 @@ public class Qwen3ASRModel: Module {
         return sanitized
     }
 
-    public static func fromModelDirectory(_ modelDir: URL) async throws -> Qwen3ASRModel {
+    public static func fromModelDirectory(_ modelDir: URL, useCalibratedDecoder: Bool = false) async throws -> Qwen3ASRModel {
         // Load config
         let configPath = modelDir.appendingPathComponent("config.json")
         let configData = try Data(contentsOf: configPath)
@@ -1237,7 +1313,7 @@ public class Qwen3ASRModel: Module {
         let perLayerQuantization = config.perLayerQuantization
 
         // Create model
-        let model = Qwen3ASRModel(config)
+        let model = Qwen3ASRModel(config, useCalibratedDecoder: useCalibratedDecoder)
 
         // The installer prepares tokenizer.json for repositories that only ship BPE files.
         guard FileManager.default.fileExists(atPath:modelDir.appendingPathComponent("tokenizer.json").path) else {throw VoiceError("语音分词器不完整，请在模型管理中重新准备模型。")}

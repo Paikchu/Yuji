@@ -18,7 +18,21 @@ private enum CapturePurpose {
   let caret: EditTarget?
   let draftPipeline: SegmentDraftPipeline?
   var recognitionContext = ""
-  var pipeline: Task<[Transcript], Error>?
+  lazy var recognitionTerms: Task<[String], Never> = {
+    let commands: [String]
+    if case .command(let skills) = purpose { commands = skills.prefix(12).map(\.name) }
+    else { commands = [] }
+    return Task.detached(priority: .userInitiated) { [vocab, app, recognitionContext] in
+      commands + vocab.recognitionTerms(app: app, context: recognitionContext)
+    }
+  }()
+  var segments: [Task<Void, Error>] = []
+  var parts: [Transcript] = []
+
+  func cancel() {
+    for segment in segments { segment.cancel() }
+    if let draftPipeline { Task { await draftPipeline.cancel() } }
+  }
 
   init(
     _ purpose: CapturePurpose, origin: NSRunningApplication?, vocab: Vocabulary,
@@ -51,6 +65,7 @@ private enum CapturePurpose {
   private var status: NSStatusItem!, meter: Timer?, speechSleepJob: Timer?, writerSleepJob: Timer?, permissionTimer: Timer?
   private var warmTask: Task<Void, Never>?
   private var active: Capture?, working: UUID?
+  private var finishingCapture: Capture?
   private var selectionTask: Task<Void, Never>?
   private var renderTask: Task<Void, Never>?
   private let edits = CorrectionTracker()
@@ -144,8 +159,7 @@ private enum CapturePurpose {
     edits.finish()
     selectionTask?.cancel()
     renderTask?.cancel()
-    active?.pipeline?.cancel()
-    if active != nil { mic.end() }
+    cancelCapture()
     return .terminateNow
   }
   func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool
@@ -287,11 +301,8 @@ private enum CapturePurpose {
       let selection: RewriteSelection?
       if let origin { selection = try? await EditTarget.captureSelection(in: origin) }
       else { selection = nil }
+      guard !Task.isCancelled else { return }
       selectionTask = nil
-      guard !Task.isCancelled else {
-        scheduleIdle()
-        return
-      }
       then(selection, target?.range?.length == 0 ? target : nil)
     }
   }
@@ -342,29 +353,26 @@ private enum CapturePurpose {
     RunLoop.main.add(meter!, forMode: .common)
   }
   private func enqueue(_ audio: [Float], _ s: Capture) {
-    let previous = s.pipeline
+    let previous = s.segments.last
     let engine = speech
-    var words = s.vocab.recognitionTerms(app: s.app, context: s.recognitionContext)
-    if case .command(let skills) = s.purpose {
-      words = Array(skills.prefix(12).map(\.name)) + words
-    }
-    let terms = words
-    s.pipeline = Task {
-      var all = try await previous?.value ?? []
+    let terms = s.recognitionTerms
+    s.segments.append(Task {
+      try await previous?.value
       try Task.checkCancellation()
-      let transcript = try await engine.read(audio, terms: terms)
+      let transcript = try await engine.read(audio, terms: terms.value)
+      try Task.checkCancellation()
       if !transcript.text.isEmpty {
-        all.append(transcript)
+        s.parts.append(transcript)
         if let draftPipeline = s.draftPipeline {
           await draftPipeline.append(transcript)
         }
       }
-      return all
-    }
+    })
   }
   func finish() {
     guard let s = active else { return }
     active = nil
+    finishingCapture = s
     meter?.invalidate()
     overlay.bar.sampleProvider = nil
     switch s.purpose {
@@ -373,12 +381,14 @@ private enum CapturePurpose {
     case .skill(let skill): overlay.show(.processing(skill.name + " · 生成中"))
     }
     render(s.id) {
+      defer { if self.finishingCapture === s { self.finishingCapture = nil } }
+      try Task.checkCancellation()
       await withCheckedContinuation { continuation in self.mic.end { continuation.resume() } }
       try Task.checkCancellation()
       if let tail = s.stream.chunk(final: true) { self.enqueue(tail, s) }
-      let parts = try await s.pipeline?.value ?? []
+      try await s.segments.last?.value
       try Task.checkCancellation()
-      let raw = try Transcript.joined(parts)
+      let raw = try Transcript.joined(s.parts)
       let sourceText = raw.text
       switch s.purpose {
       case .command(let skills):
@@ -500,15 +510,20 @@ private enum CapturePurpose {
     scheduleIdle()
   }
 
+  private func cancelCapture() {
+    warmTask?.cancel()
+    active?.cancel()
+    finishingCapture?.cancel()
+    if active != nil || finishingCapture != nil { mic.end() }
+    active = nil
+    finishingCapture = nil
+  }
+
   func cancel() {
     selectionTask?.cancel()
+    selectionTask = nil
     renderTask?.cancel()
-    active?.pipeline?.cancel()
-    if let draftPipeline = active?.draftPipeline {
-      Task { await draftPipeline.cancel() }
-    }
-    if active != nil { mic.end() }
-    active = nil
+    cancelCapture()
     working = nil
     meter?.invalidate()
     overlay.bar.sampleProvider = nil

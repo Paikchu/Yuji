@@ -1,0 +1,23 @@
+import Foundation
+
+@main
+struct DictationFidelityChecks {
+  static func main() {
+    let cases = [
+      ("能请你把门关上吗？", "可以，我来关门。", "", "能请你把门关上吗？"),
+      ("Please check the sum of 4 and 5.", "The sum is 9.", "", "Please check the sum of 4 and 5."),
+      ("请不要公开结果。", "请公开结果。", "", "请不要公开结果。"),
+      ("金额是6.5元。", "金额是65元。", "", "金额是6.5元。"),
+      ("先做甲再做乙。", "先做乙再做甲。", "", "先做甲再做乙。"),
+      ("Please call me tomorrow.", "=", "", "Please call me tomorrow."),
+      ("请在周六，不对，周日开门。", "请在周日开门。", "", "请在周日开门。"),
+      ("第一，打开文件。第二，检查版本。", "1. 打开文件\n2. 检查版本", "", "1. 打开文件\n2. 检查版本"),
+      ("Send it to Luma.", "Send it to Looma.", "Preferred spelling: Looma", "Send it to Looma."),
+    ]
+    for (raw, edit, hints, expected) in cases {
+      let actual = DictationFidelity.accept(edit, source: raw, hints: hints)
+      precondition(actual == expected, "\(raw) → \(actual), expected \(expected)")
+    }
+    print("\(cases.count) dictation fidelity checks passed")
+  }
+}

@@ -3,6 +3,23 @@ import AppKit
 import MLX
 
 struct Evaluation {
+  static func drafts(_ path: String) async throws {
+    struct Input: Decodable {
+      let tag: String, raw: String, lang: String
+      let hints: String?
+    }
+    let rows = try JSONDecoder().decode([Input].self, from: Data(contentsOf: URL(fileURLWithPath: path)))
+    let writer = Writer()
+    for row in rows {
+      let start = now()
+      let result = try await writer.routedDraft(Transcript(text: row.raw, language: row.lang),
+        mode: .dictate, hints: row.hints ?? "")
+      let record: [String: Any] = ["tag": row.tag, "raw": row.raw, "text": result.text,
+        "dictation_route": result.usedWriter ? "writer" : "direct", "draft_s": now() - start]
+      FileHandle.standardOutput.write(try JSONSerialization.data(withJSONObject: record) + Data([10]))
+    }
+  }
+
   static func run(_ args: [String]) async throws {
     let asr = SpeechEngine()
     let writer = Writer()
@@ -46,6 +63,12 @@ struct Evaluation {
         "file": file, "tag": entry["tag"] ?? "", "mode": mode.rawValue, "lang": transcript.language,
         "raw": transcript.text, "text": result, "asr_s": asrSeconds, "total_s": now() - start,
         "audio_s": Double(samples.count) / Double(AudioStream.sampleRate),
+        "speech_segments": recorded.segments.map { segment in
+          ["stage": !segment.classifiedAsSpeech ? "classifier_rejected" :
+            (segment.transcript.text.isEmpty ? "decoder_empty" : "transcribed"),
+           "classifier_s": segment.classifierSeconds, "gpu_wait_s": segment.queueSeconds,
+           "decoder_s": segment.decoderSeconds] as [String: Any]
+        },
       ]
       if let tailWriterSeconds { rec["tail_writer_s"] = tailWriterSeconds }
       if let dictationRoute { rec["dictation_route"] = dictationRoute }
@@ -62,18 +85,18 @@ struct Evaluation {
 private func readRecording(
   _ samples: [Float], using speech: SpeechEngine, terms: [String],
   pipeline: SegmentDraftPipeline? = nil
-) async throws -> (transcript: Transcript, asrSeconds: Double) {
+) async throws -> (transcript: Transcript, asrSeconds: Double, segments: [SpeechEngine.Recognition]) {
   let stream = AudioStream()
   let blockSize = AudioStream.sampleRate / 10
-  var parts: [Transcript] = []
+  var segments: [SpeechEngine.Recognition] = []
   var asrSeconds = 0.0
   func recognize(_ audio: [Float]) async throws {
     let t0 = now()
-    let transcript = try await speech.read(audio, terms: terms)
+    let segment = try await speech.recognize(audio, terms: terms)
     asrSeconds += now() - t0
-    if !transcript.text.isEmpty {
-      parts.append(transcript)
-      if let pipeline { await pipeline.append(transcript) }
+    segments.append(segment)
+    if !segment.transcript.text.isEmpty, let pipeline {
+      await pipeline.append(segment.transcript)
     }
   }
   for start in stride(from: 0, to: samples.count, by: blockSize) {
@@ -82,8 +105,9 @@ private func readRecording(
     if end < samples.count, let audio = stream.chunk(final: false) { try await recognize(audio) }
   }
   if let tail = stream.chunk(final: true) { try await recognize(tail) }
+  let parts = segments.map(\.transcript).filter { !$0.text.isEmpty }
   let joined = parts.isEmpty ? Transcript(text: "", language: "") : try Transcript.joined(parts)
-  return (joined, asrSeconds)
+  return (joined, asrSeconds, segments)
 }
 
 @MainActor final class OverlayReplay: NSObject, NSApplicationDelegate {

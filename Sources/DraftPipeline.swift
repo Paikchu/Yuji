@@ -15,6 +15,11 @@ enum SegmentBoundary {
     "。", "！", "？", ".", "!", "?", ":", "：", "；", ";", "”", "」", "\n",
   ]
 
+  static func containsRetraction(_ text: String) -> Bool {
+    let folded = text.lowercased()
+    return retractionMarkers.contains { folded.contains($0) }
+  }
+
   static func canCommit(head: String, next: String) -> Bool {
     let trimmedHead = head.trimmingCharacters(in: .whitespacesAndNewlines)
     let trimmedNext = next.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -23,7 +28,7 @@ enum SegmentBoundary {
     else { return false }
 
     let nextPrefix = String(trimmedNext.prefix(14)).lowercased()
-    if retractionMarkers.contains(where: { nextPrefix.contains($0) }) { return false }
+    if containsRetraction(trimmedNext) { return false }
 
     if enumerationStarters.contains(where: { trimmedHead.contains($0) })
       || enumerationContinuations.contains(where: { nextPrefix.contains($0) })
@@ -98,6 +103,7 @@ actor SegmentDraftPipeline {
   private var rawParts: [Transcript] = []
   private var pendingParts: [Transcript] = []
   private var committedTasks: [Task<String, Error>] = []
+  private var needsWholeUtterance = false
   private var cancelled = false
 
   init(
@@ -111,6 +117,14 @@ actor SegmentDraftPipeline {
   func append(_ part: Transcript) {
     guard !cancelled, !part.text.isEmpty else { return }
     rawParts.append(part)
+    if !committedTasks.isEmpty, SegmentBoundary.containsRetraction(part.text) {
+      // A late correction can refer to a value in an earlier, speculative draft.
+      for task in committedTasks { task.cancel() }
+      committedTasks.removeAll()
+      pendingParts.removeAll()
+      needsWholeUtterance = true
+    }
+    guard !needsWholeUtterance else { return }
     pendingParts.append(part)
     guard mode == .dictate, pendingParts.count >= 2 else { return }
 
@@ -136,8 +150,14 @@ actor SegmentDraftPipeline {
   }
 
   func finish() async throws -> (raw: Transcript, draft: String, tailWriterSeconds: Double, usedWriter: Bool) {
+    try Task.checkCancellation()
+    if cancelled { throw CancellationError() }
     let raw = try Transcript.joined(rawParts)
     let tailStart = now()
+    if needsWholeUtterance {
+      let text = try await writer.writeSegment(raw, mode: mode, hints: hintsProvider(raw.text), priority: .high)
+      return (raw, text, now() - tailStart, true)
+    }
     // Only bypass the Writer when the router can see the complete utterance.
     if committedTasks.isEmpty {
       let result = try await writer.routedDraft(raw, mode: mode, hints: hintsProvider(raw.text))

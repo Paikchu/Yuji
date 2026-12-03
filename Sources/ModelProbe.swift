@@ -71,7 +71,7 @@ enum ModelProbe {
       ]
       guard tokens.allSatisfy({ model.tokenizer?.convertTokenToId($0.key) == $0.value })
       else { throw VoiceError("语音分词器与模型的音频或结束标记不匹配。") }
-      _ = model.generateSingleChunk(
+      _ = try model.generateSingleChunk(
         audio: MLXArray(Array(repeating: Float(0), count: 16000)), maxTokens: 2,
         temperature: 0, context: "", language: nil)
     case .writer:

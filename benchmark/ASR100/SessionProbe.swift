@@ -11,6 +11,8 @@
     case .copied: delivery = "copied"
     case .copyFailed: delivery = "copy_failed"
     case .clipboardChanged: delivery = "clipboard_changed"
+    // Earlier releases have no partial-paste case. Keep the same readback probe usable there.
+    default: delivery = String(describing: outcome) == "partiallyPasted" ? "partially_pasted" : "unknown"
     }
   }
 }
@@ -55,7 +57,8 @@ extension VoiceApp {
       await renderTask?.value
       let field = EditTarget.capture(in: host)
       let expected = (before as NSString).replacingCharacters(in: selection, with: SessionProbe.draft)
-      let confirmed = !SessionProbe.draft.isEmpty && field?.initial == expected
+      let attemptedPaste = ["inserted", "paste_requested"].contains(SessionProbe.delivery)
+      let confirmed = attemptedPaste && !SessionProbe.draft.isEmpty && field?.initial == expected
       let readback = now()
       var result: [String: Any] = [
         "id": input.tag, "order": index+1, "audio_s": Double(audio.count)/16000,

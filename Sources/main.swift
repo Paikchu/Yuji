@@ -30,10 +30,11 @@ if arguments.count == 3,
   }
   dispatchMain()
 }
-if arguments.first == "--evaluate", arguments.count == 2 {
+if arguments.count == 2, ["--evaluate", "--evaluate-drafts"].contains(arguments[0]) {
   Task {
     do {
-      try await Evaluation.run([arguments[1]])
+      if arguments[0] == "--evaluate-drafts" { try await Evaluation.drafts(arguments[1]) }
+      else { try await Evaluation.run([arguments[1]]) }
       exit(0)
     } catch {
       FileHandle.standardError.write(Data((error.localizedDescription + "\n").utf8))

@@ -7,6 +7,12 @@ import SoundAnalysis
 final class SpeechActivity: NSObject, SNResultsObserving {
   private let (detections, continuation) = AsyncThrowingStream<Void, Error>.makeStream(
     bufferingPolicy: .bufferingOldest(1))
+  private let shortUtterance: Bool
+
+  private init(shortUtterance: Bool) {
+    self.shortUtterance = shortUtterance
+    super.init()
+  }
 
   static func containsSpeech(in samples: [Float]) async throws -> Bool {
     guard samples.count >= 1600 else { return false }
@@ -20,8 +26,9 @@ final class SpeechActivity: NSObject, SNResultsObserving {
     request.windowDuration = CMTime(value: Int64(window), timescale: Int32(sampleRate))
     request.overlapFactor = 0.5
 
-    // A short word at either end still needs a complete classifier window.
-    let length = max(window, (samples.count + hop - 1) / hop * hop)
+    let paddedLength = max(window, (samples.count + hop - 1) / hop * hop)
+    let shortUtterance = samples.count <= sampleRate
+    let length = shortUtterance ? paddedLength * 3 : paddedLength
     let format = AVAudioFormat(standardFormatWithSampleRate: Double(sampleRate), channels: 1)!
     let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(length))!
     buffer.frameLength = buffer.frameCapacity
@@ -30,9 +37,19 @@ final class SpeechActivity: NSObject, SNResultsObserving {
     var gain = max(1, 0.1 / peak)
     vDSP_vsmul(samples, 1, &gain, channel, 1, vDSP_Length(samples.count))
     channel.advanced(by: samples.count).initialize(repeating: 0, count: length - samples.count)
+    if shortUtterance {
+      // Give the classifier another window centered on the short reply. ASR receives it only once.
+      let repeatStart = paddedLength + hop / 2
+      var offset = repeatStart
+      while offset < length {
+        let count = min(samples.count, length - offset)
+        channel.advanced(by: offset).update(from: channel, count: count)
+        offset += count
+      }
+    }
 
     let analyzer = SNAudioStreamAnalyzer(format: format)
-    let observer = SpeechActivity()
+    let observer = SpeechActivity(shortUtterance: shortUtterance)
     try analyzer.add(request, withObserver: observer)
     defer { withExtendedLifetime(observer) { analyzer.removeAllRequests() } }
     analyzer.analyze(buffer, atAudioFramePosition: 0)
@@ -44,7 +61,10 @@ final class SpeechActivity: NSObject, SNResultsObserving {
   func request(_ request: SNRequest, didProduce result: SNResult) {
     guard let result = result as? SNClassificationResult else { return }
     for label in ["speech", "whispering", "shout"] {
-      if let voice = result.classification(forIdentifier: label), voice.confidence >= 0.5 {
+      if let voice = result.classification(forIdentifier: label),
+        voice.confidence >= 0.5
+          || (shortUtterance && result.classifications.first?.identifier == label && voice.confidence >= 0.4)
+      {
         continuation.yield(())
         continuation.finish()
         return
@@ -63,6 +83,8 @@ final class AudioStream {
   private static let frameSize = sampleRate / 50
   private static let pauseSize = sampleRate * 4 / 10
   private static let minimumSpeechSize = sampleRate * 4
+  // Let a brief hesitation and the following words stay together, but bound long idle recording.
+  private static let shortPhrasePauseSize = sampleRate * 8
   private static let paddingSize = pauseSize / 2
   private static let softMaxChunkSize = sampleRate * 22
   private static let softPauseSize = sampleRate * 18 / 100
@@ -186,8 +208,13 @@ final class AudioStream {
             from: max(Self.minimumSpeechSize, analyzed - Self.hardSearchWindow), to: analyzed)
           hardCut = true
         }
-      } else if !final, voiced >= Self.minimumSpeechSize {
-        let pauseThreshold = analyzed >= Self.softMaxChunkSize ? Self.softPauseSize : Self.pauseSize
+      } else if !final, voiced > 0 {
+        let pauseThreshold: Int
+        if voiced < Self.minimumSpeechSize {
+          pauseThreshold = Self.shortPhrasePauseSize
+        } else {
+          pauseThreshold = analyzed >= Self.softMaxChunkSize ? Self.softPauseSize : Self.pauseSize
+        }
         if analyzed - speechEnd >= pauseThreshold {
           cutPoint = min(samples.count, speechEnd + Self.paddingSize)
         } else if analyzed >= Self.hardMaxChunkSize {

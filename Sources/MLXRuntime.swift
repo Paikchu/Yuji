@@ -1,11 +1,8 @@
 import Foundation
 import MLX
 
-enum MLXPriority: Int, Comparable, Sendable {
-  case high = 0
-  case background = 1
-
-  static func < (lhs: Self, rhs: Self) -> Bool { lhs.rawValue < rhs.rawValue }
+enum MLXPriority: Sendable {
+  case high, background
 }
 
 struct MemoryProfile: Sendable {
@@ -44,7 +41,7 @@ actor MLXExecutor {
   static let shared = MLXExecutor()
   private var busy = false
   private var waiters:
-    [(priority: MLXPriority, seq: UInt64, continuation: CheckedContinuation<Void, Never>)] = []
+    [(priority: MLXPriority, seq: UInt64, continuation: CheckedContinuation<Void, Error>)] = []
   private var sequence: UInt64 = 0
 
   func run<T: Sendable>(
@@ -57,11 +54,13 @@ actor MLXExecutor {
     if busy {
       sequence &+= 1
       let seq = sequence
-      await withCheckedContinuation { continuation in
-        waiters.append((priority, seq, continuation))
-        waiters.sort {
-          $0.priority == $1.priority ? $0.seq < $1.seq : $0.priority < $1.priority
+      try await withTaskCancellationHandler {
+        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
+          if Task.isCancelled { continuation.resume(throwing: CancellationError()) }
+          else { waiters.append((priority, seq, continuation)) }
         }
+      } onCancel: {
+        Task { await self.cancelWaiter(seq) }
       }
     } else {
       busy = true
@@ -71,11 +70,18 @@ actor MLXExecutor {
       if waiters.isEmpty {
         busy = false
       } else {
-        let next = waiters.removeFirst()
+        let index = waiters.firstIndex { $0.priority == .high } ?? waiters.startIndex
+        let next = waiters.remove(at: index)
         next.continuation.resume()
       }
     }
     try Task.checkCancellation()
     return try await work()
+  }
+
+  private func cancelWaiter(_ seq: UInt64) {
+    if let index = waiters.firstIndex(where: { $0.seq == seq }) {
+      waiters.remove(at: index).continuation.resume(throwing: CancellationError())
+    }
   }
 }

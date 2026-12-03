@@ -30,10 +30,9 @@ struct RecognitionEntry: Identifiable {
 struct Vocabulary {
   var terms: [Term]
   var styles: [String]
-  func ranked(for app: String, text: String = "") -> [Term] {
-    let tokens = Lexicon.words(text)
+  private func ranked(_ candidates: [Term], app: String, text: String, tokens: Set<String>) -> [Term] {
     let folded = text.lowercased()
-    let weighted = terms.map { t -> (term: Term, weight: Int) in
+    let weighted = candidates.map { t -> (term: Term, weight: Int) in
       let relevant =
         ((!t.heard.isEmpty && folded.contains(t.heard.lowercased()))
           || folded.contains(t.word.lowercased()))
@@ -47,23 +46,27 @@ struct Vocabulary {
     }.map(\.term)
   }
   func recognitionTerms(app: String, context: String) -> [String] {
+    guard !terms.isEmpty else { return [] }
     let tokens = Lexicon.words(context)
     // Reserve a few slots for newly learned names even in a blank editor or another app.
     let recent = terms.lazy.filter { !$0.heard.isEmpty }.prefix(4)
-    let relevant = ranked(for: app, text: context).filter { term in
+    let candidates = terms.filter { term in
       term.manual || !term.cues.isDisjoint(with: tokens) || (term.app == app && term.count >= 2)
     }
+    let relevant = ranked(candidates, app: app, text: context, tokens: tokens)
     var seen = Set<Int64>()
     return (Array(recent) + relevant).filter { seen.insert($0.id).inserted }.prefix(48).map(\.word)
   }
   func hints(app: String, text: String) -> String {
+    guard !terms.isEmpty else { return styles.joined(separator: "\n") }
     let context = Lexicon.words(text)
-    let candidates = ranked(for: app, text: text).filter { t in
+    let relevant = terms.filter { t in
       text.localizedCaseInsensitiveContains(t.word)
         || (!t.heard.isEmpty && text.localizedCaseInsensitiveContains(t.heard)
           && (!t.cues.isDisjoint(with: context)
             || t.heard.caseInsensitiveCompare(t.word) == .orderedSame))
-    }.prefix(12)
+    }
+    let candidates = ranked(relevant, app: app, text: text, tokens: context).prefix(12)
     return
       (candidates.map { t in
         t.heard.isEmpty

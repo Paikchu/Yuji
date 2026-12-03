@@ -242,13 +242,29 @@ public func computeMelSpectrogram(
     melScale: MelScale = .htk,
     hannPeriodic: Bool = false
 ) -> MLXArray {
-    // If audio is 1D, compute proper mel spectrogram
-    if audio.ndim == 1 {
-        // Create Hanning window
-        let window = hanningWindow(size: nFft, periodic: hannPeriodic)
+    guard audio.ndim == 1 else { return audio }
+    let transform = MelSpectrogram(
+        sampleRate: sampleRate, nFft: nFft, hopLength: hopLength, nMels: nMels,
+        melScale: melScale, hannPeriodic: hannPeriodic
+    )
+    return transform(audio)
+}
 
+struct MelSpectrogram {
+    private let window: MLXArray
+    private let filters: MLXArray
+    private let hopLength: Int
+
+    init(sampleRate: Int, nFft: Int, hopLength: Int, nMels: Int, melScale: MelScale, hannPeriodic: Bool) {
+        self.hopLength = hopLength
+        window = hanningWindow(size: nFft, periodic: hannPeriodic)
+        filters = melFilters(sampleRate: sampleRate, nFft: nFft, nMels: nMels, norm: "slaney", melScale: melScale)
+    }
+
+    func callAsFunction(_ audio: MLXArray) -> MLXArray {
+        guard audio.ndim == 1 else { return audio }
         // Compute STFT
-        let freqs = stft(audio: audio, window: window, nFft: nFft, hopLength: hopLength)
+        let freqs = stft(audio: audio, window: window, nFft: window.dim(0), hopLength: hopLength)
 
         // Compute magnitude squared (power spectrum). Drop the last centred
         // frame, as WhisperFeatureExtractor and Python mlx-audio do, so the
@@ -257,15 +273,6 @@ public func computeMelSpectrogram(
         let kept = numFrames > 1 ? freqs[0..<(numFrames - 1)] : freqs
         let magnitudes = MLX.abs(kept).square()
         eval(magnitudes)  // Allow MLX to free STFT complex output
-
-        // Create mel filterbank [nFreqs, nMels]
-        let filters = melFilters(
-            sampleRate: sampleRate,
-            nFft: nFft,
-            nMels: nMels,
-            norm: "slaney",
-            melScale: melScale
-        )
 
         // Apply mel filterbank: [numFrames, nFreqs] @ [nFreqs, nMels] = [numFrames, nMels]
         var melSpec = MLX.matmul(magnitudes, filters)
@@ -280,7 +287,4 @@ public func computeMelSpectrogram(
 
         return melSpec
     }
-
-    // If already 2D, assume it's a spectrogram
-    return audio
 }
