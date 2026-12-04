@@ -385,9 +385,8 @@ private enum CapturePurpose {
       case .voice(let mode):
         let record = self.lexicon.record(raw: sourceText, mode: mode, app: s.app)
         let hints = s.vocab.hints(app: s.app, text: raw.text)
-        let draft = try await self.writer.routedDraft(raw, mode: mode, hints: hints)
-        try await self.deliver(draft.text, record: record, learn: mode,
-          translationFallback: draft.route == .translationFallback)
+        let text = try await self.writer.routedDraft(raw, mode: mode, hints: hints).text
+        try await self.deliver(text, record: record, learn: mode)
       case .skill(let skill):
         try await self.generate(skill, input: raw.text, raw: sourceText, app: s.app, caret: s.caret)
       }
@@ -479,7 +478,7 @@ private enum CapturePurpose {
 
   private func deliver(
     _ text: String, record: Int64?, selection: RewriteSelection? = nil, caret: EditTarget? = nil,
-    learn: VoiceMode? = nil, translationFallback: Bool = false
+    learn: VoiceMode? = nil
   ) async throws {
     try Task.checkCancellation()
     if let record { lexicon.saveDraft(text, id: record) }
@@ -492,8 +491,8 @@ private enum CapturePurpose {
     }
     try Task.checkCancellation()
     working = nil
-    overlay.finish(delivery, translationFallback: translationFallback)
-    if let learn, !translationFallback, case .inserted(let target) = delivery, let record {
+    overlay.finish(delivery)
+    if let learn, case .inserted(let target) = delivery, let record {
       edits.track(target, text, id: record, mode: learn, lexicon: lexicon)
     }
     scheduleIdle()

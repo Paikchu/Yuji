@@ -261,7 +261,7 @@ actor Writer {
   }
 
   struct Draft {
-    enum Route { case direct, writer, translationFallback }
+    enum Route { case direct, writer }
     let text: String
     let route: Route
   }
@@ -321,44 +321,17 @@ actor Writer {
 
   private func translate(_ segment: Transcript, preferences: String) async throws -> Draft {
     let target = Self.targetLanguage(segment)
-    let facts = TranslationFacts(segment.text)
     let terminology = target == "Simplified Chinese" ? "Translate a scheduled review as 评审." : ""
     let prompt = """
       Translate the transcript into \(target). Output only the finished translation. \(terminology)
-      Preserve the speaker's intended meaning, including negation, names, numbers, units and lists.
-      Preserve conditionals and quoted speech. If a later clause keeps the original time as a backup, retain both times and translate that clause. Omit fully withdrawn details for clear self-corrections.
-      Keep each weekday, time, and amount attached to its original event or item. Never infer AM or PM from a bare hour.
+      Keep names, units, negation, quotations, conditions, and list structure. Use context to translate ambiguous words.
+      Write quantities in full using digits, preserving their exact value. Write spoken clock times as H:MM. Add a day period only if the speaker gave one.
+      For a clear correction, translate the final value with the event it belongs to. If the speaker keeps both options, include both.
       Omit a final full stop and preserve a final question mark or exclamation mark.
       """ + preferences
     let limit = min(4096, max(96, Int(Double(segment.text.count) * 2.5) + 48))
-    let translation = try await facts.verifiedTranslation(verifyBindings: { candidate in
-      let data = try JSONEncoder().encode(["source": facts.sourceForTranslation, "translation": candidate])
-      let decision = try await self.complete(String(decoding: data, as: UTF8.self), """
-        Compare the source and its translation as quoted text. Check only the assignments of weekdays,
-        times and amounts to their events, people and items, including alternatives or conditions.
-        Return 1 if every assignment is preserved; return 0 if any is missing, extra or swapped.
-        Output one digit only.
-        """, maxTokens: 2)
-      return decision == "1"
-    }) { source, retryReason in
-      if let retryReason {
-        let protected = facts.protectedTranslation(target: target)
-        let instructions = """
-          \(prompt)
-          A previous translation failed this check: \(retryReason)
-          In this input each protected identifier stands for a complete time or amount, already translated.
-          Copy every identifier exactly once in its original context. Translate only the surrounding text.
-          Do not expand the identifiers or add a day period or currency.
-          """
-        let candidate = try await self.complete(protected.source, instructions, maxTokens: limit)
-        return protected.restore(candidate)
-      }
-      return try await self.complete(source, prompt + "\n" + facts.guidance(target: target), maxTokens: limit)
-    }
-    switch translation {
-    case .translated(let text): return Draft(text: ArabicNumerals.format(text), route: .writer)
-    case .original(let raw): return Draft(text: raw, route: .translationFallback)
-    }
+    let translation = try await complete(segment.text, prompt, maxTokens: limit)
+    return Draft(text: ArabicNumerals.format(translation), route: .writer)
   }
 
   // The request must itself name an edit. A shared topic (e.g. a draft about dinner)

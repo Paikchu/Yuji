@@ -62,13 +62,13 @@ jobs:
             xcodebuild -downloadComponent MetalToolchain
           fi
           xcrun -sdk macosx metal --version
-      - name: Run dictation and translation regression checks
+      - name: Run dictation and number formatting regression checks
         run: |
           set -euo pipefail
           swiftc Sources/Language.swift Sources/DictationCorrection.swift Sources/DictationList.swift Verification/DictationFidelityChecks.swift -o "$RUNNER_TEMP/dictation-checks"
           "$RUNNER_TEMP/dictation-checks"
-          swiftc Sources/TranslationFacts.swift Verification/TranslationFactsChecks.swift -o "$RUNNER_TEMP/translation-checks"
-          "$RUNNER_TEMP/translation-checks"
+          swiftc Sources/ArabicNumerals.swift Verification/ArabicNumeralsChecks.swift -o "$RUNNER_TEMP/numeral-checks"
+          "$RUNNER_TEMP/numeral-checks"
           python3 -B benchmark/Fidelity/run.py verify
       - name: Load Developer ID signing identity
         env:

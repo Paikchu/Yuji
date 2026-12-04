@@ -1594,13 +1594,12 @@ final class VoiceOverlay {
     bar.configure(p, animate: true)
   }
 
-  func finish(_ delivery: DraftDelivery, translationFallback: Bool = false) {
+  func finish(_ delivery: DraftDelivery) {
     switch delivery {
     case .inserted, .pasteRequested:
-      if translationFallback { showNotice("译文中的时间或金额未能核对，已使用原始转写") }
-      else { hide() }
+      hide()
     case .partiallyPasted: showNotice("长稿未完整写入，可在识别历史查看")
-    case .copied: showNotice(translationFallback ? "译文中的时间或金额未能核对，原始转写已复制" : "成稿已复制到剪贴板")
+    case .copied: showNotice("成稿已复制到剪贴板")
     case .clipboardChanged: showNotice("剪贴板已更改，可在识别历史查看")
     case .copyFailed: showNotice("未能复制到剪贴板")
     }

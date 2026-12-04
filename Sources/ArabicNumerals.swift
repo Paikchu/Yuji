@@ -61,10 +61,10 @@ enum ArabicNumerals {
       let magnitude = ["万", "亿"].contains(String(unsigned.suffix(1))) ? String(unsigned.suffix(1)) : ""
       let core = magnitude.isEmpty ? unsigned : String(unsigned.dropLast())
       let parts = core.components(separatedBy: "点")
-      guard (1...2).contains(parts.count), let n = TranslationFacts.number(parts[0]),
-        let canonical = formatter.string(from: NSDecimalNumber(decimal: n)),
+      guard (1...2).contains(parts.count), let number = formatter.number(from: parts[0].replacingOccurrences(of: "〇", with: "零")),
+        let canonical = formatter.string(from: number),
         normalized(canonical) == normalized(parts[0]) else { return nil }
-      let whole = NSDecimalNumber(decimal: n).stringValue
+      let whole = NSDecimalNumber(decimal: number.decimalValue).stringValue
       if parts.count == 1 { return sign + whole + magnitude }
       guard let decimals = digitString(parts[1]) else { return nil }
       return sign + whole + "." + decimals + magnitude
