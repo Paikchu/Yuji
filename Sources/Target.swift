@@ -156,6 +156,8 @@ private func rect(_ e: AXUIElement) -> CGRect? {
 enum DraftDelivery {
   case inserted(EditTarget)
   case pasteRequested
+  case unverifiedRewriteCopied
+  case unchanged
   case partiallyPasted
   case copied
   case copyFailed
@@ -178,19 +180,25 @@ enum DraftDelivery {
     _ text: String, to target: EditTarget?, replacing selection: String? = nil,
     clipboard: NSPasteboard = .general
   ) async throws -> Self {
+    let version = selection == nil ? nil : clipboard.changeCount
     await ClipboardQueue.enter()
     defer { ClipboardQueue.leave() }
-    return try await deliverWhileHoldingClipboard(text, to: target, replacing: selection, clipboard: clipboard)
+    return try await deliverWhileHoldingClipboard(
+      text, to: target, replacing: selection, clipboard: clipboard, clipboardVersion: version)
   }
 
   @MainActor private static func deliverWhileHoldingClipboard(
-    _ text: String, to target: EditTarget?, replacing selection: String?, clipboard: NSPasteboard
+    _ text: String, to target: EditTarget?, replacing selection: String?, clipboard: NSPasteboard,
+    clipboardVersion: Int? = nil
   ) async throws -> Self {
     try Task.checkCancellation()
+    if let selection, text == selection { return .unchanged }
+    if let clipboardVersion, clipboard.changeCount != clipboardVersion { return .clipboardChanged }
     if let target {
       switch await target.paste(text, replacing: selection) {
       case .verified: return .inserted(target)
       case .posted: return .pasteRequested
+      case .unverifiedRewriteCopied: return .unverifiedRewriteCopied
       case .partiallyPosted: return .partiallyPasted
       case .clipboardChanged: return .clipboardChanged
       case .notPosted: break
@@ -374,6 +382,7 @@ struct EditTarget {
 
   fileprivate enum PasteResult {
     case notPosted, posted, partiallyPosted, clipboardChanged, verified(EditTarget)
+    case unverifiedRewriteCopied
   }
 
   @MainActor fileprivate func paste(_ text: String, replacing selectedText: String?) async -> PasteResult {
@@ -384,7 +393,7 @@ struct EditTarget {
     if isCodexComposer, text.utf16.count > 2000 {
       return await insertCodexParagraphs(text)
     }
-    return await insertOnce(text)
+    return await insertOnce(text, keepUnverifiedRewrite: selectedText != nil)
   }
 
   @MainActor private func insertCodexParagraphs(_ text: String) async -> PasteResult {
@@ -424,7 +433,9 @@ struct EditTarget {
     return .verified(target)
   }
 
-  @MainActor private func insertOnce(_ text: String, nextCaret: NSRange? = nil) async -> PasteResult {
+  @MainActor private func insertOnce(
+    _ text: String, nextCaret: NSRange? = nil, keepUnverifiedRewrite: Bool = false
+  ) async -> PasteResult {
     guard !Task.isCancelled, let live = Self.capture(), sameDestination(live),
       live.range == range, (range == nil || live.initial == initial) else { return .notPosted }
     var expected: String?
@@ -436,7 +447,8 @@ struct EditTarget {
     guard let lease = PasteLease(text) else {
       return NSPasteboard.general.changeCount == clipboardVersion ? .notPosted : .clipboardChanged
     }
-    defer { lease.restore() }
+    var keepDraft = false
+    defer { if !keepDraft { lease.restore() } }
     // Materializing a promised clipboard item can take time. Recheck immediately before posting.
     let focused = Self.capture()
     guard NSPasteboard.general.changeCount == lease.version else { return .clipboardChanged }
@@ -445,13 +457,21 @@ struct EditTarget {
     else { return .notPosted }
 
     // Cancellation after dispatch cannot shorten the time the receiver has to consume the draft.
-    return await Task { @MainActor in
+    let result = await Task { @MainActor in
       if range == nil && initial == nil {
         try? await Task.sleep(for: .seconds(1))
         return PasteResult.posted
       }
       return await verifyPaste(text, expected: expected, nextCaret: nextCaret)
     }.value
+    // Dispatch is not proof of replacement. Keep the existing lease as the
+    // fallback rather than posting a second paste or overwriting a newer copy.
+    if keepUnverifiedRewrite, case .posted = result, !Task.isCancelled {
+      guard NSPasteboard.general.changeCount == lease.version else { return .clipboardChanged }
+      keepDraft = true
+      return .unverifiedRewriteCopied
+    }
+    return result
   }
 
   @MainActor private func verifyPaste(_ text: String, expected: String?, nextCaret: NSRange?) async -> PasteResult {

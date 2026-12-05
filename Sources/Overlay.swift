@@ -1598,6 +1598,8 @@ final class VoiceOverlay {
     switch delivery {
     case .inserted, .pasteRequested:
       hide()
+    case .unchanged: showNotice("原文未改动")
+    case .unverifiedRewriteCopied: showNotice("未确认写回，已复制到剪贴板")
     case .partiallyPasted: showNotice("长稿未完整写入，可在识别历史查看")
     case .copied: showNotice("成稿已复制到剪贴板")
     case .clipboardChanged: showNotice("剪贴板已更改，可在识别历史查看")

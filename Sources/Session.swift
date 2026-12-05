@@ -414,13 +414,6 @@ private enum CapturePurpose {
     let record = lexicon.record(raw: raw, mode: .rewrite, app: capture.app)
     let text = try await writer.rewrite(selection.text, instruction: instruction)
     try Task.checkCancellation()
-    if text == selection.text {
-      if let record { lexicon.saveDraft(text, id: record) }
-      working = nil
-      overlay.hide()
-      scheduleIdle()
-      return
-    }
     try await deliver(text, record: record, selection: selection)
   }
 

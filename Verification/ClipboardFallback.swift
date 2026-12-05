@@ -113,6 +113,48 @@ let now = { ProcessInfo.processInfo.systemUptime }
       try require(NSWorkspace.shared.frontmostApplication?.processIdentifier == pid, "Fixture did not activate")
     }
 
+    if CommandLine.arguments.contains("--with-swallowed-rewrite") {
+      guard let target = EditTarget.capture(), target.appID == "local.yuji.acceptance",
+        target.initial == "原句需要修改", let field = target.element
+      else { throw VoiceError("Focus the isolated rewrite fixture first") }
+      var range = CFRange(location: 0, length: ("原句需要修改" as NSString).length)
+      guard let value = AXValueCreate(.cfRange, &range),
+        AXUIElementSetAttributeValue(field, kAXSelectedTextRangeAttribute as CFString, value) == .success,
+        let selected = EditTarget.capture()
+      else { throw VoiceError("Could not select the original sentence") }
+
+      let board = NSPasteboard.general
+      let savedVersion = board.changeCount
+      let saved = (board.pasteboardItems ?? []).map { item in
+        let copy = NSPasteboardItem()
+        for type in item.types {
+          if let data = item.data(forType: type) { copy.setData(data, forType: type) }
+        }
+        return copy
+      }
+      try require(board.changeCount == savedVersion, "Clipboard changed during fixture setup")
+      let original = "原句需要修改"
+      let draft = "修改后的句子 👩🏽‍💻。"
+      let same = try await DraftDelivery.deliver(original, to: selected, replacing: original)
+      guard case .unchanged = same else { throw VoiceError("Unchanged rewrite was not reported") }
+      try require(board.changeCount == savedVersion, "Unchanged rewrite edited the clipboard")
+      let result = try await DraftDelivery.deliver(draft, to: selected, replacing: original)
+      let fallbackVersion = board.changeCount
+      defer {
+        if board.changeCount == fallbackVersion && board.string(forType: .string) == draft {
+          board.clearContents()
+          if !saved.isEmpty { board.writeObjects(saved) }
+        }
+      }
+      guard case .unverifiedRewriteCopied = result else { throw VoiceError("Paste failure hid the result") }
+      try require(board.string(forType: .string) == draft && EditTarget.capture()?.initial == original,
+        "Clipboard does not hold the full rewrite, or the fixture did not swallow paste")
+      overlay.finish(result)
+      try require(overlay.bar.accessibilityLabel() == "未确认写回，已复制到剪贴板",
+        "Missing unverified rewrite notice")
+      print("Swallowed rewrite: original untouched, complete clipboard draft, visible notice")
+    }
+
     if CommandLine.arguments.contains("--with-readonly-editor") {
       let result = try await DraftDelivery.deliver("只读备用稿", clipboard: board)
       guard case .copied = result else { throw VoiceError("Read-only control received a paste") }

@@ -80,9 +80,23 @@ enum SkillRoute: Equatable {
     )
     """#)
 
+  // Spoken proofreading often says “解决语法错误” without using 改写/纠正.
+  // Require an edit action, not a bare reference to grammar or a question about it.
+  private static let grammarEdit = try! NSRegularExpression(pattern: #"""
+    (?x) ^ (?:请你|请|帮我|麻烦你|麻烦|能不能|可不可以|可以|能)* (?:
+      (?:解决|修复|修正|修|改|改掉|改好|纠正|更正|检查并修正) (?:一下)?
+        (?:这(?:句话|句|段话|段文字|段|篇文章|篇)(?:里(?:面|边)?的?|中的?|的)?)?
+        (?:语法(?:错误|问题)?|语病|病句|用词错误)
+      | (?:把|将) (?:这(?:句话|句|段话|段文字|段|篇文章|篇)(?:里(?:面|边)?的?|中的?|的)?)?
+        (?:语法(?:错误|问题)?|语病|病句|用词错误) (?:修一下|修好|修复|修正|改一下|改好|改掉|纠正|解决)
+    ) (?:一下|吧|好吗|可以吗)? $
+    """#)
+
   static func isLocalEdit(_ request: String) -> Bool {
     let value = normalized(request)
-    return localEdit.firstMatch(in: value, range: NSRange(value.startIndex..., in: value)) != nil
+    let range = NSRange(value.startIndex..., in: value)
+    return localEdit.firstMatch(in: value, range: range) != nil
+      || grammarEdit.firstMatch(in: value, range: range) != nil
   }
 
   static func classify(_ response: String, in skills: [VoiceSkill]) -> Self {

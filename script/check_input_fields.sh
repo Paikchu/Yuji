@@ -9,7 +9,7 @@ cleanup() {
 }
 trap cleanup EXIT
 
-swiftc -parse-as-library Sources/{Target,Overlay,Personalization,Shortcut,Language}.swift \
+swiftc -parse-as-library Sources/{Target,Overlay,Personalization,Shortcut,Language,DictationList,DictationCorrection}.swift \
   Verification/ClipboardFallback.swift -o "$work/check"
 
 check_editor() {
@@ -37,4 +37,5 @@ check_editor() {
 
 check_editor AcceptanceHost local.yuji.acceptance --with-editor
 check_editor AcceptanceHost local.yuji.acceptance --with-readonly-editor
+check_editor AcceptanceHost local.yuji.acceptance --with-swallowed-rewrite
 check_editor PasteOnlyHost local.yuji.paste-only --with-paste-only-editor -parse-as-library
