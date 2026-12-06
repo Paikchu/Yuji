@@ -120,7 +120,8 @@ let now = { ProcessInfo.processInfo.systemUptime }
       var range = CFRange(location: 0, length: ("原句需要修改" as NSString).length)
       guard let value = AXValueCreate(.cfRange, &range),
         AXUIElementSetAttributeValue(field, kAXSelectedTextRangeAttribute as CFString, value) == .success,
-        let selected = EditTarget.capture()
+        let app = NSRunningApplication(processIdentifier: target.pid),
+        let selected = try await EditTarget.captureSelection(in: app), selected.target != nil
       else { throw VoiceError("Could not select the original sentence") }
 
       let board = NSPasteboard.general
@@ -133,19 +134,20 @@ let now = { ProcessInfo.processInfo.systemUptime }
         return copy
       }
       try require(board.changeCount == savedVersion, "Clipboard changed during fixture setup")
-      let original = "原句需要修改"
-      let draft = "修改后的句子 👩🏽‍💻。"
-      let same = try await DraftDelivery.deliver(original, to: selected, replacing: original)
-      guard case .unchanged = same else { throw VoiceError("Unchanged rewrite was not reported") }
-      try require(board.changeCount == savedVersion, "Unchanged rewrite edited the clipboard")
-      let result = try await DraftDelivery.deliver(draft, to: selected, replacing: original)
-      let fallbackVersion = board.changeCount
+      var ownedVersion: Int?
       defer {
-        if board.changeCount == fallbackVersion && board.string(forType: .string) == draft {
+        if board.changeCount == ownedVersion {
           board.clearContents()
           if !saved.isEmpty { board.writeObjects(saved) }
         }
       }
+      let original = "原句需要修改"
+      let draft = "修改后的句子 👩🏽‍💻。"
+      let same = try await DraftDelivery.deliver(original, replacing: selected)
+      guard case .unchanged = same else { throw VoiceError("Unchanged rewrite was not reported") }
+      try require(board.changeCount == savedVersion, "Unchanged rewrite edited the clipboard")
+      let result = try await DraftDelivery.deliver(draft, replacing: selected)
+      if board.string(forType: .string) == draft { ownedVersion = board.changeCount }
       guard case .unverifiedRewriteCopied = result else { throw VoiceError("Paste failure hid the result") }
       try require(board.string(forType: .string) == draft && EditTarget.capture()?.initial == original,
         "Clipboard does not hold the full rewrite, or the fixture did not swallow paste")
@@ -153,6 +155,27 @@ let now = { ProcessInfo.processInfo.systemUptime }
       try require(overlay.bar.accessibilityLabel() == "未确认写回，已复制到剪贴板",
         "Missing unverified rewrite notice")
       print("Swallowed rewrite: original untouched, complete clipboard draft, visible notice")
+
+      guard let pending = try await EditTarget.captureSelection(in: app), pending.target != nil
+      else { throw VoiceError("Could not capture the next rewrite") }
+      let detached = RewriteSelection(text: original, target: nil)
+      let newerCopy = "用户在生成期间复制的内容"
+      board.clearContents()
+      board.setString(newerCopy, forType: .string)
+      let newerVersion = board.changeCount
+      ownedVersion = newerVersion
+      for rewrite in [pending, detached] {
+        let delivery = try await DraftDelivery.deliver(draft, replacing: rewrite)
+        if board.string(forType: .string) == draft { ownedVersion = board.changeCount }
+        guard case .clipboardChanged = delivery else { throw VoiceError("Newer copy was not preferred") }
+        try require(board.changeCount == newerVersion && board.string(forType: .string) == newerCopy,
+          "Delivery modified the newer copy")
+        overlay.finish(delivery)
+      }
+      try require(EditTarget.capture()?.initial == original
+        && overlay.bar.accessibilityLabel() == "剪贴板已更改，可在识别历史查看",
+        "Rewrite altered the editor or omitted the history notice")
+      print("Copy during rewrite: newer clipboard and original preserved with or without a target")
     }
 
     if CommandLine.arguments.contains("--with-readonly-editor") {

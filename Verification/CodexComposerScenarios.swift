@@ -28,13 +28,10 @@ import AppKit
       print("Skipped: the live composer has a draft or no caret")
       exit(2)
     }
-    func inserted(
-      _ text: String, to target: EditTarget, replacing selection: String? = nil
-    ) async throws -> Bool {
+    func inserted(_ text: String, to target: EditTarget) async throws -> Bool {
       let clipboard = NSPasteboard.withUniqueName()
       defer { clipboard.releaseGlobally() }
-      let delivery = try await DraftDelivery.deliver(
-        text, to: target, replacing: selection, clipboard: clipboard)
+      let delivery = try await DraftDelivery.deliver(text, to: target, clipboard: clipboard)
       if case .inserted = delivery { return true }
       return false
     }
@@ -69,9 +66,11 @@ import AppKit
     if let abc = fresh(), abc.initial == "ABC", abc.range == NSRange(location: 2, length: 0) {
       tap(123, .maskShift, abc)
       _ = await waitFor { fresh()?.range == NSRange(location: 1, length: 1) }
-      if let selection = fresh(), selection.range == NSRange(location: 1, length: 1) {
-        passed["replaceSelection"] = try await inserted("语记\n验证", to: selection, replacing: "B")
-          && fresh()?.initial == "A语记\n验证C"
+      if let app = NSWorkspace.shared.frontmostApplication, app.bundleIdentifier == appID,
+        let selection = try await EditTarget.captureSelection(in: app), selection.text == "B",
+        case .inserted = try await DraftDelivery.deliver("语记\n验证", replacing: selection)
+      {
+        passed["replaceSelection"] = fresh()?.initial == "A语记\n验证C"
       }
     }
     if let last = fresh(), let value = last.initial, ["AC", "ABC", "A语记\n验证C"].contains(value) {

@@ -478,9 +478,10 @@ private enum CapturePurpose {
     let delivery: DraftDelivery
     if let learn, learn != .rewrite {
       delivery = try await DraftDelivery.deliver(text)
+    } else if let selection {
+      delivery = try await DraftDelivery.deliver(text, replacing: selection)
     } else {
-      delivery = try await DraftDelivery.deliver(
-        text, to: selection?.target ?? caret, replacing: selection?.text)
+      delivery = try await DraftDelivery.deliver(text, to: caret)
     }
     try Task.checkCancellation()
     working = nil
