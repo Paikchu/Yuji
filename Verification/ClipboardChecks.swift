@@ -194,7 +194,7 @@ import Foundation
       throw ClipboardError("Failed to capture rich Notion item")
     }
     try check(richEntry.platformID == "notion" && richEntry.hasRichFormat, "Captured entry metadata mismatch")
-    try check(richEntry.sourceSummary == "Notion · Chrome", "Unexpected sourceSummary: \(richEntry.sourceSummary)")
+    try check(richEntry.sourceSummary == "Notion" && richEntry.sourceBundleID.isEmpty, "Unexpected sourceSummary: \(richEntry.sourceSummary)")
 
     board.clearContents()
     try check(manager.copyEntry(richEntry, asPlainText: false, showNotice: false), "Lossless copy back failed")
@@ -344,6 +344,41 @@ import Foundation
     board.setString("password-manager fixture", forType: .string)
     try check(manager.pollNow(frontmostOverride: ("com.agilebits.onepassword7", "1Password")) == nil,
       "Password manager copy was stored")
+
+    let sourceType = NSPasteboard.PasteboardType("org.nspasteboard.source")
+    func sourceItem(_ text: String, _ source: String? = nil) -> NSPasteboardItem {
+      let item = NSPasteboardItem()
+      item.setString(text, forType: .string)
+      if let source { item.setString(source, forType: sourceType) }
+      return item
+    }
+
+    let finder = (bundleID: "com.apple.finder", name: "Finder")
+    board.clearContents()
+    board.writeObjects([sourceItem("unknown before filter")])
+    let unattributed = manager.pollNow(frontmostOverride: finder)
+    try check(unattributed?.sourceBundleID == "" && unattributed?.platformName == "未知应用",
+      "A foreground app was incorrectly treated as the clipboard source")
+
+    manager.addIgnoredApp(bundleID: "com.apple.TextEdit")
+    let countBeforeSourceChecks = store.entries.count
+    for items in [
+      [sourceItem("unlabeled background copy")],
+      [sourceItem("explicitly excluded background app", "com.apple.TextEdit")],
+      [sourceItem("empty label", " ")],
+      [sourceItem("conflicting label A", "com.apple.Preview"), sourceItem("conflicting label B", "com.apple.TextEdit")],
+    ] {
+      board.clearContents()
+      board.writeObjects(items)
+      try check(manager.pollNow(frontmostOverride: finder) == nil,
+        "A disallowed or unknown background source was captured")
+    }
+    try check(store.entries.count == countBeforeSourceChecks, "Blocked copy changed persisted history")
+    board.clearContents()
+    board.writeObjects([sourceItem("allowed background app", "com.apple.Preview")])
+    try check(manager.pollNow(frontmostOverride: finder)?.sourceBundleID == "com.apple.Preview",
+      "Explicitly allowed source was lost or mislabeled")
+    manager.removeIgnoredApp(bundleID: "com.apple.TextEdit")
 
     for n in 1...12 {
       board.clearContents()

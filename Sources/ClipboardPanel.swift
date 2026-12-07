@@ -893,29 +893,37 @@ struct ClipboardEntryDetailView: View {
     }
   }
 
-  private var actionBar: some View {
-    HStack(spacing: 8) {
-      if showPasteButtons {
-        Button(entry.hasRichFormat ? "粘贴（保留格式） ↵" : "粘贴 ↵") {
-          onPaste(false)
-        }
+  @ViewBuilder private var actionButtons: some View {
+    if showPasteButtons {
+      Button("粘贴") { onPaste(false) }
         .buttonStyle(.borderedProminent)
         .tint(ClipboardInk.jade)
-      }
-      Button(entry.hasRichFormat ? "复制（保留格式）" : "复制") {
-        onCopy(false)
-      }
-      .buttonStyle(.bordered)
-      if entry.hasRichFormat && !entry.plainText.isEmpty {
-        if showPasteButtons {
-          Button("纯文本粘贴 ⌥↵") { onPaste(true) }
-            .buttonStyle(.bordered)
-        }
-        Button("纯文本复制") { onCopy(true) }
-          .buttonStyle(.bordered)
-      }
-      Spacer()
+        .help(entry.hasRichFormat ? "保留格式粘贴（回车）" : "粘贴（回车）")
+        .fixedSize()
     }
+    Button("复制") { onCopy(false) }
+      .buttonStyle(.bordered)
+      .help(entry.hasRichFormat ? "复制并保留原始格式" : "复制到系统剪贴板")
+      .fixedSize()
+    if entry.hasRichFormat && !entry.plainText.isEmpty {
+      if showPasteButtons {
+        Button("纯文本粘贴") { onPaste(true) }
+          .buttonStyle(.bordered)
+          .help("仅粘贴纯文本（⌥回车）")
+          .fixedSize()
+      }
+      Button("纯文本复制") { onCopy(true) }
+        .buttonStyle(.bordered)
+        .fixedSize()
+    }
+  }
+
+  private var actionBar: some View {
+    ViewThatFits(in: .horizontal) {
+      HStack(spacing: 8) { actionButtons }
+      VStack(alignment: .leading, spacing: 6) { actionButtons }
+    }
+    .frame(maxWidth: .infinity, alignment: .leading)
   }
 }
 

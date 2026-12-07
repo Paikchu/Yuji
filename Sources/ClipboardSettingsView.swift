@@ -161,7 +161,7 @@ struct ClipboardSettingsView: View {
               .foregroundStyle(.secondary)
 
             HStack {
-              Text("忽略的应用（不收录来自这些应用的复制）：")
+              Text("忽略应用")
                 .font(.caption)
                 .foregroundStyle(.secondary)
               Spacer()
@@ -174,6 +174,9 @@ struct ClipboardSettingsView: View {
                 .font(.caption2)
                 .foregroundStyle(.secondary)
             } else {
+              Text("已启用来源保护：不收录来自忽略应用或未声明来源的系统复制。这可能跳过部分普通复制；只影响之后的记录。")
+                .font(.caption)
+                .foregroundStyle(.secondary)
               ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 6) {
                   ForEach(manager.ignoredBundleIDs, id: \.self) { bundleID in

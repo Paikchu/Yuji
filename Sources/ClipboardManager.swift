@@ -27,6 +27,7 @@ enum ClipboardFilter: String, CaseIterable, Identifiable {
   private static let maxRepresentationBytes = 24 * 1024 * 1024
   private static let maxEntryBytes = 40 * 1024 * 1024
   private static let redundantTiffThreshold = 4 * 1024 * 1024
+  private static let sourceType = NSPasteboard.PasteboardType("org.nspasteboard.source")
 
   let store: ClipboardStore
   private let board: NSPasteboard
@@ -44,7 +45,10 @@ enum ClipboardFilter: String, CaseIterable, Identifiable {
     didSet { defaults.set(captureVoiceOutputs, forKey: Keys.captureVoice) }
   }
   @Published var ignoredBundleIDs: [String] {
-    didSet { defaults.set(ignoredBundleIDs, forKey: Keys.ignoredApps) }
+    didSet {
+      defaults.set(ignoredBundleIDs, forKey: Keys.ignoredApps)
+      lastObservedChangeCount = board.changeCount
+    }
   }
   @Published var isPaused: Bool {
     didSet {
@@ -150,11 +154,17 @@ enum ClipboardFilter: String, CaseIterable, Identifiable {
 
     let frontmost = frontmostOverride == nil ? NSWorkspace.shared.frontmostApplication : nil
     let frontBundleID = frontmostOverride?.bundleID ?? frontmost?.bundleIdentifier ?? ""
-    let frontAppName = frontmostOverride?.name ?? frontmost?.localizedName ?? ""
+    if !frontBundleID.isEmpty && shouldIgnoreSource(frontBundleID) { return nil }
 
-    if !frontBundleID.isEmpty && shouldIgnoreSource(frontBundleID) {
-      return nil
-    }
+    let source = Self.reportedSource(
+      labels: pasteboardItems.isEmpty
+        ? (allTypes.contains(Self.sourceType.rawValue) ? [board.string(forType: Self.sourceType)] : [])
+        : pasteboardItems.filter { $0.types.contains(Self.sourceType) }
+          .map { $0.string(forType: Self.sourceType) })
+    if let source, shouldIgnoreSource(source) { return nil }
+    // Frontmost is a privacy veto, never proof of which process wrote the clipboard.
+    if !ignoredBundleIDs.isEmpty && source == nil { return nil }
+    guard board.changeCount == currentCount else { return nil }
 
     var capturedItems: [[CapturedRepresentation]] = []
     var totalEntryBytes = 0
@@ -169,7 +179,7 @@ enum ClipboardFilter: String, CaseIterable, Identifiable {
         var typeOrder = 0
         for type in pbItem.types {
           let uti = type.rawValue
-          if ClipboardPlatformDetector.skippedRepresentationTypes.contains(uti) { continue }
+          if type == Self.sourceType || ClipboardPlatformDetector.skippedRepresentationTypes.contains(uti) { continue }
           guard let data = pbItem.data(forType: type), !data.isEmpty else { continue }
           if hasCompactImage && uti == "public.tiff" && data.count > Self.redundantTiffThreshold {
             continue
@@ -189,7 +199,7 @@ enum ClipboardFilter: String, CaseIterable, Identifiable {
       var typeOrder = 0
       for type in types {
         let uti = type.rawValue
-        if ClipboardPlatformDetector.skippedRepresentationTypes.contains(uti) { continue }
+        if type == Self.sourceType || ClipboardPlatformDetector.skippedRepresentationTypes.contains(uti) { continue }
         guard let data = board.data(forType: type), !data.isEmpty else { continue }
         if data.count > Self.maxRepresentationBytes { continue }
         if totalEntryBytes + data.count > Self.maxEntryBytes { continue }
@@ -203,18 +213,10 @@ enum ClipboardFilter: String, CaseIterable, Identifiable {
     guard !capturedItems.isEmpty, board.changeCount == currentCount else { return nil }
 
     let flat = capturedItems.flatMap { $0 }
-    do {
-      let nspSource = flat.first { $0.uti == "org.nspasteboard.source" }
-        .flatMap { String(data: $0.data, encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines) }
-      if let nspSource, !nspSource.isEmpty, shouldIgnoreSource(nspSource) {
-        return nil
-      }
-    }
-
     let analysis = ClipboardPlatformDetector.analyze(
       items: capturedItems,
-      frontmostBundleID: frontBundleID,
-      frontmostAppName: frontAppName)
+      frontmostBundleID: source ?? "",
+      frontmostAppName: source == frontBundleID ? frontmostOverride?.name ?? frontmost?.localizedName ?? "" : "")
     let thumbnailData = makeThumbnailPNG(from: flat)
 
     return store.saveSystemCopy(
@@ -428,6 +430,22 @@ enum ClipboardFilter: String, CaseIterable, Identifiable {
     let image = NSWorkspace.shared.icon(forFile: url.path)
     iconCache.setObject(image, forKey: bundleID as NSString)
     return image
+  }
+
+  private static func reportedSource(labels: [String?]) -> String? {
+    guard !labels.isEmpty else { return nil }
+    let allowed = CharacterSet(charactersIn: "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.-")
+    let normalized = labels.compactMap { raw -> String? in
+      guard let value = raw?.trimmingCharacters(in: .whitespacesAndNewlines),
+        value.count <= 255, value.contains("."),
+        value.unicodeScalars.allSatisfy({ allowed.contains($0) })
+      else { return nil }
+      return value
+    }
+    guard normalized.count == labels.count, let first = normalized.first,
+      normalized.allSatisfy({ $0.caseInsensitiveCompare(first) == .orderedSame })
+    else { return nil }
+    return first
   }
 
   private func shouldIgnoreSource(_ bundleID: String) -> Bool {
