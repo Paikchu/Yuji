@@ -156,6 +156,7 @@ struct ClipboardSettingsView: View {
 
         DisclosureGroup("隐私与忽略应用", isExpanded: $showMoreSettings) {
           VStack(alignment: .leading, spacing: 8) {
+            Toggle("暂停收录", isOn: $manager.isPaused)
             Text("会跳过已标记的敏感内容和已识别的密码管理器。未标记内容不保证能识别，复制敏感信息前可暂停收录。")
               .font(.caption)
               .foregroundStyle(.secondary)

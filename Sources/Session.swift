@@ -121,10 +121,8 @@ private enum CapturePurpose {
     keys.toggle = { [weak self] action in self?.trigger(action) }
     keys.cancel = { [weak self] in
       guard let self else { return false }
-      if self.clipboardPanel.isVisible {
-        self.clipboardPanel.close(restoreFocus: true)
-        return true
-      }
+      // Use the panel's window-local Escape handling, including IME composition.
+      if self.clipboardPanel.isVisible { return false }
       guard self.busy, !self.modelSettings.running else { return false }
       self.cancel()
       return true

@@ -3,27 +3,15 @@ import Carbon.HIToolbox
 import SwiftUI
 
 private enum ClipboardInk {
-  static let paperTop = adaptive(0xf6f3eb, 0x1d2320)
-  static let paperBottom = adaptive(0xebe5d7, 0x141816)
-  static let surface = adaptive(0xfefcf7, 0x242b27)
-  static let selectedRow = adaptive(0xe5efe9, 0x263d34)
-  static let border = adaptive(0x161e1a, 0xf0eee5).opacity(0.12)
-  static let ink = adaptive(0x161e1a, 0xf0eee5)
-  static let inkSoft = adaptive(0x525d56, 0xbec7be)
-  static let jade = adaptive(0x2d6a54, 0x77c9a6)
-  static let amber = adaptive(0x9a5b13, 0xe8ab5c)
-  static let azure = adaptive(0x235a9c, 0x7ab4f5)
-
-  private static func adaptive(_ light: UInt32, _ dark: UInt32) -> Color {
-    Color(nsColor: NSColor(name: nil) { appearance in
-      let rgb = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? dark : light
-      return NSColor(
-        srgbRed: CGFloat((rgb >> 16) & 0xff) / 255,
-        green: CGFloat((rgb >> 8) & 0xff) / 255,
-        blue: CGFloat(rgb & 0xff) / 255,
-        alpha: 1)
-    })
-  }
+  // Follow the same semantic colors and system accent as the rest of Yuji.
+  static let surface = Color(nsColor: .controlBackgroundColor)
+  static let selectedRow = Color.accentColor.opacity(0.14)
+  static let border = Color(nsColor: .separatorColor)
+  static let ink = Color.primary
+  static let inkSoft = Color.secondary
+  static let jade = Color.accentColor
+  static let amber = Color.secondary
+  static let azure = Color.accentColor
 }
 
 private final class ClipboardFloatingPanel: NSPanel {
@@ -33,8 +21,6 @@ private final class ClipboardFloatingPanel: NSPanel {
 
 @MainActor final class ClipboardPanelState: ObservableObject {
   @Published var query = ""
-  @Published var filter: ClipboardFilter = .all
-  @Published var platformFilter: String? = nil
   @Published var selectedID: Int64?
   @Published var focusSearchToken = 0
 }
@@ -68,8 +54,6 @@ private final class ClipboardFloatingPanel: NSPanel {
     }
 
     state.query = ""
-    state.filter = .all
-    state.platformFilter = nil
     state.selectedID = manager.store.entries.first?.id
     state.focusSearchToken += 1
 
@@ -99,7 +83,7 @@ private final class ClipboardFloatingPanel: NSPanel {
 
   private func ensurePanel() -> ClipboardFloatingPanel {
     if let panel { return panel }
-    let size = NSSize(width: 780, height: 520)
+    let size = NSSize(width: 380, height: 470)
     let p = ClipboardFloatingPanel(
       contentRect: NSRect(origin: .zero, size: size),
       styleMask: [.borderless, .fullSizeContentView],
@@ -111,7 +95,7 @@ private final class ClipboardFloatingPanel: NSPanel {
     p.hasShadow = true
     p.hidesOnDeactivate = false
     p.isFloatingPanel = true
-    p.isMovableByWindowBackground = true
+    p.isMovableByWindowBackground = false
     p.isReleasedWhenClosed = false
     p.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .transient]
     p.delegate = self
@@ -121,9 +105,6 @@ private final class ClipboardFloatingPanel: NSPanel {
       state: state,
       onPaste: { [weak self] entry, asPlainText in
         self?.paste(entry, asPlainText: asPlainText)
-      },
-      onCopy: { [weak self] entry, asPlainText in
-        self?.copy(entry, asPlainText: asPlainText)
       },
       onClose: { [weak self] in
         self?.close(restoreFocus: true)
@@ -140,15 +121,17 @@ private final class ClipboardFloatingPanel: NSPanel {
       NSScreen.screens.first(where: { NSMouseInRect(NSEvent.mouseLocation, $0.frame, false) })
       ?? NSScreen.main
     let frame = screen?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1200, height: 800)
-    let size = panel.frame.size
-    let x = round(frame.midX - size.width * 0.5)
-    let y = round(frame.minY + (frame.height - size.height) * 0.58)
-    panel.setFrameOrigin(NSPoint(x: x, y: y))
+    let margin: CGFloat = 16
+    let width = min(380, max(1, frame.width - margin * 2))
+    let height = min(470, max(1, frame.height - margin * 2))
+    panel.setFrame(
+      NSRect(x: frame.maxX - width - margin, y: round(frame.midY - height / 2),
+             width: width, height: height),
+      display: false)
   }
 
   private func filteredEntries() -> [ClipboardEntry] {
-    manager.filteredEntries(
-      query: state.query, filter: state.filter, platformID: state.platformFilter)
+    manager.filteredEntries(query: state.query, filter: .all, platformID: nil)
   }
 
   private func selectedEntry(in list: [ClipboardEntry]) -> ClipboardEntry? {
@@ -203,6 +186,10 @@ private final class ClipboardFloatingPanel: NSPanel {
   }
 
   private func handleKeyDown(_ event: NSEvent) -> Bool {
+    // Let the input method commit or cancel its candidate before acting on a history item.
+    if let editor = panel?.firstResponder as? NSTextView, editor.hasMarkedText() {
+      return false
+    }
     let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
     let keyCode = event.keyCode
     let list = filteredEntries()
@@ -224,17 +211,6 @@ private final class ClipboardFloatingPanel: NSPanel {
     }
     if keyCode == 126 || (keyCode == 35 && flags == .control) {
       moveSelection(delta: -1)
-      return true
-    }
-
-    // Tab cycles category filters
-    if keyCode == 48 && flags.subtracting(.shift).isEmpty {
-      let all = ClipboardFilter.allCases
-      if let idx = all.firstIndex(of: state.filter) {
-        let step = flags.contains(.shift) ? -1 : 1
-        let next = (idx + step + all.count) % all.count
-        state.filter = all[next]
-      }
       return true
     }
 
@@ -267,27 +243,7 @@ private final class ClipboardFloatingPanel: NSPanel {
         }
         return true
       }
-      // Cmd+P -> Pin
-      if keyCode == 35 {
-        if let entry = selectedEntry(in: list) {
-          manager.store.togglePin(entry.id)
-        }
-        return true
-      }
-      // Cmd+Backspace -> Delete
-      if keyCode == 51 {
-        if let entry = selectedEntry(in: list) {
-          let currentIdx = list.firstIndex(where: { $0.id == entry.id })
-          manager.store.delete(entry.id)
-          let updated = filteredEntries()
-          if let currentIdx, !updated.isEmpty {
-            state.selectedID = updated[min(currentIdx, updated.count - 1)].id
-          } else {
-            state.selectedID = updated.first?.id
-          }
-        }
-        return true
-      }
+
     }
 
     return false
@@ -300,217 +256,170 @@ private struct ClipboardPanelView: View {
   @ObservedObject var manager: ClipboardManager
   @ObservedObject var state: ClipboardPanelState
   let onPaste: (ClipboardEntry, Bool) -> Void
-  let onCopy: (ClipboardEntry, Bool) -> Void
   let onClose: () -> Void
 
   @FocusState private var searchFocused: Bool
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-  private var filtered: [ClipboardEntry] {
-    manager.filteredEntries(
-      query: state.query, filter: state.filter, platformID: state.platformFilter)
+  private var entries: [ClipboardEntry] {
+    manager.filteredEntries(query: state.query, filter: .all, platformID: nil)
   }
 
-  private var selectedEntry: ClipboardEntry? {
-    if let id = state.selectedID, let found = filtered.first(where: { $0.id == id }) {
-      return found
-    }
-    return filtered.first
+  private var selectedID: Int64? {
+    if let id = state.selectedID, entries.contains(where: { $0.id == id }) { return id }
+    return entries.first?.id
   }
 
   var body: some View {
     VStack(spacing: 0) {
-      topBar
-      Divider().opacity(0.6)
-      ClipboardFilterBar(
-        manager: manager,
-        filter: $state.filter,
-        platformFilter: $state.platformFilter
-      )
-      .padding(.horizontal, 14)
-      .padding(.vertical, 8)
-      Divider().opacity(0.6)
-
-      HStack(spacing: 0) {
-        entryList
-          .frame(width: 325)
-        Divider().opacity(0.6)
-        detailPane
-          .frame(maxWidth: .infinity, maxHeight: .infinity)
+      HStack(spacing: 10) {
+        Image(systemName: "magnifyingglass")
+          .foregroundStyle(.secondary)
+          .accessibilityHidden(true)
+        TextField("搜索剪贴板", text: $state.query)
+          .textFieldStyle(.plain)
+          .font(.system(size: 14))
+          .focused($searchFocused)
+        if !state.query.isEmpty {
+          Button { state.query = "" } label: {
+            Image(systemName: "xmark.circle.fill")
+          }
+          .buttonStyle(.plain)
+          .foregroundStyle(.secondary)
+          .accessibilityLabel("清除搜索")
+        }
+        Button(action: onClose) {
+          Image(systemName: "xmark")
+            .frame(width: 26, height: 24)
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(.secondary)
+        .accessibilityLabel("关闭")
       }
+      .padding(.horizontal, 14)
+      .padding(.vertical, 10)
 
-      Divider().opacity(0.6)
-      footerBar
+      Divider()
+      if entries.isEmpty {
+        Text(emptyMessage)
+          .font(.callout)
+          .foregroundStyle(.secondary)
+          .multilineTextAlignment(.center)
+          .padding(18)
+          .frame(maxWidth: .infinity, maxHeight: .infinity)
+      } else {
+        ScrollViewReader { proxy in
+          ScrollView {
+            LazyVStack(spacing: 3) {
+              ForEach(entries) { entry in
+                Button { onPaste(entry, false) } label: {
+                  row(entry, selected: selectedID == entry.id)
+                }
+                .buttonStyle(.plain)
+                .id(entry.id)
+                .accessibilityAddTraits(selectedID == entry.id ? .isSelected : [])
+              }
+            }
+            .padding(8)
+          }
+          .onChange(of: selectedID) { _, id in
+            guard let id else { return }
+            withAnimation(reduceMotion ? nil : .easeOut(duration: 0.12)) {
+              proxy.scrollTo(id)
+            }
+          }
+        }
+        Divider()
+        HStack(spacing: 12) {
+          Text("↑↓ 选择")
+          Text("↵ 粘贴")
+          Spacer()
+          Text(state.query.isEmpty ? "Esc 关闭" : "Esc 清除搜索")
+        }
+        .font(.caption)
+        .foregroundStyle(.secondary)
+        .padding(.horizontal, 14)
+        .padding(.vertical, 8)
+      }
     }
-    .frame(width: 780, height: 520)
-    .background(
-      RoundedRectangle(cornerRadius: 16, style: .continuous)
-        .fill(
-          LinearGradient(
-            colors: [ClipboardInk.paperTop, ClipboardInk.paperBottom],
-            startPoint: .top, endPoint: .bottom))
-    )
-    .overlay(
-      RoundedRectangle(cornerRadius: 16, style: .continuous)
-        .strokeBorder(ClipboardInk.border, lineWidth: 1)
-    )
-    .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-    .onChange(of: state.focusSearchToken) { _, _ in
-      DispatchQueue.main.async { searchFocused = true }
+    .frame(maxWidth: .infinity, maxHeight: .infinity)
+    .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 14))
+    .overlay {
+      RoundedRectangle(cornerRadius: 14).strokeBorder(ClipboardInk.border, lineWidth: 1)
+        .allowsHitTesting(false)
     }
-    .onChange(of: filtered.map(\.id)) { _, ids in
+    .clipShape(RoundedRectangle(cornerRadius: 14))
+    .onChange(of: state.focusSearchToken) { _, _ in focusSearch() }
+    .onChange(of: entries.map(\.id)) { _, ids in
       if let current = state.selectedID, ids.contains(current) { return }
       state.selectedID = ids.first
     }
-    .onAppear {
-      DispatchQueue.main.async { searchFocused = true }
-    }
+    .onAppear { focusSearch() }
   }
 
-  private var topBar: some View {
+  private var emptyMessage: String {
+    if !state.query.isEmpty { return "没有匹配的内容" }
+    if manager.isPaused { return "收录已暂停，可前往设置恢复。" }
+    if !manager.captureSystemClipboard { return "还没有记录。可在设置中开启系统剪贴板收录。" }
+    return "暂无剪贴板记录"
+  }
+
+  private func focusSearch() {
+    DispatchQueue.main.async { searchFocused = true }
+  }
+
+  private func row(_ entry: ClipboardEntry, selected: Bool) -> some View {
     HStack(spacing: 10) {
-      Image(systemName: "magnifyingglass")
-        .foregroundStyle(ClipboardInk.inkSoft)
-      TextField("搜索剪贴板、来源平台或语记语音记录…", text: $state.query)
-        .textFieldStyle(.plain)
-        .font(.system(size: 13.5))
-        .focused($searchFocused)
-      if !state.query.isEmpty {
-        Button {
-          state.query = ""
-        } label: {
-          Image(systemName: "xmark.circle.fill")
-            .foregroundStyle(ClipboardInk.inkSoft)
-        }
-        .buttonStyle(.plain)
-      }
-      if !manager.captureSystemClipboard {
-        Button("开启系统记录") { manager.captureSystemClipboard = true }
-          .buttonStyle(.bordered)
-          .controlSize(.small)
-          .help("在本机收录开启后复制的内容，最多保留最近 10 条")
-      }
-      if manager.isPaused {
-        Button("已暂停收录") { manager.isPaused = false }
-          .buttonStyle(.bordered)
-          .controlSize(.small)
-          .tint(.orange)
+      if entry.contentKind == .image,
+        let image = manager.store.loadThumbnail(for: entry)
+      {
+        Image(nsImage: image)
+          .resizable()
+          .scaledToFit()
+          .frame(width: 36, height: 36)
+          .accessibilityHidden(true)
       } else {
-        Button {
-          manager.isPaused = true
-        } label: {
-          Image(systemName: "pause.circle")
-            .foregroundStyle(ClipboardInk.inkSoft)
-        }
-        .buttonStyle(.plain)
-        .help("暂停收录系统剪贴板和语记成稿")
+        Image(systemName: rowIcon(entry))
+          .font(.system(size: 14))
+          .foregroundStyle(.secondary)
+          .frame(width: 24)
+          .accessibilityHidden(true)
       }
-      Button(action: onClose) {
-        Image(systemName: "xmark")
-          .font(.system(size: 11, weight: .semibold))
-          .foregroundStyle(ClipboardInk.inkSoft)
-          .frame(width: 22, height: 22)
-          .background(Circle().fill(ClipboardInk.ink.opacity(0.06)))
-      }
-      .buttonStyle(.plain)
-      .help("关闭 (Esc)")
-    }
-    .padding(.horizontal, 14)
-    .padding(.vertical, 11)
-  }
 
-  private var entryList: some View {
-    ScrollViewReader { proxy in
-      ScrollView {
-        if filtered.isEmpty {
-          VStack(spacing: 8) {
-            Image(systemName: "doc.on.clipboard")
-              .font(.system(size: 24))
-              .foregroundStyle(ClipboardInk.inkSoft.opacity(0.6))
-            Text(state.query.isEmpty ? "暂无剪贴板记录" : "没有匹配的内容")
-              .font(.callout)
-              .foregroundStyle(ClipboardInk.inkSoft)
-          }
-          .frame(maxWidth: .infinity, minHeight: 340)
-        } else {
-          LazyVStack(spacing: 4) {
-            ForEach(Array(filtered.enumerated()), id: \.element.id) { index, entry in
-              ClipboardEntryRow(
-                manager: manager,
-                entry: entry,
-                selected: selectedEntry?.id == entry.id,
-                quickNumber: index < 9 ? index + 1 : nil
-              )
-              .id(entry.id)
-              .contentShape(Rectangle())
-              .onTapGesture(count: 2) {
-                state.selectedID = entry.id
-                onPaste(entry, false)
-              }
-              .onTapGesture {
-                state.selectedID = entry.id
-              }
-            }
-          }
-          .padding(8)
-        }
-      }
-      .onChange(of: state.selectedID) { _, id in
-        if let id {
-          withAnimation(.easeOut(duration: 0.12)) {
-            proxy.scrollTo(id, anchor: .center)
-          }
-        }
-      }
-    }
-  }
+      Text(rowText(entry))
+        .font(.system(size: 13))
+        .foregroundStyle(.primary)
+        .lineLimit(2)
+        .frame(maxWidth: .infinity, alignment: .leading)
 
-  @ViewBuilder private var detailPane: some View {
-    if let entry = selectedEntry {
-      ClipboardEntryDetailView(
-        manager: manager,
-        entry: entry,
-        showPasteButtons: true,
-        onPaste: { asPlain in onPaste(entry, asPlain) },
-        onCopy: { asPlain in onCopy(entry, asPlain) }
-      )
-    } else {
-      VStack(spacing: 8) {
-        Text("选择一条记录查看平台格式与内容")
-          .foregroundStyle(ClipboardInk.inkSoft)
+      if selected {
+        Image(systemName: "return")
+          .font(.caption)
+          .foregroundStyle(Color.accentColor)
+          .accessibilityHidden(true)
       }
-      .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
-  }
-
-  private var footerBar: some View {
-    HStack(spacing: 14) {
-      hint("↵", "粘贴")
-      hint("⌥↵", "纯文本")
-      hint("⌘C", "复制")
-      hint("⌘1–9", "直贴")
-      hint("⌘P", "置顶")
-      hint("⌘⌫", "删除")
-      Spacer()
-      Text("共 \(filtered.count) 条")
-        .font(.caption)
-        .foregroundStyle(ClipboardInk.inkSoft)
-    }
-    .padding(.horizontal, 14)
+    .padding(.horizontal, 9)
     .padding(.vertical, 8)
+    .frame(minHeight: 40)
+    .background(
+      selected ? Color.accentColor.opacity(0.14) : .clear,
+      in: RoundedRectangle(cornerRadius: 8))
+    .contentShape(Rectangle())
   }
 
-  private func hint(_ key: String, _ label: String) -> some View {
-    HStack(spacing: 4) {
-      Text(key)
-        .font(.system(size: 10.5, weight: .medium, design: .monospaced))
-        .padding(.horizontal, 5)
-        .padding(.vertical, 1.5)
-        .background(
-          RoundedRectangle(cornerRadius: 4, style: .continuous)
-            .fill(ClipboardInk.ink.opacity(0.08)))
-      Text(label)
-        .font(.system(size: 11))
-        .foregroundStyle(ClipboardInk.inkSoft)
+  private func rowText(_ entry: ClipboardEntry) -> String {
+    if entry.contentKind == .image || entry.contentKind == .file { return entry.previewTitle }
+    let text = String(entry.plainText.prefix(480)).trimmingCharacters(in: .whitespacesAndNewlines)
+    return text.isEmpty ? entry.previewTitle : text
+  }
+
+  private func rowIcon(_ entry: ClipboardEntry) -> String {
+    switch entry.contentKind {
+    case .image: "photo"
+    case .file: "doc"
+    case .link: "link"
+    default: entry.isVoice ? "waveform" : "text.alignleft"
     }
   }
 }
