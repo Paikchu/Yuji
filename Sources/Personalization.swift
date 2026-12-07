@@ -81,6 +81,7 @@ final class Lexicon: ObservableObject {
   @Published private(set) var terms: [Term] = []
   @Published private(set) var historyRevision = 0
   @Published var storageError: String?
+  var onCorrection: ((Int64, String) -> Void)?
   private var db: OpaquePointer?
   init(at custom: URL? = nil) {
     do {
@@ -180,6 +181,7 @@ final class Lexicon: ObservableObject {
         "UPDATE recognition SET corrected=NULLIF(?,COALESCE(draft,raw)) WHERE id=? AND COALESCE(corrected,draft,raw)=?",
         [corrected, String(id), original])
       guard sqlite3_changes(db) == 1 else { return }
+      onCorrection?(id, corrected)
       if let preferredName { add([preferredName]) }
       if learn { observe(original: original, corrected: corrected, app: app) }
       historyRevision += 1

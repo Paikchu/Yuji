@@ -9,6 +9,7 @@ enum SettingsPane: String, CaseIterable, Identifiable {
   case shortcuts = "快捷键"
   case skills = "我的技能"
   case dictionary = "个人词典"
+  case clipboard = "剪贴板"
   case history = "识别历史"
 
   var id: Self { self }
@@ -19,6 +20,7 @@ enum SettingsPane: String, CaseIterable, Identifiable {
     case .shortcuts: "keyboard"
     case .skills: "sparkles"
     case .dictionary: "text.book.closed"
+    case .clipboard: "doc.on.clipboard"
     case .history: "clock.arrow.circlepath"
     }
   }
@@ -147,6 +149,13 @@ private struct SettingsView: View {
       SkillSettings(store: owner.keys.skills, keys: owner.keys)
     case .dictionary:
       DictionaryView(store: owner.lexicon)
+    case .clipboard:
+      ClipboardSettingsView(
+        manager: owner.clipboard,
+        keys: owner.keys,
+        onOpenPanel: { owner.clipboardPanel.open() },
+        onEditShortcut: { selection.pane = .shortcuts }
+      )
     case .history:
       HistoryView(store: owner.lexicon)
     }
@@ -180,6 +189,10 @@ struct HelpView: View {
         GridRow {
           Text(keys.bindings.rewrite?.title ?? "菜单栏").font(.body.monospaced().bold())
           Text("语音改写或调用我的技能")
+        }
+        GridRow {
+          Text(keys.bindings.clipboard?.title ?? "菜单栏").font(.body.monospaced().bold())
+          Text("呼出剪贴板，保留原平台格式")
         }
         GridRow {
           Text("Esc").font(.body.monospaced().bold())

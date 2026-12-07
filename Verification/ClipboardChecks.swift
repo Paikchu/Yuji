@@ -1,0 +1,425 @@
+import AppKit
+import Carbon.HIToolbox
+import Foundation
+
+@main struct ClipboardChecks {
+  @MainActor static func main() throws {
+    let tempDir = FileManager.default.temporaryDirectory
+      .appendingPathComponent("yuji-clipboard-checks-" + UUID().uuidString, isDirectory: true)
+    try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: tempDir) }
+
+    let suiteName = "local.yuji.clipboard.checks." + UUID().uuidString
+    let defaults = UserDefaults(suiteName: suiteName)!
+    defer { defaults.removePersistentDomain(forName: suiteName) }
+
+    let board = NSPasteboard.withUniqueName()
+    defer { board.releaseGlobally() }
+
+    let dbURL = tempDir.appendingPathComponent("Clipboard.sqlite")
+    let store = ClipboardStore(at: dbURL)
+    let manager = ClipboardManager(store: store, board: board, defaults: defaults)
+
+    func check(_ condition: @autoclosure () -> Bool, _ message: String, line: UInt = #line) throws {
+      if !condition() {
+        throw ClipboardError("Check failed (line \(line)): \(message)")
+      }
+    }
+
+    try check(!manager.captureSystemClipboard, "Global capture did not require opt-in")
+    board.setString("not yet enabled", forType: .string)
+    try check(manager.pollNow() == nil, "Captured with global capture disabled")
+    manager.captureSystemClipboard = true
+    try check(manager.pollNow() == nil, "Captured clipboard from before consent")
+
+    // 1. Chromium Pickle parsing
+    let pairs: [(String, String)] = [
+      ("text/_notion-blocks-v3-production", "{\"blocks\":[1,2]}"),
+      ("vscode-editor-data", "{\"mode\":\"swift\"}"),
+      ("lark/record", "feishu-payload"),
+      ("application/x-vnd.google-docs-document-slice-clip+wrapped", "gdocs-payload"),
+    ]
+    let pickleData = makeChromiumPickle(pairs)
+    let parsed = ChromiumPickleParser.parse(pickleData)
+    try check(parsed.count == pairs.count, "Pickle count mismatch: \(parsed.count)")
+    for (a, b) in zip(parsed, pairs) {
+      try check(a.mime == b.0 && a.value == b.1, "Pickle pair mismatch: \(a) vs \(b)")
+    }
+
+    // 2. Platform detection checks
+    let figma = ClipboardPlatformDetector.analyze(
+      items: [[
+        CapturedRepresentation(
+          itemIndex: 0, typeOrder: 0, uti: "public.html",
+          data: Data("<meta charset='utf-8'><!--(figmeta)abc(/figmeta)--><div>Rect</div>".utf8)),
+        CapturedRepresentation(
+          itemIndex: 0, typeOrder: 1, uti: "public.utf8-plain-text",
+          data: Data("Rect".utf8)),
+      ]],
+      frontmostBundleID: "com.google.Chrome",
+      frontmostAppName: "Google Chrome")
+    try check(figma.platformID == "figma" && figma.formatLabel == "Figma 图层", "Figma detection failed")
+
+    let feishu = ClipboardPlatformDetector.analyze(
+      items: [[
+        CapturedRepresentation(
+          itemIndex: 0, typeOrder: 0, uti: "public.html",
+          data: Data("<div data-lark-record-data=\"xyz\">飞书文档内容</div>".utf8)),
+        CapturedRepresentation(
+          itemIndex: 0, typeOrder: 1, uti: "public.utf8-plain-text",
+          data: Data("飞书文档内容".utf8)),
+      ]],
+      frontmostBundleID: "com.google.Chrome",
+      frontmostAppName: "Google Chrome")
+    try check(feishu.platformID == "feishu" && feishu.formatLabel == "飞书格式", "Feishu detection failed")
+
+    let notion = ClipboardPlatformDetector.analyze(
+      items: [[
+        CapturedRepresentation(
+          itemIndex: 0, typeOrder: 0, uti: "org.chromium.web-custom-data",
+          data: makeChromiumPickle([("text/_notion-blocks-v3-production", "{\"id\":1}")])),
+        CapturedRepresentation(
+          itemIndex: 0, typeOrder: 1, uti: "public.utf8-plain-text",
+          data: Data("Notion Block".utf8)),
+      ]],
+      frontmostBundleID: "com.google.Chrome",
+      frontmostAppName: "Google Chrome")
+    try check(notion.platformID == "notion" && notion.formatLabel == "Notion 块", "Notion detection failed")
+
+    let gdocs = ClipboardPlatformDetector.analyze(
+      items: [[
+        CapturedRepresentation(
+          itemIndex: 0, typeOrder: 0, uti: "public.html",
+          data: Data("<b id=\"docs-internal-guid-123\">Hello</b>".utf8)),
+        CapturedRepresentation(
+          itemIndex: 0, typeOrder: 1, uti: "public.utf8-plain-text",
+          data: Data("Hello".utf8)),
+      ]],
+      frontmostBundleID: "com.google.Chrome",
+      frontmostAppName: "Google Chrome")
+    try check(gdocs.platformID == "google-docs" && gdocs.formatLabel == "Google 文档", "GDocs failed")
+
+    let yuque = ClipboardPlatformDetector.analyze(
+      items: [[
+        CapturedRepresentation(
+          itemIndex: 0, typeOrder: 0, uti: "public.html",
+          data: Data("<div data-lake=\"true\">语雀</div>".utf8)),
+        CapturedRepresentation(
+          itemIndex: 0, typeOrder: 1, uti: "public.utf8-plain-text",
+          data: Data("语雀".utf8)),
+      ]],
+      frontmostBundleID: "com.google.Chrome",
+      frontmostAppName: "Google Chrome")
+    try check(yuque.platformID == "yuque" && yuque.formatLabel == "语雀格式", "Yuque detection failed")
+
+    let webArchivePlist: [String: Any] = [
+      "WebMainResource": [
+        "WebResourceURL": "https://docs.qq.com/doc/DQW123",
+        "WebResourceMIMEType": "text/html",
+      ]
+    ]
+    let webArchiveData = try PropertyListSerialization.data(
+      fromPropertyList: webArchivePlist, format: .binary, options: 0)
+    let safariDoc = ClipboardPlatformDetector.analyze(
+      items: [[
+        CapturedRepresentation(itemIndex: 0, typeOrder: 0, uti: "com.apple.webarchive", data: webArchiveData),
+        CapturedRepresentation(itemIndex: 0, typeOrder: 1, uti: "public.utf8-plain-text", data: Data("腾讯文档正文".utf8)),
+      ]],
+      frontmostBundleID: "com.apple.Safari",
+      frontmostAppName: "Safari")
+    try check(safariDoc.platformID == "tencent-docs" && safariDoc.sourceURL == "https://docs.qq.com/doc/DQW123",
+      "Safari webarchive detection failed: \(safariDoc)")
+
+    for (url, expectedID) in [
+      ("https://feishu.cn/docx/1", "feishu"),
+      ("https://github.com/Paikchu/Yuji", "github"),
+      ("https://www.xiaohongshu.com/explore/1", "xiaohongshu"),
+    ] {
+      let analyzed = ClipboardPlatformDetector.analyze(
+        items: [[
+          CapturedRepresentation(itemIndex: 0, typeOrder: 0, uti: "org.chromium.source-url", data: Data(url.utf8)),
+          CapturedRepresentation(itemIndex: 0, typeOrder: 1, uti: "public.utf8-plain-text", data: Data("片段".utf8)),
+        ]],
+        frontmostBundleID: "com.google.Chrome",
+        frontmostAppName: "Google Chrome")
+      try check(analyzed.platformID == expectedID, "URL mapping failed for \(url): \(analyzed.platformID)")
+    }
+
+    let word = ClipboardPlatformDetector.analyze(
+      items: [[
+        CapturedRepresentation(itemIndex: 0, typeOrder: 0, uti: "com.microsoft.Word.native", data: Data([1, 2, 3])),
+        CapturedRepresentation(itemIndex: 0, typeOrder: 1, uti: "public.utf8-plain-text", data: Data("Word".utf8)),
+      ]],
+      frontmostBundleID: "com.microsoft.Word",
+      frontmostAppName: "Microsoft Word")
+    try check(word.platformID == "word" && word.formatLabel == "Word 格式", "Word detection failed")
+
+    let wechat = ClipboardPlatformDetector.analyze(
+      items: [[
+        CapturedRepresentation(itemIndex: 0, typeOrder: 0, uti: "public.utf8-plain-text", data: Data("微信消息".utf8)),
+      ]],
+      frontmostBundleID: "com.tencent.xinWeChat",
+      frontmostAppName: "WeChat")
+    try check(wechat.platformID == "wechat" && wechat.platformName == "微信", "WeChat detection failed")
+
+    // 3. Lossless round-trip fidelity on NSPasteboard
+    let notionPickle = makeChromiumPickle([("text/_notion-blocks-v3-production", "{\"block\":\"uuid-1\"}")])
+    let rtfString = NSAttributedString(string: "Notion Styled Text")
+    let rtfData = try rtfString.data(
+      from: NSRange(location: 0, length: rtfString.length),
+      documentAttributes: [.documentType: NSAttributedString.DocumentType.rtf])
+    let customBinary = Data([0xDE, 0xAD, 0xBE, 0xEF, 0x01, 0x02])
+    let customUTI = "local.yuji.test.notion-custom"
+    let htmlData = Data("<div data-block-id=\"1\">Notion Styled Text</div>".utf8)
+    let plainData = Data("Notion Styled Text".utf8)
+    let sourceURLData = Data("https://www.notion.so/page-123".utf8)
+
+    let richItem = NSPasteboardItem()
+    let expectedOrder: [(String, Data)] = [
+      ("org.chromium.web-custom-data", notionPickle),
+      ("public.html", htmlData),
+      ("public.rtf", rtfData),
+      (customUTI, customBinary),
+      ("public.utf8-plain-text", plainData),
+      ("org.chromium.source-url", sourceURLData),
+    ]
+    for (uti, data) in expectedOrder {
+      try check(richItem.setData(data, forType: NSPasteboard.PasteboardType(uti)), "setData failed for \(uti)")
+    }
+    board.clearContents()
+    try check(board.writeObjects([richItem]), "writeObjects failed")
+    let originalBoardTypes = board.pasteboardItems?.first?.types.map(\.rawValue) ?? []
+
+    guard let richEntry = manager.pollNow(frontmostOverride: ("com.google.Chrome", "Google Chrome")) else {
+      throw ClipboardError("Failed to capture rich Notion item")
+    }
+    try check(richEntry.platformID == "notion" && richEntry.hasRichFormat, "Captured entry metadata mismatch")
+    try check(richEntry.sourceSummary == "Notion · Chrome", "Unexpected sourceSummary: \(richEntry.sourceSummary)")
+
+    board.clearContents()
+    try check(manager.copyEntry(richEntry, asPlainText: false, showNotice: false), "Lossless copy back failed")
+    let restoredItems = board.pasteboardItems ?? []
+    try check(restoredItems.count == 1, "Expected 1 restored item")
+    let restoredTypes = restoredItems[0].types.map(\.rawValue)
+    try check(restoredTypes == originalBoardTypes, "Restored UTI order mismatch: \(restoredTypes) vs \(originalBoardTypes)")
+    for (uti, data) in expectedOrder {
+      try check(
+        restoredItems[0].data(forType: NSPasteboard.PasteboardType(uti)) == data,
+        "Byte mismatch for \(uti)")
+    }
+
+    // Plain-text copy back
+    try check(manager.copyEntry(richEntry, asPlainText: true, showNotice: false), "Plain text copy failed")
+    let plainRestored = board.pasteboardItems ?? []
+    try check(plainRestored.count == 1, "Plain text copy should have 1 item")
+    let plainTypes = plainRestored[0].types.map(\.rawValue)
+    try check(!plainTypes.contains("public.html") && !plainTypes.contains("org.chromium.web-custom-data"),
+      "Plain text copy leaked rich formats: \(plainTypes)")
+    try check(board.string(forType: .string) == "Notion Styled Text", "Plain text string mismatch")
+
+    // Multi-item file copy round-trip
+    let file1 = tempDir.appendingPathComponent("alpha.txt")
+    let file2 = tempDir.appendingPathComponent("beta.md")
+    try Data("a".utf8).write(to: file1)
+    try Data("b".utf8).write(to: file2)
+    let fItem1 = NSPasteboardItem()
+    let fItem2 = NSPasteboardItem()
+    fItem1.setData(Data(file1.absoluteString.utf8), forType: .fileURL)
+    fItem2.setData(Data(file2.absoluteString.utf8), forType: .fileURL)
+    board.clearContents()
+    board.writeObjects([fItem1, fItem2])
+    guard let fileEntry = manager.pollNow(frontmostOverride: ("com.apple.finder", "Finder")) else {
+      throw ClipboardError("Failed to capture multi-file copy")
+    }
+    try check(fileEntry.contentKind == .file && fileEntry.itemCount == 2, "Multi-file metadata mismatch")
+    board.clearContents()
+    try check(manager.copyEntry(fileEntry, asPlainText: false, showNotice: false), "Multi-file copy back failed")
+    let restoredFiles = board.pasteboardItems ?? []
+    try check(
+      restoredFiles.count == 2
+        && restoredFiles[0].data(forType: .fileURL) == Data(file1.absoluteString.utf8)
+        && restoredFiles[1].data(forType: .fileURL) == Data(file2.absoluteString.utf8),
+      "Multi-file pasteboard items mismatch")
+
+    // Large PNG (> 64 KB) blob externalization & thumbnail generation
+    let largePNG = makeLargePNG(width: 480, height: 320)
+    try check(largePNG.count > ClipboardStore.inlineThresholdBytes, "Test PNG was not > 64 KB: \(largePNG.count)")
+    let imgItem = NSPasteboardItem()
+    imgItem.setData(largePNG, forType: .png)
+    board.clearContents()
+    board.writeObjects([imgItem])
+    guard let imgEntry = manager.pollNow(frontmostOverride: ("com.apple.Preview", "Preview")) else {
+      throw ClipboardError("Failed to capture large image")
+    }
+    try check(imgEntry.contentKind == .image && imgEntry.thumbnailBlob != nil, "Image thumbnail missing")
+    try check(store.loadThumbnail(for: imgEntry) != nil, "Failed to load thumbnail image")
+    let blobFiles = try FileManager.default.contentsOfDirectory(at: store.blobsDirectory, includingPropertiesForKeys: nil)
+    try check(blobFiles.count >= 2, "Expected image blob and thumbnail blob on disk")
+    board.clearContents()
+    try check(manager.copyEntry(imgEntry, asPlainText: false, showNotice: false), "Image copy back failed")
+    try check(board.data(forType: .png) == largePNG, "Restored PNG bytes differ")
+
+    // 4. Yuji voice recording + post-correction update
+    guard let voiceEntry = manager.recordVoice(
+      text: "帮我把雨记的剪贴板打开。",
+      mode: .dictate,
+      skill: nil,
+      targetAppBundleID: "com.apple.Notes",
+      targetAppName: "备忘录",
+      recognitionID: 42)
+    else {
+      throw ClipboardError("Failed to record voice entry")
+    }
+    try check(voiceEntry.isVoice && voiceEntry.platformID == "yuji", "Voice entry metadata mismatch")
+    manager.updateVoiceEntry(recognitionID: 42, text: "帮我把语记的剪贴板打开。")
+    guard let updatedVoice = store.entries.first(where: { $0.id == voiceEntry.id }) else {
+      throw ClipboardError("Updated voice entry missing")
+    }
+    try check(updatedVoice.plainText == "帮我把语记的剪贴板打开。", "Voice entry text did not update")
+    board.clearContents()
+    try check(manager.copyEntry(updatedVoice, asPlainText: false, showNotice: false), "Voice copy back failed")
+    try check(board.string(forType: .string) == "帮我把语记的剪贴板打开。", "Voice copied string mismatch")
+
+    // 5. Privacy, suppression, and deduplication
+    let countBeforeHidden = store.entries.count
+    let hiddenItem = NSPasteboardItem()
+    hiddenItem.setString("secret-password-123", forType: .string)
+    hiddenItem.setData(Data([1]), forType: NSPasteboard.PasteboardType("org.nspasteboard.ConcealedType"))
+    board.clearContents()
+    board.writeObjects([hiddenItem])
+    try check(manager.pollNow(frontmostOverride: ("com.apple.Safari", "Safari")) == nil, "Concealed item was captured")
+    try check(store.entries.count == countBeforeHidden, "Store count changed after concealed copy")
+
+    let transientItem = NSPasteboardItem()
+    transientItem.setString("transient", forType: .string)
+    transientItem.setData(Data([1]), forType: NSPasteboard.PasteboardType("org.nspasteboard.TransientType"))
+    board.clearContents()
+    board.writeObjects([transientItem])
+    try check(manager.pollNow(frontmostOverride: ("com.apple.Safari", "Safari")) == nil, "Transient item was captured")
+
+    manager.setSuppressed(true, currentChangeCount: nil)
+    board.clearContents()
+    board.setString("internal-selection-copy", forType: .string)
+    try check(manager.pollNow(frontmostOverride: ("com.apple.TextEdit", "TextEdit")) == nil, "Suppressed copy was captured")
+    manager.setSuppressed(false, currentChangeCount: board.changeCount)
+    try check(manager.pollNow(frontmostOverride: ("com.apple.TextEdit", "TextEdit")) == nil, "Ended suppression still captured stale changeCount")
+
+    // Deduplication vs distinct platform formats
+    let sameTextPlain = NSPasteboardItem()
+    sameTextPlain.setString("Shared Text", forType: .string)
+    board.clearContents()
+    board.writeObjects([sameTextPlain])
+    let firstShared = manager.pollNow(frontmostOverride: ("com.apple.TextEdit", "TextEdit"))
+    try check(firstShared != nil, "Expected first shared text entry")
+    let afterFirstCount = store.entries.count
+
+    board.clearContents()
+    board.setString("Shared Text", forType: .string)
+    let dedupShared = manager.pollNow(frontmostOverride: ("com.apple.TextEdit", "TextEdit"))
+    try check(dedupShared?.id == firstShared?.id && store.entries.count == afterFirstCount,
+      "Identical copy created duplicate entry")
+
+    let sameTextHTML = NSPasteboardItem()
+    sameTextHTML.setString("Shared Text", forType: .string)
+    sameTextHTML.setData(Data("<b>Shared Text</b>".utf8), forType: .html)
+    board.clearContents()
+    board.writeObjects([sameTextHTML])
+    let distinctRich = manager.pollNow(frontmostOverride: ("com.google.Chrome", "Google Chrome"))
+    try check(distinctRich != nil && distinctRich?.id != firstShared?.id && store.entries.count == afterFirstCount + 1,
+      "Different format with same plain text should remain distinct")
+
+    // 6. Ten entries including pinned items, timer-independent privacy, and reopen.
+    store.togglePin(imgEntry.id)
+    manager.isPaused = true
+    board.clearContents()
+    board.setString("copied during pause", forType: .string)
+    try check(manager.pollNow() == nil, "Captured during pause")
+    try check(manager.recordVoice(text: "paused voice", mode: .dictate, skill: nil,
+      targetAppBundleID: "", targetAppName: "", recognitionID: nil) == nil,
+      "Voice capture ignored pause")
+    manager.isPaused = false
+    try check(manager.pollNow() == nil, "Captured paused content after resume")
+
+    board.clearContents()
+    board.setString("password-manager fixture", forType: .string)
+    try check(manager.pollNow(frontmostOverride: ("com.agilebits.onepassword7", "1Password")) == nil,
+      "Password manager copy was stored")
+
+    for n in 1...12 {
+      board.clearContents()
+      board.setString("history test \(n)", forType: .string)
+      try check(manager.pollNow(frontmostOverride: ("com.apple.TextEdit", "TextEdit")) != nil,
+        "Capture failed for copy \(n)")
+      try check(store.entries.count <= 10, "More than ten entries stored")
+    }
+    let reopened = ClipboardStore(at: dbURL)
+    try check(reopened.entries.count == 10, "Unexpected count after restart")
+    try check(reopened.entries.map(\.plainText) == (3...12).reversed().map { "history test \($0)" },
+      "Retention did not keep the newest ten in order")
+
+    reopened.clearAll()
+    try check(reopened.entries.isEmpty, "clearAll did not empty entries")
+    let blobsAfterClear = try FileManager.default.contentsOfDirectory(
+      at: reopened.blobsDirectory, includingPropertiesForKeys: nil)
+    try check(blobsAfterClear.isEmpty, "Orphan blobs remained after clearAll: \(blobsAfterClear)")
+
+    print("PASS")
+  }
+
+  private static func makeChromiumPickle(_ pairs: [(String, String)]) -> Data {
+    var payload = Data()
+    appendUInt32(UInt32(pairs.count), to: &payload)
+    for (mime, value) in pairs {
+      appendUTF16(mime, to: &payload)
+      appendUTF16(value, to: &payload)
+    }
+    var out = Data()
+    appendUInt32(UInt32(payload.count), to: &out)
+    out.append(payload)
+    return out
+  }
+
+  private static func appendUInt32(_ value: UInt32, to data: inout Data) {
+    var le = value.littleEndian
+    withUnsafeBytes(of: &le) { data.append(contentsOf: $0) }
+  }
+
+  private static func appendUTF16(_ string: String, to data: inout Data) {
+    let units = Array(string.utf16)
+    appendUInt32(UInt32(units.count), to: &data)
+    for unit in units {
+      var le = unit.littleEndian
+      withUnsafeBytes(of: &le) { data.append(contentsOf: $0) }
+    }
+    let remainder = (units.count * 2) % 4
+    if remainder != 0 {
+      data.append(contentsOf: [UInt8](repeating: 0, count: 4 - remainder))
+    }
+  }
+
+  private static func makeLargePNG(width: Int, height: Int) -> Data {
+    let bytesPerPixel = 4
+    var pixels = [UInt8](repeating: 0, count: width * height * bytesPerPixel)
+    var state: UInt32 = 0x12345678
+    for i in stride(from: 0, to: pixels.count, by: 4) {
+      state = state &* 1664525 &+ 1013904223
+      pixels[i] = UInt8((state >> 24) & 0xff)
+      pixels[i + 1] = UInt8((state >> 16) & 0xff)
+      pixels[i + 2] = UInt8((state >> 8) & 0xff)
+      pixels[i + 3] = 255
+    }
+    let rep = NSBitmapImageRep(
+      bitmapDataPlanes: nil,
+      pixelsWide: width,
+      pixelsHigh: height,
+      bitsPerSample: 8,
+      samplesPerPixel: 4,
+      hasAlpha: true,
+      isPlanar: false,
+      colorSpaceName: .deviceRGB,
+      bytesPerRow: width * 4,
+      bitsPerPixel: 32)!
+    memcpy(rep.bitmapData, pixels, pixels.count)
+    return rep.representation(using: .png, properties: [:])!
+  }
+}

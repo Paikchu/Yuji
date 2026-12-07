@@ -154,19 +154,46 @@ import IOKit.hidsystem
     keys.restoreDefaults()
     precondition(Hotkeys(defaults: defaults).bindings == ShortcutBindings())
     let rewrite = Shortcut(modifiers: [.fn], key: 49)
+    let clipboardPreset = Shortcut(modifiers: [.fn], key: 9)
     for occupied in [false, true] {
       var old = ShortcutBindings()
       old.dictate = Shortcut(modifiers: [.rightCommand])
-      if occupied { old.translate = rewrite }
+      if occupied {
+        old.dictate = clipboardPreset
+        old.translate = rewrite
+      }
       var json = try! JSONSerialization.jsonObject(with: JSONEncoder().encode(old)) as! [String: Any]
       json.removeValue(forKey: "rewrite")
+      json.removeValue(forKey: "clipboard")
       defaults.set(try! JSONSerialization.data(withJSONObject: json), forKey: "voiceShortcuts")
       let migrated = Hotkeys(defaults: defaults).bindings
       precondition(migrated.dictate == old.dictate && migrated.translate == old.translate)
       precondition(migrated.rewrite == (occupied ? nil : rewrite))
+      precondition(migrated.clipboard == (occupied ? nil : clipboardPreset))
       precondition(try! JSONDecoder().decode(
         ShortcutBindings.self, from: JSONEncoder().encode(migrated)) == migrated)
     }
+    defaults.removeObject(forKey: "voiceShortcuts")
+    keys.restoreDefaults()
+    mod(.fn, true)
+    precondition(send(.keyDown, 9, .maskSecondaryFn))
+    mod(.fn, false)
+    precondition(send(.keyUp, 9))
+    expect([.clipboard])
+    keys.record(.voice(.translate))
+    mod(.fn, true)
+    tap(9, true)
+    mod(.fn, false)
+    precondition(keys.editor == .conflict(.voice(.translate), with: .clipboard))
+    keys.endEditing()
+    keys.clearClipboardShortcut()
+    precondition(keys.bindings.clipboard == nil)
+    mod(.fn, true)
+    tap(9, false)
+    mod(.fn, false)
+    expect([])
+    keys.restoreDefaults()
+    precondition(Hotkeys(defaults: defaults).bindings.clipboard == clipboardPreset)
     tap(0, false)
     expect([])
     defaults.removeObject(forKey: "voiceShortcuts")

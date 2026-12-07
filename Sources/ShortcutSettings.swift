@@ -10,6 +10,8 @@ struct ShortcutSettings: View {
         ShortcutRow(keys: keys, action: .voice(mode), shortcut: keys.bindings[mode])
         Divider()
       }
+      ShortcutRow(keys: keys, action: .clipboard, shortcut: keys.bindings.clipboard)
+      Divider()
       if keys.usesFn { FnKeyHint() }
       HStack {
         if let restoreConflict {
@@ -47,6 +49,7 @@ struct ShortcutRow: View {
         switch action {
         case .voice(let mode): Text(mode.title).font(.headline)
         case .skill: Text("快捷键")
+        case .clipboard: Text("剪贴板").font(.headline)
         }
         Spacer()
         if keys.editor == .recording(action) {
@@ -58,6 +61,8 @@ struct ShortcutRow: View {
             .accessibilityLabel("更改" + keys.title(action) + "快捷键")
           if case .skill(let id) = action, shortcut != nil {
             Button("移除") { keys.clearSkillShortcut(id) }
+          } else if case .clipboard = action, shortcut != nil {
+            Button("移除") { keys.clearClipboardShortcut() }
           }
         }
       }

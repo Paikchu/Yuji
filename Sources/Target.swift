@@ -70,6 +70,16 @@ private func rect(_ e: AXUIElement) -> CGRect? {
   }
 }
 
+@MainActor enum ClipboardTransaction {
+  static var onIgnoreChangeCount: ((Int) -> Void)?
+  static var onSuppressChanged: ((Bool, Int?) -> Void)?
+  static func ignore(_ changeCount: Int) { onIgnoreChangeCount?(changeCount) }
+  static func beginSuppression() { onSuppressChanged?(true, nil) }
+  static func endSuppression(board: NSPasteboard = .general) {
+    onSuppressChanged?(false, board.changeCount)
+  }
+}
+
 @MainActor private struct PasteLease {
   typealias Backup = [[(NSPasteboard.PasteboardType, Data)]]
   private let saved: Backup
@@ -84,10 +94,14 @@ private func rect(_ e: AXUIElement) -> CGRect? {
       return nil
     }
     version = board.changeCount
+    ClipboardTransaction.ignore(version)
   }
   func restore() {
     let board = NSPasteboard.general
-    if board.changeCount == version { Self.restore(saved, to: board) }
+    if board.changeCount == version {
+      Self.restore(saved, to: board)
+      ClipboardTransaction.ignore(board.changeCount)
+    }
   }
 
   static func backup(_ board: NSPasteboard) -> Backup {
@@ -214,7 +228,11 @@ enum DraftDelivery {
     try Task.checkCancellation()
     if let selection, clipboard.changeCount != selection.clipboardVersion { return .clipboardChanged }
     clipboard.clearContents()
-    return clipboard.setString(text, forType: .string) ? .copied : .copyFailed
+    let copied = clipboard.setString(text, forType: .string)
+    if copied && clipboard === NSPasteboard.general {
+      ClipboardTransaction.ignore(clipboard.changeCount)
+    }
+    return copied ? .copied : .copyFailed
   }
 }
 
@@ -257,6 +275,8 @@ struct EditTarget {
     guard NSWorkspace.shared.frontmostApplication?.processIdentifier == app.processIdentifier,
       !IsSecureEventInputEnabled() else { return nil }
     let board = NSPasteboard.general
+    ClipboardTransaction.beginSuppression()
+    defer { ClipboardTransaction.endSuppression(board: board) }
     let version = board.changeCount
     let saved = PasteLease.backup(board)
     guard board.changeCount == version else { return nil }

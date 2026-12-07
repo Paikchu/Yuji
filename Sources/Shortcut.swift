@@ -59,6 +59,7 @@ enum ShortcutModifier: UInt16, Codable, CaseIterable {
 enum ShortcutAction: Equatable {
   case voice(VoiceMode)
   case skill(UUID)
+  case clipboard
 }
 
 struct Shortcut: Codable, Hashable {
@@ -144,9 +145,11 @@ struct ShortcutBindings: Codable, Equatable {
   var dictate = Shortcut(modifiers: [.fn])
   var translate = Shortcut(modifiers: [.fn, .leftShift])
   var rewrite: Shortcut? = Self.defaultRewrite
+  var clipboard: Shortcut? = Self.defaultClipboard
   private static let defaultRewrite = Shortcut(modifiers: [.fn], key: UInt16(kVK_Space))
+  private static let defaultClipboard = Shortcut(modifiers: [.fn], key: UInt16(kVK_ANSI_V))
 
-  private enum CodingKeys: String, CodingKey { case dictate, translate, rewrite }
+  private enum CodingKeys: String, CodingKey { case dictate, translate, rewrite, clipboard }
 
   init() {}
 
@@ -159,6 +162,13 @@ struct ShortcutBindings: Codable, Equatable {
     } else if Self.defaultRewrite == dictate || Self.defaultRewrite == translate {
       rewrite = nil
     }
+    if values.contains(.clipboard) {
+      clipboard = try values.decodeIfPresent(Shortcut.self, forKey: .clipboard)
+    } else if Self.defaultClipboard == dictate || Self.defaultClipboard == translate
+      || Self.defaultClipboard == rewrite
+    {
+      clipboard = nil
+    }
   }
 
   func encode(to encoder: Encoder) throws {
@@ -166,6 +176,7 @@ struct ShortcutBindings: Codable, Equatable {
     try values.encode(dictate, forKey: .dictate)
     try values.encode(translate, forKey: .translate)
     try values.encode(rewrite, forKey: .rewrite)
+    try values.encode(clipboard, forKey: .clipboard)
   }
 
   subscript(mode: VoiceMode) -> Shortcut? {

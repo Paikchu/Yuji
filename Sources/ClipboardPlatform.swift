@@ -1,0 +1,655 @@
+import AppKit
+import Foundation
+import ImageIO
+import UniformTypeIdentifiers
+
+enum ClipboardOriginKind: String, Codable {
+  case voice
+  case system
+}
+
+enum ClipboardContentKind: String, Codable {
+  case text
+  case richText
+  case html
+  case image
+  case file
+  case link
+  case platformObject
+}
+
+struct CapturedRepresentation: Equatable {
+  let itemIndex: Int
+  let typeOrder: Int
+  let uti: String
+  let data: Data
+}
+
+struct PlatformAnalysis: Equatable {
+  let platformID: String
+  let platformName: String
+  let sourceBundleID: String
+  let sourceAppName: String
+  let sourceURL: String?
+  let contentKind: ClipboardContentKind
+  let formatLabel: String
+  let formatTags: [String]
+  let customMimeTypes: [String]
+  let plainText: String
+  let previewTitle: String
+  let imageWidth: Int?
+  let imageHeight: Int?
+}
+
+enum ChromiumPickleParser {
+  static func parse(_ data: Data) -> [(mime: String, value: String)] {
+    guard data.count >= 8 else { return [] }
+    let payloadSize = readUInt32(data, at: 0)
+    guard payloadSize >= 4, Int(payloadSize) <= data.count - 4 else { return [] }
+    let limit = 4 + Int(payloadSize)
+    let rawCount = readUInt32(data, at: 4)
+    let entryCount = Int(min(rawCount, 64))
+    var offset = 8
+    var results: [(String, String)] = []
+    results.reserveCapacity(entryCount)
+
+    for _ in 0..<entryCount {
+      guard let (mime, nextOffset) = readUTF16String(data, at: offset, limit: limit, maxChars: 256) else {
+        break
+      }
+      offset = nextOffset
+      guard let (value, afterValue) = readUTF16String(data, at: offset, limit: limit, maxChars: 4096) else {
+        break
+      }
+      offset = afterValue
+      if !mime.isEmpty {
+        results.append((mime, value))
+      }
+    }
+    return results
+  }
+
+  private static func readUInt32(_ data: Data, at offset: Int) -> UInt32 {
+    guard offset >= 0, offset + 4 <= data.count else { return 0 }
+    return data.withUnsafeBytes { raw in
+      let ptr = raw.baseAddress!.advanced(by: offset)
+      var value: UInt32 = 0
+      memcpy(&value, ptr, 4)
+      return UInt32(littleEndian: value)
+    }
+  }
+
+  private static func readUTF16String(
+    _ data: Data, at offset: Int, limit: Int, maxChars: Int
+  ) -> (String, Int)? {
+    guard offset + 4 <= limit else { return nil }
+    let codeUnits = Int(readUInt32(data, at: offset))
+    let bodyStart = offset + 4
+    guard codeUnits >= 0, codeUnits <= (limit - bodyStart) / 2 else { return nil }
+    let byteCount = codeUnits * 2
+    let alignedBytes = (byteCount + 3) & ~3
+    let nextOffset = bodyStart + alignedBytes
+    guard nextOffset <= limit else { return nil }
+
+    let readUnits = min(codeUnits, maxChars)
+    let slice = data.subdata(in: bodyStart..<(bodyStart + readUnits * 2))
+    let decoded = String(data: slice, encoding: .utf16LittleEndian) ?? ""
+    return (decoded, nextOffset)
+  }
+}
+
+enum ClipboardPlatformDetector {
+  static let ignoredPasteboardTypes: Set<String> = [
+    "org.nspasteboard.ConcealedType",
+    "org.nspasteboard.TransientType",
+    "com.agilebits.onepassword",
+    "de.petermaurer.TransientPasteboardType",
+    "com.typeit4me.clipping",
+    "Pasteboard generator type",
+    "net.antelle.keeweb",
+  ]
+
+  static let skippedRepresentationTypes: Set<String> = [
+    "com.apple.pasteboard.promised-file-content-type",
+    "com.apple.pasteboard.promised-file-url",
+    "com.apple.NSFilePromiseItemMetaData",
+    "NSFilesPromisePboardType",
+    "com.apple.pasteboard.pasteboard-type-ignore",
+    "com.apple.finder.noderef",
+  ]
+
+  private static let htmlTagRegex = try! NSRegularExpression(pattern: #"<[^>]+>"#, options: [])
+  private static let whitespaceCollapseRegex = try! NSRegularExpression(pattern: #"\s+"#, options: [])
+
+  private static let knownBundles: [String: (id: String, name: String)] = [
+    "com.tencent.xinWeChat": ("wechat", "微信"),
+    "com.tencent.WeWorkMac": ("wecom", "企业微信"),
+    "com.electron.lark": ("feishu", "飞书"),
+    "com.bytedance.feishu": ("feishu", "飞书"),
+    "com.larksuite.lark": ("feishu", "Lark"),
+    "com.alibaba.DingTalkMac": ("dingtalk", "钉钉"),
+    "notion.id": ("notion", "Notion"),
+    "com.figma.Desktop": ("figma", "Figma"),
+    "com.microsoft.VSCode": ("vscode", "VS Code"),
+    "com.microsoft.VSCodeInsiders": ("vscode", "VS Code Insiders"),
+    "com.todesktop.230313mzl4w4u92": ("cursor", "Cursor"),
+    "com.exafunction.windsurf": ("windsurf", "Windsurf"),
+    "com.apple.dt.Xcode": ("xcode", "Xcode"),
+    "com.openai.codex": ("codex", "Codex"),
+    "com.microsoft.Word": ("word", "Microsoft Word"),
+    "com.microsoft.Excel": ("excel", "Microsoft Excel"),
+    "com.microsoft.Powerpoint": ("powerpoint", "Microsoft PowerPoint"),
+    "com.kingsoft.wpsoffice.mac": ("wps", "WPS Office"),
+    "com.apple.Notes": ("notes", "备忘录"),
+    "com.apple.mail": ("mail", "邮件"),
+    "com.apple.MobileSMS": ("messages", "信息"),
+    "com.apple.finder": ("finder", "访达"),
+    "com.apple.Safari": ("safari", "Safari"),
+    "com.google.Chrome": ("chrome", "Chrome"),
+    "company.thebrowser.Browser": ("arc", "Arc"),
+    "com.microsoft.edgemac": ("edge", "Edge"),
+    "org.mozilla.firefox": ("firefox", "Firefox"),
+    "com.brave.Browser": ("brave", "Brave"),
+    "com.tinyspeck.slackmacgap": ("slack", "Slack"),
+    "ru.keepcoder.Telegram": ("telegram", "Telegram"),
+    "md.obsidian": ("obsidian", "Obsidian"),
+    "com.apple.Terminal": ("terminal", "终端"),
+    "com.googlecode.iterm2": ("iterm2", "iTerm2"),
+    "com.mitchellh.ghostty": ("ghostty", "Ghostty"),
+    "dev.warp.Warp-Stable": ("warp", "Warp"),
+    "com.apple.iWork.Keynote": ("keynote", "Keynote"),
+    "com.apple.iWork.Pages": ("pages", "Pages"),
+    "com.apple.iWork.Numbers": ("numbers", "Numbers"),
+    "com.apple.TextEdit": ("textedit", "文本编辑"),
+    "com.apple.Preview": ("preview", "预览"),
+    "local.yuji.voice": ("yuji", "语记"),
+  ]
+
+  static func shouldIgnorePasteboard(_ types: [String]) -> Bool {
+    types.contains { ignoredPasteboardTypes.contains($0) }
+  }
+
+  static func analyze(
+    items: [[CapturedRepresentation]],
+    frontmostBundleID: String,
+    frontmostAppName: String,
+    windowTitle: String? = nil
+  ) -> PlatformAnalysis {
+    let flat = items.flatMap { $0 }
+
+    let nspSource = firstString(for: "org.nspasteboard.source", in: flat)?
+      .trimmingCharacters(in: .whitespacesAndNewlines)
+    let effectiveBundleID: String
+    if let nspSource, !nspSource.isEmpty,
+      nspSource != "local.yuji.voice" || frontmostBundleID == "local.yuji.voice"
+    {
+      effectiveBundleID = nspSource
+    } else {
+      effectiveBundleID = frontmostBundleID
+    }
+
+    let resolvedAppName = resolveAppName(
+      bundleID: effectiveBundleID,
+      frontmostBundleID: frontmostBundleID,
+      frontmostAppName: frontmostAppName)
+
+    let sourceURL = extractSourceURL(from: flat)
+    let customEntries = flat
+      .filter { $0.uti == "org.chromium.web-custom-data" }
+      .flatMap { ChromiumPickleParser.parse($0.data) }
+    var customMimeTypes: [String] = []
+    for entry in customEntries where !customMimeTypes.contains(entry.mime) {
+      customMimeTypes.append(entry.mime)
+    }
+
+    let htmlSnippet = firstData(forAny: ["public.html", "Apple HTML pasteboard type"], in: flat)
+      .flatMap { String(data: $0.prefix(65_536), encoding: .utf8) } ?? ""
+
+    var platformID = ""
+    var platformName = ""
+    var formatOverride: String?
+
+    let mimesLower = customMimeTypes.map { $0.lowercased() }
+    let utis = flat.map(\.uti)
+    let htmlLower = htmlSnippet.lowercased()
+
+    // 1. Payload-level platform signatures
+    if htmlSnippet.contains("<!--(figmeta)") || htmlSnippet.contains("<!--(figma)")
+      || mimesLower.contains(where: { $0.contains("figma") })
+    {
+      platformID = "figma"
+      platformName = "Figma"
+      formatOverride = "Figma 图层"
+    } else if mimesLower.contains(where: { $0.contains("notion") }) {
+      platformID = "notion"
+      platformName = "Notion"
+      formatOverride = "Notion 块"
+    } else if htmlLower.contains("data-lark-record") || htmlLower.contains("lark-record-data")
+      || mimesLower.contains(where: { $0.contains("lark") || $0.contains("feishu") })
+    {
+      platformID = "feishu"
+      platformName = "飞书"
+      formatOverride = "飞书格式"
+    } else if mimesLower.contains(where: { $0.contains("google-docs") })
+      || htmlLower.contains("docs-internal-guid-")
+    {
+      platformID = "google-docs"
+      platformName = "Google Docs"
+      formatOverride = "Google 文档"
+    } else if mimesLower.contains(where: { $0.contains("google-sheets") })
+      || htmlLower.contains("data-sheets-")
+    {
+      platformID = "google-sheets"
+      platformName = "Google Sheets"
+      formatOverride = "Google 表格"
+    } else if mimesLower.contains(where: { $0.contains("google-slides") }) {
+      platformID = "google-slides"
+      platformName = "Google Slides"
+      formatOverride = "Google 幻灯片"
+    } else if htmlLower.contains("data-lake") || htmlLower.contains("lake-content")
+      || mimesLower.contains(where: { $0.contains("yuque") || $0.contains("lake") })
+    {
+      platformID = "yuque"
+      platformName = "语雀"
+      formatOverride = "语雀格式"
+    } else if mimesLower.contains(where: { $0.contains("excalidraw") }) {
+      platformID = "excalidraw"
+      platformName = "Excalidraw"
+      formatOverride = "Excalidraw 图形"
+    } else if mimesLower.contains(where: { $0.contains("miro") }) {
+      platformID = "miro"
+      platformName = "Miro"
+      formatOverride = "Miro 画板"
+    } else if mimesLower.contains(where: { $0.contains("vscode-editor-data") }) {
+      formatOverride = "代码格式"
+    } else if utis.contains(where: { $0.hasPrefix("com.microsoft.Word") }) {
+      platformID = "word"
+      platformName = "Microsoft Word"
+      formatOverride = "Word 格式"
+    } else if utis.contains(where: { $0.hasPrefix("com.microsoft.Excel") }) {
+      platformID = "excel"
+      platformName = "Microsoft Excel"
+      formatOverride = "Excel 表格"
+    } else if utis.contains(where: { $0.hasPrefix("com.microsoft.Powerpoint") }) {
+      platformID = "powerpoint"
+      platformName = "Microsoft PowerPoint"
+      formatOverride = "PPT 幻灯片"
+    } else if utis.contains(where: { $0.hasPrefix("com.microsoft.Art.GVML") })
+      || htmlLower.contains("urn:schemas-microsoft-com:office")
+    {
+      formatOverride = "Office 格式"
+    } else if utis.contains("com.apple.notes.richtext") {
+      platformID = "notes"
+      platformName = "备忘录"
+      formatOverride = "备忘录富文本"
+    } else if utis.contains(where: { $0.hasPrefix("com.apple.iWork.Keynote") }) {
+      platformID = "keynote"
+      platformName = "Keynote"
+      formatOverride = "Keynote 格式"
+    } else if utis.contains(where: { $0.hasPrefix("com.apple.iWork.Pages") }) {
+      platformID = "pages"
+      platformName = "Pages"
+      formatOverride = "Pages 格式"
+    } else if utis.contains(where: { $0.hasPrefix("com.apple.iWork.Numbers") }) {
+      platformID = "numbers"
+      platformName = "Numbers"
+      formatOverride = "Numbers 表格"
+    }
+
+    // 2. URL host + path mapping
+    if platformID.isEmpty, let sourceURL, let mapped = mapWebPlatform(urlString: sourceURL) {
+      platformID = mapped.id
+      platformName = mapped.name
+    }
+
+    // 3. Desktop bundle ID mapping
+    if platformID.isEmpty {
+      if let mapped = knownBundles[effectiveBundleID] {
+        platformID = mapped.id
+        platformName = mapped.name
+      } else {
+        platformID = effectiveBundleID.isEmpty ? "unknown" : effectiveBundleID
+        platformName = resolvedAppName.isEmpty ? "未知应用" : resolvedAppName
+      }
+    }
+
+    // 4. Determine contentKind, plainText, imageDimensions, formatLabel & tags
+    let fileURLs = extractFileURLs(from: flat)
+    let hasImageUTI = utis.contains(where: isImageUTI)
+    let hasRTF = utis.contains(where: { $0 == "public.rtf" || $0 == "com.apple.flat-rtfd" })
+    let hasHTML = utis.contains(where: { $0 == "public.html" || $0 == "Apple HTML pasteboard type" })
+    let hasCustomPlatformUTI = !customMimeTypes.isEmpty || utis.contains(where: isPlatformCustomUTI)
+
+    let rawPlainText = extractPlainText(from: flat)
+    let imageDims = hasImageUTI ? extractImageDimensions(from: flat) : nil
+
+    let contentKind: ClipboardContentKind
+    if !fileURLs.isEmpty {
+      contentKind = .file
+    } else if hasImageUTI && (rawPlainText?.isEmpty != false) {
+      contentKind = .image
+    } else if let rawPlainText, let url = URL(string: rawPlainText.trimmingCharacters(in: .whitespacesAndNewlines)),
+      let scheme = url.scheme?.lowercased(), ["http", "https"].contains(scheme),
+      !rawPlainText.contains("\n"), !hasRTF, !hasCustomPlatformUTI,
+      utis.contains("public.url") || !hasHTML
+    {
+      contentKind = .link
+    } else if hasCustomPlatformUTI && rawPlainText == nil && !hasRTF && !hasHTML {
+      contentKind = .platformObject
+    } else if hasRTF {
+      contentKind = .richText
+    } else if hasHTML {
+      contentKind = .html
+    } else if hasCustomPlatformUTI {
+      contentKind = .platformObject
+    } else {
+      contentKind = .text
+    }
+
+    let plainText: String
+    if let rawPlainText, !rawPlainText.isEmpty {
+      plainText = rawPlainText
+    } else if !fileURLs.isEmpty {
+      plainText = fileURLs.map(\.lastPathComponent).joined(separator: "\n")
+    } else if !htmlSnippet.isEmpty {
+      plainText = stripHTML(htmlSnippet)
+    } else if contentKind == .image {
+      if let dims = imageDims {
+        plainText = "图片 \(dims.width) × \(dims.height)"
+      } else {
+        plainText = "图片"
+      }
+    } else if let sourceURL, !sourceURL.isEmpty {
+      plainText = sourceURL
+    } else {
+      plainText = "\(platformName) 原生对象"
+    }
+
+    let formatLabel: String
+    if let formatOverride {
+      formatLabel = formatOverride
+    } else {
+      switch contentKind {
+      case .file:
+        formatLabel = fileURLs.count > 1 ? "\(fileURLs.count) 个文件" : "文件"
+      case .image:
+        if let dims = imageDims {
+          formatLabel = "图片 \(dims.width)×\(dims.height)"
+        } else {
+          formatLabel = "图片"
+        }
+      case .link:
+        formatLabel = "链接"
+      case .richText:
+        formatLabel = "富文本"
+      case .html:
+        formatLabel = "HTML 富文本"
+      case .platformObject:
+        formatLabel = "\(platformName) 格式"
+      case .text:
+        formatLabel = "纯文本"
+      }
+    }
+
+    var tags: [String] = []
+    func addTag(_ tag: String) {
+      if !tag.isEmpty && !tags.contains(tag) { tags.append(tag) }
+    }
+    if let formatOverride { addTag(formatOverride) }
+    if !customMimeTypes.isEmpty { addTag("Web 自定义格式") }
+    if utis.contains("com.apple.flat-rtfd") { addTag("RTFD") }
+    else if utis.contains("public.rtf") { addTag("RTF") }
+    if hasHTML { addTag("HTML") }
+    if hasImageUTI { addTag("图片") }
+    if !fileURLs.isEmpty { addTag("文件") }
+    if contentKind == .link { addTag("URL") }
+    if tags.isEmpty { addTag("纯文本") }
+
+    let previewTitle = makePreviewTitle(from: plainText, fallback: formatLabel)
+
+    return PlatformAnalysis(
+      platformID: platformID,
+      platformName: platformName,
+      sourceBundleID: effectiveBundleID,
+      sourceAppName: resolvedAppName,
+      sourceURL: sourceURL,
+      contentKind: contentKind,
+      formatLabel: formatLabel,
+      formatTags: tags,
+      customMimeTypes: customMimeTypes,
+      plainText: plainText,
+      previewTitle: previewTitle,
+      imageWidth: imageDims?.width,
+      imageHeight: imageDims?.height
+    )
+  }
+
+  static func humanReadableUTI(_ uti: String) -> String {
+    switch uti {
+    case "public.utf8-plain-text": return "UTF-8 纯文本"
+    case "public.utf16-plain-text": return "UTF-16 文本"
+    case "NSStringPboardType": return "NSString 文本"
+    case "public.html": return "HTML 富文本"
+    case "Apple HTML pasteboard type": return "Apple HTML"
+    case "public.rtf": return "RTF 富文本"
+    case "com.apple.flat-rtfd": return "RTFD 富文本文档"
+    case "com.apple.webarchive": return "WebArchive 网页归档"
+    case "org.chromium.web-custom-data": return "Chromium 平台自定义数据"
+    case "org.chromium.source-url": return "Chromium 来源 URL"
+    case "org.nspasteboard.source": return "来源应用标识"
+    case "public.png": return "PNG 图片"
+    case "public.tiff": return "TIFF 图片"
+    case "public.jpeg": return "JPEG 图片"
+    case "com.compuserve.gif": return "GIF 动图"
+    case "com.adobe.pdf": return "PDF 文档"
+    case "public.file-url": return "文件 URL"
+    case "NSFilenamesPboardType": return "文件路径列表"
+    case "public.url": return "网页链接"
+    case "com.apple.notes.richtext": return "Apple 备忘录富文本"
+    default:
+      if uti.hasPrefix("com.microsoft.Word") { return "Word 原生格式 (\(uti))" }
+      if uti.hasPrefix("com.microsoft.Excel") { return "Excel 原生格式 (\(uti))" }
+      if uti.hasPrefix("com.microsoft.Powerpoint") { return "PowerPoint 原生格式 (\(uti))" }
+      if uti.hasPrefix("com.apple.iWork.") { return "iWork 原生格式 (\(uti))" }
+      return uti
+    }
+  }
+
+  static func makePreviewTitle(from text: String, fallback: String) -> String {
+    let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard !trimmed.isEmpty else { return fallback }
+    let singleLine = whitespaceCollapseRegex.stringByReplacingMatches(
+      in: trimmed,
+      range: NSRange(trimmed.startIndex..., in: trimmed),
+      withTemplate: " ")
+    if singleLine.count <= 120 { return singleLine }
+    return String(singleLine.prefix(120)) + "…"
+  }
+
+  private static func resolveAppName(
+    bundleID: String, frontmostBundleID: String, frontmostAppName: String
+  ) -> String {
+    if let known = knownBundles[bundleID] { return known.name }
+    if bundleID == frontmostBundleID && !frontmostAppName.isEmpty { return frontmostAppName }
+    if !bundleID.isEmpty,
+      let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID),
+      let bundle = Bundle(url: url),
+      let display = (bundle.localizedInfoDictionary?["CFBundleDisplayName"] as? String)
+        ?? (bundle.localizedInfoDictionary?["CFBundleName"] as? String)
+        ?? (bundle.infoDictionary?["CFBundleDisplayName"] as? String)
+        ?? (bundle.infoDictionary?["CFBundleName"] as? String)
+    {
+      return display
+    }
+    return frontmostAppName.isEmpty ? bundleID : frontmostAppName
+  }
+
+  private static func mapWebPlatform(urlString: String) -> (id: String, name: String)? {
+    guard let url = URL(string: urlString), let host = url.host?.lowercased() else { return nil }
+    let path = url.path.lowercased()
+
+    if host.contains("feishu.cn") || host.contains("larkoffice.com") || host.contains("larksuite.com") {
+      return ("feishu", "飞书")
+    }
+    if host.contains("notion.so") || host.contains("notion.site") {
+      return ("notion", "Notion")
+    }
+    if host.contains("figma.com") {
+      return ("figma", "Figma")
+    }
+    if host == "docs.google.com" {
+      if path.contains("/spreadsheets") { return ("google-sheets", "Google Sheets") }
+      if path.contains("/presentation") { return ("google-slides", "Google Slides") }
+      return ("google-docs", "Google Docs")
+    }
+    if host.contains("yuque.com") { return ("yuque", "语雀") }
+    if host.contains("docs.qq.com") { return ("tencent-docs", "腾讯文档") }
+    if host.contains("shimo.im") { return ("shimo", "石墨文档") }
+    if host.contains("kdocs.cn") || host.contains("wps.cn") { return ("kdocs", "金山文档") }
+    if host == "mp.weixin.qq.com" { return ("wechat-mp", "微信公众号") }
+    if host.contains("github.com") { return ("github", "GitHub") }
+    if host.contains("gitlab.com") { return ("gitlab", "GitLab") }
+    if host.contains("linear.app") { return ("linear", "Linear") }
+    if host.contains("slack.com") { return ("slack", "Slack") }
+    if host.contains("discord.com") { return ("discord", "Discord") }
+    if host == "x.com" || host.hasSuffix(".x.com") || host == "twitter.com" || host.hasSuffix(".twitter.com") {
+      return ("x", "X")
+    }
+    if host.contains("xiaohongshu.com") { return ("xiaohongshu", "小红书") }
+    if host.contains("zhihu.com") { return ("zhihu", "知乎") }
+    if host.contains("bilibili.com") { return ("bilibili", "哔哩哔哩") }
+    if host.contains("chatgpt.com") || host.contains("chat.openai.com") { return ("chatgpt", "ChatGPT") }
+    if host.contains("claude.ai") { return ("claude", "Claude") }
+    if host.contains("gemini.google.com") { return ("gemini", "Gemini") }
+    if host.contains("airtable.com") { return ("airtable", "Airtable") }
+    if host.contains("miro.com") { return ("miro", "Miro") }
+    if host.contains("atlassian.net") { return ("atlassian", "Atlassian") }
+
+    let cleanHost = host.hasPrefix("www.") ? String(host.dropFirst(4)) : host
+    return cleanHost.isEmpty ? nil : (cleanHost, cleanHost)
+  }
+
+  private static func extractSourceURL(from reps: [CapturedRepresentation]) -> String? {
+    if let chromiumURL = firstString(for: "org.chromium.source-url", in: reps)?
+      .trimmingCharacters(in: .whitespacesAndNewlines),
+      !chromiumURL.isEmpty
+    {
+      return chromiumURL
+    }
+    if let webArchive = firstData(forAny: ["com.apple.webarchive"], in: reps),
+      let plist = try? PropertyListSerialization.propertyList(from: webArchive, format: nil) as? [String: Any],
+      let mainResource = plist["WebMainResource"] as? [String: Any],
+      let url = mainResource["WebResourceURL"] as? String,
+      !url.isEmpty
+    {
+      return url
+    }
+    if let urlTitles = firstData(forAny: ["WebURLsWithTitlesPboardType"], in: reps),
+      let plist = try? PropertyListSerialization.propertyList(from: urlTitles, format: nil) as? [Any],
+      let urls = plist.first as? [String],
+      let first = urls.first, !first.isEmpty
+    {
+      return first
+    }
+    if let rawURL = firstString(for: "public.url", in: reps)?
+      .trimmingCharacters(in: .whitespacesAndNewlines),
+      let parsed = URL(string: rawURL),
+      let scheme = parsed.scheme?.lowercased(),
+      scheme == "http" || scheme == "https"
+    {
+      return rawURL
+    }
+    return nil
+  }
+
+  private static func extractPlainText(from reps: [CapturedRepresentation]) -> String? {
+    for uti in ["public.utf8-plain-text", "NSStringPboardType"] {
+      if let text = firstString(for: uti, in: reps), !text.isEmpty { return text }
+    }
+    if let data = firstData(forAny: ["public.utf16-plain-text"], in: reps),
+      let text = String(data: data, encoding: .utf16LittleEndian) ?? String(data: data, encoding: .utf16),
+      !text.isEmpty
+    {
+      return text
+    }
+    return nil
+  }
+
+  static func extractFileURLs(from reps: [CapturedRepresentation]) -> [URL] {
+    var urls: [URL] = []
+    for rep in reps where rep.uti == "public.file-url" {
+      guard let raw = String(data: rep.data, encoding: .utf8)?
+        .trimmingCharacters(in: .whitespacesAndNewlines),
+        !raw.isEmpty,
+        let url = URL(string: raw)
+      else { continue }
+      let resolved = url.standardizedFileURL
+      if !urls.contains(resolved) { urls.append(resolved) }
+    }
+    if urls.isEmpty, let data = firstData(forAny: ["NSFilenamesPboardType"], in: reps),
+      let paths = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String]
+    {
+      for path in paths where !path.isEmpty {
+        let url = URL(fileURLWithPath: path)
+        if !urls.contains(url) { urls.append(url) }
+      }
+    }
+    return urls
+  }
+
+  private static func extractImageDimensions(from reps: [CapturedRepresentation]) -> (width: Int, height: Int)? {
+    for uti in ["public.png", "public.jpeg", "public.tiff", "com.compuserve.gif", "org.webmproject.webp", "public.heic"] {
+      guard let data = firstData(forAny: [uti], in: reps) else { continue }
+      if let source = CGImageSourceCreateWithData(data as CFData, nil),
+        let props = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+        let w = props[kCGImagePropertyPixelWidth] as? Int,
+        let h = props[kCGImagePropertyPixelHeight] as? Int,
+        w > 0, h > 0
+      {
+        return (w, h)
+      }
+    }
+    return nil
+  }
+
+  private static func stripHTML(_ html: String) -> String {
+    let range = NSRange(html.startIndex..., in: html)
+    let noTags = htmlTagRegex.stringByReplacingMatches(in: html, range: range, withTemplate: " ")
+    let decoded = noTags
+      .replacingOccurrences(of: "&nbsp;", with: " ")
+      .replacingOccurrences(of: "&amp;", with: "&")
+      .replacingOccurrences(of: "&lt;", with: "<")
+      .replacingOccurrences(of: "&gt;", with: ">")
+      .replacingOccurrences(of: "&quot;", with: "\"")
+      .replacingOccurrences(of: "&#39;", with: "'")
+    let trimmed = decoded.trimmingCharacters(in: .whitespacesAndNewlines)
+    return whitespaceCollapseRegex.stringByReplacingMatches(
+      in: trimmed,
+      range: NSRange(trimmed.startIndex..., in: trimmed),
+      withTemplate: " ")
+  }
+
+  static func isImageUTI(_ uti: String) -> Bool {
+    ["public.png", "public.tiff", "public.jpeg", "com.compuserve.gif", "org.webmproject.webp", "public.heic"].contains(uti)
+  }
+
+  private static func isPlatformCustomUTI(_ uti: String) -> Bool {
+    uti.hasPrefix("com.microsoft.")
+      || uti.hasPrefix("com.apple.iWork.")
+      || uti == "com.apple.notes.richtext"
+      || uti == "com.apple.webarchive"
+      || uti == "org.chromium.web-custom-data"
+  }
+
+  private static func firstString(for uti: String, in reps: [CapturedRepresentation]) -> String? {
+    guard let data = reps.first(where: { $0.uti == uti })?.data else { return nil }
+    return String(data: data, encoding: .utf8)
+  }
+
+  private static func firstData(forAny utis: [String], in reps: [CapturedRepresentation]) -> Data? {
+    for uti in utis {
+      if let data = reps.first(where: { $0.uti == uti })?.data { return data }
+    }
+    return nil
+  }
+}

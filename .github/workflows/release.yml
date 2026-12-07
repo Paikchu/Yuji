@@ -70,6 +70,7 @@ jobs:
           swiftc Sources/ArabicNumerals.swift Verification/ArabicNumeralsChecks.swift -o "$RUNNER_TEMP/numeral-checks"
           "$RUNNER_TEMP/numeral-checks"
           python3 -B benchmark/Fidelity/run.py verify
+          ./script/check_clipboard.sh
       - name: Load Developer ID signing identity
         env:
           YUJI_DEVELOPER_ID_P12: ${{ secrets.YUJI_DEVELOPER_ID_P12 }}

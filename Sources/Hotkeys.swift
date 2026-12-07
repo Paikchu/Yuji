@@ -45,6 +45,9 @@ import IOKit.hidsystem
       defaults.data(forKey: preference).flatMap {
         try? JSONDecoder().decode(ShortcutBindings.self, from: $0)
       } ?? ShortcutBindings()
+    if let clipboard = bindings.clipboard, skills.skills.contains(where: { $0.shortcut == clipboard }) {
+      bindings.clipboard = nil
+    }
     skillChanges = skills.$skills.sink { [weak self] in self?.register(skills: $0) }
   }
 
@@ -56,6 +59,7 @@ import IOKit.hidsystem
     for mode in VoiceMode.allCases {
       if let shortcut = bindings[mode] { routes[shortcut] = .voice(mode) }
     }
+    if let shortcut = bindings.clipboard { routes[shortcut] = .clipboard }
     registeredKeys = Set(routes.keys.compactMap(\.key))
     usesFn = routes.keys.contains { $0.modifiers.contains(.fn) }
   }
@@ -64,6 +68,7 @@ import IOKit.hidsystem
     switch action {
     case .voice(let mode): mode.title
     case .skill(let id): skills[id]?.name ?? "技能"
+    case .clipboard: "剪贴板"
     }
   }
 
@@ -73,6 +78,13 @@ import IOKit.hidsystem
       skill.shortcut = nil
       skills.save(skill)
     }
+  }
+
+  func clearClipboardShortcut() {
+    endEditing()
+    var next = bindings
+    next.clipboard = nil
+    update(next)
   }
 
   func record(_ mode: ShortcutAction) {
@@ -114,6 +126,9 @@ import IOKit.hidsystem
         return skill.name
       }
     }
+    if let key = presets.clipboard, let skill = skills.skills.first(where: { $0.shortcut == key }) {
+      return skill.name
+    }
     update(presets)
     return nil
   }
@@ -129,6 +144,10 @@ import IOKit.hidsystem
         skill.shortcut = shortcut
         skills.save(skill)
       }
+    case .clipboard:
+      var next = bindings
+      next.clipboard = shortcut
+      update(next)
     }
   }
 

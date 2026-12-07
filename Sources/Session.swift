@@ -48,6 +48,8 @@ private enum CapturePurpose {
 @MainActor final class VoiceApp: NSObject, NSApplicationDelegate, ObservableObject {
   let speech = SpeechEngine(), writer = Writer(), keys = Hotkeys(), mic = Microphone()
   private(set) lazy var lexicon = Lexicon()
+  private(set) lazy var clipboard = ClipboardManager()
+  lazy var clipboardPanel = ClipboardPanelController(manager: clipboard)
   lazy var overlay = VoiceOverlay()
   lazy var ui = Windows(owner: self)
   let modelSettings = ModelSettings()
@@ -87,11 +89,13 @@ private enum CapturePurpose {
     let dictate = item("", #selector(menuDictate))
     let translate = item("", #selector(menuTranslate))
     let rewrite = item("", #selector(menuRewrite))
+    let clipboardItem = item("", #selector(menuClipboard))
     keys.bindingsChanged = { [weak keys] in
       guard let keys else { return }
       dictate.title = "开始听写　" + keys.bindings.dictate.title
       translate.title = "自动翻译　" + keys.bindings.translate.title
       rewrite.title = "语音改写" + (keys.bindings.rewrite.map { "　" + $0.title } ?? "")
+      clipboardItem.title = "剪贴板" + (keys.bindings.clipboard.map { "　" + $0.title } ?? "")
     }
     keys.bindingsChanged()
     menu.addItem(.separator())
@@ -101,9 +105,27 @@ private enum CapturePurpose {
     item("检查更新", #selector(checkForUpdates))
     item("退出语记", #selector(quit))
     status.menu = menu
+    ClipboardTransaction.onIgnoreChangeCount = { [weak clipboard] count in
+      clipboard?.ignoreChangeCount(count)
+    }
+    ClipboardTransaction.onSuppressChanged = { [weak clipboard] suppressed, count in
+      clipboard?.setSuppressed(suppressed, currentChangeCount: count)
+    }
+    lexicon.onCorrection = { [weak clipboard] recordID, corrected in
+      clipboard?.updateVoiceEntry(recognitionID: recordID, text: corrected)
+    }
+    clipboard.onNotice = { [weak self] message in
+      self?.overlay.showNotice(message)
+    }
+    clipboard.startMonitoring()
     keys.toggle = { [weak self] action in self?.trigger(action) }
     keys.cancel = { [weak self] in
-      guard let self, self.busy, !self.modelSettings.running else { return false }
+      guard let self else { return false }
+      if self.clipboardPanel.isVisible {
+        self.clipboardPanel.close(restoreFocus: true)
+        return true
+      }
+      guard self.busy, !self.modelSettings.running else { return false }
       self.cancel()
       return true
     }
@@ -147,6 +169,8 @@ private enum CapturePurpose {
   }
   func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
     edits.finish()
+    clipboard.stopMonitoring()
+    clipboardPanel.close(restoreFocus: false)
     selectionTask?.cancel()
     renderTask?.cancel()
     cancelCapture()
@@ -222,6 +246,7 @@ private enum CapturePurpose {
   @objc func menuDictate() { toggle(.dictate) }
   @objc func menuTranslate() { toggle(.translate) }
   @objc func menuRewrite() { toggle(.rewrite) }
+  @objc func menuClipboard() { clipboardPanel.toggle() }
   func finishEdits() { edits.finish() }
   @objc func checkForUpdates() { updates.check() }
   @objc func quit() { NSApp.terminate(nil) }
@@ -229,6 +254,10 @@ private enum CapturePurpose {
 
   private func trigger(_ action: ShortcutAction) {
     guard !updates.relaunching else { return }
+    if case .clipboard = action {
+      clipboardPanel.toggle()
+      return
+    }
     if case .voice(let mode) = action { traceControl("toggle " + mode.rawValue) }
     if active != nil {
       finish()
@@ -257,11 +286,13 @@ private enum CapturePurpose {
       prepareInput(in: origin, captureCaret: true) { [weak self] selection, caret in
         guard let self else { return }
         if let selection {
-          self.runSkill(skill, selection: selection, app: origin?.bundleIdentifier ?? "")
+          self.runSkill(skill, selection: selection, app: origin?.bundleIdentifier ?? "", targetApp: origin)
         } else if self.requireMicrophone() {
           self.startCapture(.skill(skill), in: origin, caret: caret)
         }
       }
+    case .clipboard:
+      break
     }
   }
 
@@ -386,9 +417,10 @@ private enum CapturePurpose {
         let record = self.lexicon.record(raw: sourceText, mode: mode, app: s.app)
         let hints = s.vocab.hints(app: s.app, text: raw.text)
         let text = try await self.writer.routedDraft(raw, mode: mode, hints: hints).text
-        try await self.deliver(text, record: record, learn: mode)
+        try await self.deliver(text, record: record, learn: mode, voiceMode: mode, targetApp: s.origin)
       case .skill(let skill):
-        try await self.generate(skill, input: raw.text, raw: sourceText, app: s.app, caret: s.caret)
+        try await self.generate(
+          skill, input: raw.text, raw: sourceText, app: s.app, caret: s.caret, targetApp: s.origin)
       }
     }
   }
@@ -414,7 +446,8 @@ private enum CapturePurpose {
     let record = lexicon.record(raw: raw, mode: .rewrite, app: capture.app)
     let text = try await writer.rewrite(selection.text, instruction: instruction)
     try Task.checkCancellation()
-    try await deliver(text, record: record, selection: selection)
+    try await deliver(
+      text, record: record, selection: selection, voiceMode: .rewrite, targetApp: capture.origin)
   }
 
   private func apply(
@@ -445,33 +478,40 @@ private enum CapturePurpose {
 
   private func activate(_ skill: VoiceSkill, capture: Capture) {
     if let selection = capture.selection {
-      runSkill(skill, selection: selection, app: capture.app)
+      runSkill(skill, selection: selection, app: capture.app, targetApp: capture.origin)
     } else {
       working = nil
       startCapture(.skill(skill), in: capture.origin, caret: capture.caret)
     }
   }
 
-  private func runSkill(_ skill: VoiceSkill, selection: RewriteSelection, app: String) {
+  private func runSkill(
+    _ skill: VoiceSkill, selection: RewriteSelection, app: String,
+    targetApp: NSRunningApplication? = nil
+  ) {
     overlay.show(.processing(skill.name + " · 生成中"))
     render {
       try await self.generate(skill, input: selection.text, raw: selection.text,
-        app: app, selection: selection)
+        app: app, selection: selection, targetApp: targetApp)
     }
   }
 
   private func generate(
     _ skill: VoiceSkill, input: String, raw: String, app: String,
-    selection: RewriteSelection? = nil, caret: EditTarget? = nil
+    selection: RewriteSelection? = nil, caret: EditTarget? = nil,
+    targetApp: NSRunningApplication? = nil
   ) async throws {
     let record = lexicon.record(raw: raw, mode: .rewrite, app: app, skill: skill.name)
     let text = try await writer.runSkill(skill, on: input)
-    try await deliver(text, record: record, selection: selection, caret: caret)
+    try await deliver(
+      text, record: record, selection: selection, caret: caret,
+      voiceMode: .rewrite, skillName: skill.name, targetApp: targetApp)
   }
 
   private func deliver(
     _ text: String, record: Int64?, selection: RewriteSelection? = nil, caret: EditTarget? = nil,
-    learn: VoiceMode? = nil
+    learn: VoiceMode? = nil, voiceMode: VoiceMode, skillName: String? = nil,
+    targetApp: NSRunningApplication? = nil
   ) async throws {
     try Task.checkCancellation()
     if let record { lexicon.saveDraft(text, id: record) }
@@ -484,6 +524,17 @@ private enum CapturePurpose {
       delivery = try await DraftDelivery.deliver(text, to: caret)
     }
     try Task.checkCancellation()
+    let unchanged: Bool
+    if case .unchanged = delivery { unchanged = true } else { unchanged = false }
+    if !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !unchanged {
+      clipboard.recordVoice(
+        text: text,
+        mode: voiceMode,
+        skill: skillName,
+        targetAppBundleID: targetApp?.bundleIdentifier ?? "",
+        targetAppName: targetApp?.localizedName ?? "",
+        recognitionID: record)
+    }
     working = nil
     overlay.finish(delivery)
     if let learn, case .inserted(let target) = delivery, let record {
