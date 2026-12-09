@@ -1,21 +1,12 @@
-import AppKit
 import SwiftUI
-import UniformTypeIdentifiers
 
 struct ClipboardSettingsView: View {
   @ObservedObject var manager: ClipboardManager
-  @ObservedObject var keys: Hotkeys
-  let onOpenPanel: () -> Void
-  let onEditShortcut: () -> Void
 
   @State private var query = ""
   @State private var filter: ClipboardFilter = .all
   @State private var platformFilter: String? = nil
   @State private var selectedID: Int64?
-  @State private var confirmingClear = false
-  @State private var pendingHistoryLimit: Int?
-  @State private var confirmingHistoryLimit = false
-  @State private var showMoreSettings = false
 
   private var filtered: [ClipboardEntry] {
     manager.filteredEntries(query: query, filter: filter, platformID: platformFilter)
@@ -30,12 +21,6 @@ struct ClipboardSettingsView: View {
 
   var body: some View {
     VStack(spacing: 0) {
-      settingsHeader
-        .padding(.horizontal, 16)
-        .padding(.top, 14)
-        .padding(.bottom, 10)
-      Divider()
-
       VStack(spacing: 8) {
         HStack(spacing: 8) {
           Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
@@ -112,11 +97,72 @@ struct ClipboardSettingsView: View {
     .onAppear {
       if selectedID == nil { selectedID = filtered.first?.id }
     }
-    .alert("清空剪贴板历史？", isPresented: $confirmingClear) {
-      Button("清空", role: .destructive) {
-        manager.store.clearAll()
-        selectedID = filtered.first?.id
+  }
+}
+
+struct ClipboardCaptureSettingsView: View {
+  @ObservedObject var manager: ClipboardManager
+  @ObservedObject var keys: Hotkeys
+  let onOpenPanel: () -> Void
+  let onEditShortcut: () -> Void
+
+  @State private var confirmingClear = false
+  @State private var pendingHistoryLimit: Int?
+  @State private var confirmingHistoryLimit = false
+
+  var body: some View {
+    GroupBox("剪贴板") {
+      VStack(alignment: .leading, spacing: 10) {
+        HStack(spacing: 14) {
+          Toggle("自动收录系统剪贴板", isOn: $manager.captureSystemClipboard)
+          Toggle("收录语记语音成稿", isOn: $manager.captureVoiceOutputs)
+          Toggle("暂停收录", isOn: $manager.isPaused)
+            .help("复制敏感信息前可暂停收录；恢复后不会补录暂停期间的内容")
+        }
+
+        HStack(spacing: 10) {
+          Picker("保留条数", selection: Binding(
+            get: { manager.historyLimit }, set: requestHistoryLimit
+          )) {
+            ForEach(ClipboardStore.historyLimitOptions, id: \.self) { limit in
+              Text("\(limit) 条").tag(limit)
+            }
+          }
+          .fixedSize()
+          .controlSize(.small)
+          .help("历史仅保存在本机，置顶记录也计入保留条数")
+          Spacer()
+          let sizeText = ByteCountFormatter.string(
+            fromByteCount: manager.store.totalStorageBytes(), countStyle: .file)
+          Text("共 \(manager.store.entries.count) 条 · \(sizeText)")
+            .font(.caption)
+            .foregroundStyle(.secondary)
+          Button("清空历史…", role: .destructive) { confirmingClear = true }
+            .controlSize(.small)
+            .disabled(manager.store.entries.isEmpty)
+        }
+
+        HStack(spacing: 10) {
+          Text("呼出快捷键：")
+            .foregroundStyle(.secondary)
+          Text(keys.bindings.clipboard?.title ?? "未设置")
+            .monospaced()
+          Button("更改快捷键", action: onEditShortcut)
+            .controlSize(.small)
+          Button("呼出快捷剪贴板", action: onOpenPanel)
+            .controlSize(.small)
+        }
+
+        if let error = manager.store.storageError {
+          Text(error).font(.caption).foregroundStyle(.red)
+        }
       }
+      .font(.callout)
+      .frame(maxWidth: .infinity, alignment: .leading)
+      .padding(4)
+    }
+    .alert("清空剪贴板历史？", isPresented: $confirmingClear) {
+      Button("清空", role: .destructive) { manager.store.clearAll() }
       Button("取消", role: .cancel) {}
     } message: {
       Text("将删除语记保存的所有剪贴板历史（包括置顶），不会清除系统当前剪贴板或语记识别历史。")
@@ -139,124 +185,5 @@ struct ClipboardSettingsView: View {
     } else {
       manager.setHistoryLimit(limit)
     }
-  }
-
-  private var settingsHeader: some View {
-    GroupBox {
-      VStack(alignment: .leading, spacing: 10) {
-        HStack(spacing: 14) {
-          Toggle("自动收录系统剪贴板", isOn: $manager.captureSystemClipboard)
-          Toggle("收录语记语音成稿", isOn: $manager.captureVoiceOutputs)
-          Spacer()
-          Picker("保留条数", selection: Binding(
-            get: { manager.historyLimit }, set: requestHistoryLimit
-          )) {
-            ForEach(ClipboardStore.historyLimitOptions, id: \.self) { limit in
-              Text("\(limit) 条").tag(limit)
-            }
-          }
-          .fixedSize()
-          .controlSize(.small)
-          .help("历史仅保存在本机，置顶记录也计入保留条数")
-        }
-
-        HStack(spacing: 10) {
-          Text("呼出快捷键：")
-            .font(.callout)
-            .foregroundStyle(.secondary)
-          Text(keys.bindings.clipboard?.title ?? "未设置")
-            .font(.callout.monospaced())
-          Button("更改快捷键", action: onEditShortcut)
-            .controlSize(.small)
-          Button("呼出快捷剪贴板", action: onOpenPanel)
-            .controlSize(.small)
-          Spacer()
-          let sizeText = ByteCountFormatter.string(
-            fromByteCount: manager.store.totalStorageBytes(), countStyle: .file)
-          Text("共 \(manager.store.entries.count) 条 · \(sizeText)")
-            .font(.caption)
-            .foregroundStyle(.secondary)
-          Button("清空历史…", role: .destructive) { confirmingClear = true }
-            .controlSize(.small)
-            .disabled(manager.store.entries.isEmpty)
-        }
-
-        DisclosureGroup("隐私与忽略应用", isExpanded: $showMoreSettings) {
-          VStack(alignment: .leading, spacing: 8) {
-            Toggle("暂停收录", isOn: $manager.isPaused)
-            Text("会跳过已标记的敏感内容和已识别的密码管理器。未标记内容不保证能识别，复制敏感信息前可暂停收录。")
-              .font(.caption)
-              .foregroundStyle(.secondary)
-
-            HStack {
-              Text("忽略应用")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-              Spacer()
-              Button("添加应用…", action: pickIgnoredApp)
-                .controlSize(.small)
-            }
-
-            if manager.ignoredBundleIDs.isEmpty {
-              Text("尚未添加忽略应用")
-                .font(.caption2)
-                .foregroundStyle(.secondary)
-            } else {
-              Text("已启用来源保护：不收录来自忽略应用或未声明来源的系统复制。这可能跳过部分普通复制；只影响之后的记录。")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-              ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 6) {
-                  ForEach(manager.ignoredBundleIDs, id: \.self) { bundleID in
-                    HStack(spacing: 4) {
-                      Text(appDisplayName(for: bundleID))
-                        .font(.caption)
-                      Button {
-                        manager.removeIgnoredApp(bundleID: bundleID)
-                      } label: {
-                        Image(systemName: "xmark.circle.fill")
-                          .font(.caption2)
-                      }
-                      .buttonStyle(.plain)
-                    }
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 3)
-                    .background(Capsule().fill(Color.secondary.opacity(0.14)))
-                  }
-                }
-              }
-            }
-          }
-          .padding(.top, 6)
-        }
-        .font(.callout)
-      }
-      .padding(4)
-    }
-  }
-
-  private func pickIgnoredApp() {
-    let panel = NSOpenPanel()
-    panel.allowedContentTypes = [.applicationBundle]
-    panel.allowsMultipleSelection = true
-    panel.directoryURL = URL(fileURLWithPath: "/Applications")
-    if panel.runModal() == .OK {
-      for url in panel.urls {
-        if let bundle = Bundle(url: url), let id = bundle.bundleIdentifier {
-          manager.addIgnoredApp(bundleID: id)
-        }
-      }
-    }
-  }
-
-  private func appDisplayName(for bundleID: String) -> String {
-    guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID),
-      let bundle = Bundle(url: url)
-    else { return bundleID }
-    return (bundle.localizedInfoDictionary?["CFBundleDisplayName"] as? String)
-      ?? (bundle.localizedInfoDictionary?["CFBundleName"] as? String)
-      ?? (bundle.infoDictionary?["CFBundleDisplayName"] as? String)
-      ?? (bundle.infoDictionary?["CFBundleName"] as? String)
-      ?? bundleID
   }
 }

@@ -139,7 +139,12 @@ private struct SettingsView: View {
   @ViewBuilder private var detail: some View {
     switch selection.pane {
     case .permissions:
-      HelpView(owner: owner, keys: owner.keys) { selection.pane = .shortcuts }
+      HelpView(
+        owner: owner,
+        keys: owner.keys,
+        onEditShortcuts: { selection.pane = .shortcuts },
+        onOpenClipboard: { owner.clipboardPanel.open() }
+      )
     case .models:
       ModelSettingsView(settings: owner.modelSettings, owner: owner)
         .onAppear { owner.modelSettings.reload() }
@@ -150,12 +155,7 @@ private struct SettingsView: View {
     case .dictionary:
       DictionaryView(store: owner.lexicon)
     case .clipboard:
-      ClipboardSettingsView(
-        manager: owner.clipboard,
-        keys: owner.keys,
-        onOpenPanel: { owner.clipboardPanel.open() },
-        onEditShortcut: { selection.pane = .shortcuts }
-      )
+      ClipboardSettingsView(manager: owner.clipboard)
     case .history:
       HistoryView(store: owner.lexicon)
     }
@@ -166,52 +166,63 @@ struct HelpView: View {
   @ObservedObject var owner: VoiceApp
   @ObservedObject var keys: Hotkeys
   let onEditShortcuts: () -> Void
+  let onOpenClipboard: () -> Void
+
   var body: some View {
-    VStack(alignment: .leading, spacing: 16) {
-      HStack {
-        Image(nsImage: NSApp.applicationIconImage)
-          .resizable()
-          .scaledToFit()
-          .frame(width: 40, height: 40)
-          .accessibilityHidden(true)
-        Text("语记").font(.largeTitle.weight(.semibold))
-      }
-      Text("语音在这台 Mac 上处理。点进任意文本框，就可以开始说。").foregroundStyle(.secondary)
-      Grid(alignment: .leading, horizontalSpacing: 20, verticalSpacing: 8) {
-        GridRow {
-          Text(keys.bindings.dictate.title).font(.body.monospaced().bold())
-          Text("开始听写，再按一次完成")
-        }
-        GridRow {
-          Text(keys.bindings.translate.title).font(.body.monospaced().bold())
-          Text("开始中英互译，再按一次完成")
-        }
-        GridRow {
-          Text(keys.bindings.rewrite?.title ?? "菜单栏").font(.body.monospaced().bold())
-          Text("语音改写或调用我的技能")
-        }
-        GridRow {
-          Text(keys.bindings.clipboard?.title ?? "菜单栏").font(.body.monospaced().bold())
-          Text("呼出剪贴板，保留原平台格式")
-        }
-        GridRow {
-          Text("Esc").font(.body.monospaced().bold())
-          Text("取消本次输入")
-        }
-      }
-      Divider()
-      if owner.permissionsReady {
-        Label("可以开始使用", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
-      } else {
+    ScrollView {
+      VStack(alignment: .leading, spacing: 16) {
         HStack {
-          Button("允许麦克风") { owner.allowMic() }.disabled(
-            AVCaptureDevice.authorizationStatus(for: .audio) == .authorized)
-          Button("允许辅助功能") { owner.allowAX() }.disabled(AXIsProcessTrusted())
-          Button("检查") { owner.checkPermissions() }
+          Image(nsImage: NSApp.applicationIconImage)
+            .resizable()
+            .scaledToFit()
+            .frame(width: 40, height: 40)
+            .accessibilityHidden(true)
+          Text("语记").font(.largeTitle.weight(.semibold))
         }
+        Text("语音在这台 Mac 上处理。点进任意文本框，就可以开始说。").foregroundStyle(.secondary)
+        Grid(alignment: .leading, horizontalSpacing: 20, verticalSpacing: 8) {
+          GridRow {
+            Text(keys.bindings.dictate.title).font(.body.monospaced().bold())
+            Text("开始听写，再按一次完成")
+          }
+          GridRow {
+            Text(keys.bindings.translate.title).font(.body.monospaced().bold())
+            Text("开始中英互译，再按一次完成")
+          }
+          GridRow {
+            Text(keys.bindings.rewrite?.title ?? "菜单栏").font(.body.monospaced().bold())
+            Text("语音改写或调用我的技能")
+          }
+          GridRow {
+            Text(keys.bindings.clipboard?.title ?? "菜单栏").font(.body.monospaced().bold())
+            Text("呼出剪贴板，保留原平台格式")
+          }
+          GridRow {
+            Text("Esc").font(.body.monospaced().bold())
+            Text("取消本次输入")
+          }
+        }
+        Divider()
+        if owner.permissionsReady {
+          Label("可以开始使用", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
+        } else {
+          HStack {
+            Button("允许麦克风") { owner.allowMic() }.disabled(
+              AVCaptureDevice.authorizationStatus(for: .audio) == .authorized)
+            Button("允许辅助功能") { owner.allowAX() }.disabled(AXIsProcessTrusted())
+            Button("检查") { owner.checkPermissions() }
+          }
+        }
+        ClipboardCaptureSettingsView(
+          manager: owner.clipboard,
+          keys: keys,
+          onOpenPanel: onOpenClipboard,
+          onEditShortcut: onEditShortcuts
+        )
       }
-      Button("更改快捷键…", action: onEditShortcuts)
-    }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).padding(24)
+      .frame(maxWidth: .infinity, alignment: .topLeading)
+      .padding(24)
+    }
   }
 }
 struct HistoryView: View {
