@@ -22,6 +22,7 @@ enum ClipboardFilter: String, CaseIterable, Identifiable {
     static let captureVoice = "clipboardCaptureVoice"
     static let paused = "clipboardCapturePaused"
     static let ignoredApps = "clipboardIgnoredApps"
+    static let historyLimit = "clipboardHistoryLimit"
   }
 
   private static let maxRepresentationBytes = 24 * 1024 * 1024
@@ -57,6 +58,8 @@ enum ClipboardFilter: String, CaseIterable, Identifiable {
     }
   }
 
+  @Published private(set) var historyLimit: Int
+
   var onNotice: ((String) -> Void)?
 
   private var pollTimer: Timer?
@@ -65,11 +68,13 @@ enum ClipboardFilter: String, CaseIterable, Identifiable {
   private var lastObservedChangeCount: Int
 
   init(
-    store: ClipboardStore? = nil,
+    databaseURL: URL? = nil,
     board: NSPasteboard = .general,
     defaults: UserDefaults = .standard
   ) {
-    self.store = store ?? ClipboardStore()
+    let store = ClipboardStore(at: databaseURL, maxEntries: defaults.integer(forKey: Keys.historyLimit))
+    self.store = store
+    self.historyLimit = store.maxEntries
     self.board = board
     self.defaults = defaults
     self.captureSystemClipboard = defaults.bool(forKey: Keys.captureSystem)
@@ -88,6 +93,17 @@ enum ClipboardFilter: String, CaseIterable, Identifiable {
 
   deinit {
     pollTimer?.invalidate()
+  }
+
+  func setHistoryLimit(_ limit: Int) {
+    guard ClipboardStore.historyLimitOptions.contains(limit), limit != historyLimit else { return }
+    do {
+      try store.setHistoryLimit(limit)
+      defaults.set(limit, forKey: Keys.historyLimit)
+      historyLimit = limit
+    } catch {
+      store.storageError = error.localizedDescription
+    }
   }
 
   // MARK: - Monitoring & Suppression

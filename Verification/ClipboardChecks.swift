@@ -17,8 +17,8 @@ import Foundation
     defer { board.releaseGlobally() }
 
     let dbURL = tempDir.appendingPathComponent("Clipboard.sqlite")
-    let store = ClipboardStore(at: dbURL)
-    let manager = ClipboardManager(store: store, board: board, defaults: defaults)
+    let manager = ClipboardManager(databaseURL: dbURL, board: board, defaults: defaults)
+    let store = manager.store
 
     func check(_ condition: @autoclosure () -> Bool, _ message: String, line: UInt = #line) throws {
       if !condition() {
@@ -26,6 +26,7 @@ import Foundation
       }
     }
 
+    try check(manager.historyLimit == 10, "Default retention was not ten")
     try check(!manager.captureSystemClipboard, "Global capture did not require opt-in")
     board.setString("not yet enabled", forType: .string)
     try check(manager.pollNow() == nil, "Captured with global capture disabled")
@@ -397,6 +398,31 @@ import Foundation
     let blobsAfterClear = try FileManager.default.contentsOfDirectory(
       at: reopened.blobsDirectory, includingPropertiesForKeys: nil)
     try check(blobsAfterClear.isEmpty, "Orphan blobs remained after clearAll: \(blobsAfterClear)")
+
+    // 7. Increasing retention, startup with saved settings, and shrinking.
+    let configurableURL = tempDir.appendingPathComponent("configurable/Clipboard.sqlite")
+    let configurable = ClipboardManager(databaseURL: configurableURL, board: board, defaults: defaults)
+    configurable.setHistoryLimit(25)
+    try check(configurable.historyLimit == 25, "The new limit was not applied")
+    for n in 1...27 {
+      try check(configurable.recordVoice(text: "retention test \(n)", mode: .dictate, skill: nil,
+        targetAppBundleID: "", targetAppName: "", recognitionID: nil) != nil,
+        "Configurable capture failed at \(n)")
+    }
+    try check(configurable.store.entries.count == 25, "The store still used the original limit")
+    let restarted = ClipboardManager(databaseURL: configurableURL, board: board, defaults: defaults)
+    try check(restarted.historyLimit == 25 && restarted.store.entries.count == 25,
+      "Startup did not apply the saved limit before pruning")
+    restarted.setHistoryLimit(999)
+    try check(restarted.historyLimit == 25, "An unsupported limit was accepted")
+    restarted.setHistoryLimit(5)
+    try check(restarted.store.entries.map(\.plainText) == (23...27).reversed().map { "retention test \($0)" },
+      "Reducing the limit did not retain the five newest records")
+    let restartedAgain = ClipboardManager(databaseURL: configurableURL, board: board, defaults: defaults)
+    try check(restartedAgain.historyLimit == 5 && restartedAgain.store.entries.count == 5,
+      "The lower limit was not persisted")
+    restartedAgain.setHistoryLimit(100)
+    try check(restartedAgain.store.entries.count == 5, "Increasing the limit changed existing history")
 
     print("PASS")
   }

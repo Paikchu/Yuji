@@ -106,7 +106,8 @@ struct ClipboardPayloadItem: Equatable {
   @Published private(set) var entries: [ClipboardEntry] = []
   @Published var storageError: String?
   nonisolated static let historyLimit = 10
-  private let maxEntries: Int
+  nonisolated static let historyLimitOptions = [5, historyLimit, 25, 50, 100]
+  private(set) var maxEntries: Int
 
   let databaseURL: URL
   let blobsDirectory: URL
@@ -118,7 +119,7 @@ struct ClipboardPayloadItem: Equatable {
     self.databaseURL = url
     self.blobsDirectory = url.deletingLastPathComponent().appendingPathComponent(
       "ClipboardBlobs", isDirectory: true)
-    self.maxEntries = max(1, min(maxEntries, 10))
+    self.maxEntries = Self.historyLimitOptions.contains(maxEntries) ? maxEntries : Self.historyLimit
     thumbnailCache.countLimit = 120
 
     do {
@@ -604,7 +605,15 @@ struct ClipboardPayloadItem: Equatable {
     }
   }
 
-  func pruneIfNeeded(collectBlobs: Bool = true) throws {
+  func setHistoryLimit(_ limit: Int) throws {
+    guard Self.historyLimitOptions.contains(limit), limit != maxEntries else { return }
+    if limit < maxEntries {
+      try pruneIfNeeded(limit: limit)
+    }
+    maxEntries = limit
+  }
+
+  private func pruneIfNeeded(collectBlobs: Bool = true, limit: Int? = nil) throws {
     try execute(
       """
       DELETE FROM clipboard_entries
@@ -614,22 +623,28 @@ struct ClipboardPayloadItem: Equatable {
         LIMIT ?
       )
       """,
-      [.int64(Int64(maxEntries))])
+      [.int64(Int64(limit ?? maxEntries))])
     if collectBlobs { garbageCollectBlobs() }
     reload()
   }
 
   func garbageCollectBlobs() {
     var referenced = Set<String>()
-    try? query(
-      "SELECT DISTINCT blob_key FROM clipboard_representations WHERE blob_key IS NOT NULL"
-    ) { stmt in
-      if let s = sqlite3_column_text(stmt, 0) { referenced.insert(String(cString: s)) }
-    }
-    try? query(
-      "SELECT DISTINCT thumbnail_blob FROM clipboard_entries WHERE thumbnail_blob IS NOT NULL"
-    ) { stmt in
-      if let s = sqlite3_column_text(stmt, 0) { referenced.insert(String(cString: s)) }
+    do {
+      try query(
+        "SELECT DISTINCT blob_key FROM clipboard_representations WHERE blob_key IS NOT NULL"
+      ) { stmt in
+        if let s = sqlite3_column_text(stmt, 0) { referenced.insert(String(cString: s)) }
+      }
+      try query(
+        "SELECT DISTINCT thumbnail_blob FROM clipboard_entries WHERE thumbnail_blob IS NOT NULL"
+      ) { stmt in
+        if let s = sqlite3_column_text(stmt, 0) { referenced.insert(String(cString: s)) }
+      }
+    } catch {
+      // Never discard files without a complete list of live references.
+      storageError = error.localizedDescription
+      return
     }
     guard let files = try? FileManager.default.contentsOfDirectory(
       at: blobsDirectory, includingPropertiesForKeys: nil)

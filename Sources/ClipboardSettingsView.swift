@@ -13,6 +13,8 @@ struct ClipboardSettingsView: View {
   @State private var platformFilter: String? = nil
   @State private var selectedID: Int64?
   @State private var confirmingClear = false
+  @State private var pendingHistoryLimit: Int?
+  @State private var confirmingHistoryLimit = false
   @State private var showMoreSettings = false
 
   private var filtered: [ClipboardEntry] {
@@ -117,7 +119,25 @@ struct ClipboardSettingsView: View {
       }
       Button("取消", role: .cancel) {}
     } message: {
-      Text("将删除语记保存的十条历史（包括置顶），不会清除系统当前剪贴板或语记识别历史。")
+      Text("将删除语记保存的所有剪贴板历史（包括置顶），不会清除系统当前剪贴板或语记识别历史。")
+    }
+    .alert("减少剪贴板保留条数？", isPresented: $confirmingHistoryLimit, presenting: pendingHistoryLimit) { limit in
+      Button("删除较旧记录", role: .destructive) {
+        manager.setHistoryLimit(limit)
+        pendingHistoryLimit = nil
+      }
+      Button("取消", role: .cancel) { pendingHistoryLimit = nil }
+    } message: { limit in
+      Text("只保留最近 \(limit) 条。较旧记录（可能包括置顶）会永久删除。")
+    }
+  }
+
+  private func requestHistoryLimit(_ limit: Int) {
+    if limit < manager.store.entries.count {
+      pendingHistoryLimit = limit
+      confirmingHistoryLimit = true
+    } else {
+      manager.setHistoryLimit(limit)
     }
   }
 
@@ -128,9 +148,16 @@ struct ClipboardSettingsView: View {
           Toggle("自动收录系统剪贴板", isOn: $manager.captureSystemClipboard)
           Toggle("收录语记语音成稿", isOn: $manager.captureVoiceOutputs)
           Spacer()
-          Text("仅在本机保留最近 10 条")
-            .font(.caption)
-            .foregroundStyle(.secondary)
+          Picker("保留条数", selection: Binding(
+            get: { manager.historyLimit }, set: requestHistoryLimit
+          )) {
+            ForEach(ClipboardStore.historyLimitOptions, id: \.self) { limit in
+              Text("\(limit) 条").tag(limit)
+            }
+          }
+          .fixedSize()
+          .controlSize(.small)
+          .help("历史仅保存在本机，置顶记录也计入保留条数")
         }
 
         HStack(spacing: 10) {
