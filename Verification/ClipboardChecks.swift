@@ -424,6 +424,34 @@ import Foundation
     restartedAgain.setHistoryLimit(100)
     try check(restartedAgain.store.entries.count == 5, "Increasing the limit changed existing history")
 
+    // 8. An older build can only see its legacy database and blob directory.
+    let migrationRoot = tempDir.appendingPathComponent("upgrade")
+    let legacyURL = migrationRoot.appendingPathComponent("Clipboard.sqlite")
+    let legacy = ClipboardStore(at: legacyURL)
+    let largeText = String(repeating: "旧版迁移", count: 8_000)
+    guard let oldEntry = legacy.saveVoiceEntry(text: largeText, mode: .dictate,
+      skill: nil, targetAppBundleID: "", targetAppName: "", recognitionID: nil) else {
+      throw ClipboardError("Could not seed legacy clipboard")
+    }
+    legacy.togglePin(oldEntry.id)
+    try ClipboardStore.migrateLegacyClipboard(in: migrationRoot)
+    let currentURL = ClipboardStore.versionedDatabaseURL(in: migrationRoot)
+    let migrated = ClipboardStore(at: currentURL, maxEntries: 25)
+    try check(migrated.entries.first?.pinned == true && migrated.loadPayload(for: oldEntry.id) == legacy.loadPayload(for: oldEntry.id),
+      "Migration lost the pin or external payload")
+    for n in 1...24 {
+      _ = migrated.saveVoiceEntry(text: "expanded \(n)", mode: .dictate,
+        skill: nil, targetAppBundleID: "", targetAppName: "", recognitionID: nil)
+    }
+    try check(migrated.entries.count == 25, "Expanded store should have 25 entries")
+    let downgraded = ClipboardStore(at: legacyURL)
+    try check(downgraded.entries.count == 1, "Legacy app should see only its own history")
+    downgraded.clearAll()
+    try ClipboardStore.migrateLegacyClipboard(in: migrationRoot)
+    let openedAgain = ClipboardStore(at: currentURL, maxEntries: 25)
+    try check(openedAgain.entries.count == 25 && !openedAgain.loadPayload(for: oldEntry.id).isEmpty,
+      "Legacy cleanup or repeated migration affected expanded history")
+
     print("PASS")
   }
 

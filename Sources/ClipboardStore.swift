@@ -96,10 +96,83 @@ struct ClipboardPayloadItem: Equatable {
 }
 
 @MainActor final class ClipboardStore: ObservableObject {
-  static let defaultDatabaseURL = FileManager.default.urls(
+  private static let applicationSupport = FileManager.default.urls(
     for: .applicationSupportDirectory, in: .userDomainMask)[0]
     .appendingPathComponent("Yuji", isDirectory: true)
-    .appendingPathComponent("Clipboard.sqlite")
+  static let defaultDatabaseURL = versionedDatabaseURL(in: applicationSupport)
+
+  static func versionedDatabaseURL(in support: URL) -> URL {
+    support.appendingPathComponent("ClipboardHistory-v2", isDirectory: true)
+      .appendingPathComponent("Clipboard.sqlite")
+  }
+
+  // v1.0.18 prunes its own database on startup. Never let it open the expanded history.
+  // Publish the new directory only after both the SQLite snapshot and its blobs are present.
+  static func migrateLegacyClipboard(in support: URL) throws {
+    let fm = FileManager.default
+    let legacy = support.appendingPathComponent("Clipboard.sqlite")
+    let target = versionedDatabaseURL(in: support)
+    guard !fm.fileExists(atPath: target.path), fm.fileExists(atPath: legacy.path) else { return }
+
+    let stage = support.appendingPathComponent(".clipboard-migration-" + UUID().uuidString)
+    try fm.createDirectory(at: stage, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
+    defer { try? fm.removeItem(at: stage) }
+    let snapshot = stage.appendingPathComponent(target.lastPathComponent)
+    let stageBlobs = stage.appendingPathComponent("ClipboardBlobs", isDirectory: true)
+    let legacyBlobs = support.appendingPathComponent("ClipboardBlobs", isDirectory: true)
+    try fm.createDirectory(at: stageBlobs, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
+    guard fm.createFile(atPath: snapshot.path, contents: nil, attributes: [.posixPermissions: 0o600]) else {
+      throw ClipboardError("无法创建剪贴板迁移副本。旧版历史未更改。")
+    }
+
+    var source: OpaquePointer?
+    var destination: OpaquePointer?
+    do {
+      defer {
+        if let destination { sqlite3_close(destination) }
+        if let source { sqlite3_close(source) }
+      }
+      guard sqlite3_open_v2(legacy.path, &source, SQLITE_OPEN_READONLY, nil) == SQLITE_OK,
+        sqlite3_open_v2(snapshot.path, &destination, SQLITE_OPEN_READWRITE, nil) == SQLITE_OK,
+        let backup = sqlite3_backup_init(destination, "main", source, "main")
+      else { throw ClipboardError("无法打开剪贴板迁移数据库。旧版历史未更改。") }
+      let copied = sqlite3_backup_step(backup, -1)
+      let finished = sqlite3_backup_finish(backup)
+      guard copied == SQLITE_DONE, finished == SQLITE_OK else {
+        throw ClipboardError("无法复制剪贴板数据库。请关闭旧版语记后重试。")
+      }
+
+      var statement: OpaquePointer?
+      let sql = """
+        SELECT blob_key FROM clipboard_representations WHERE blob_key IS NOT NULL
+        UNION SELECT thumbnail_blob FROM clipboard_entries WHERE thumbnail_blob IS NOT NULL
+        """
+      guard sqlite3_prepare_v2(destination, sql, -1, &statement, nil) == SQLITE_OK else {
+        throw ClipboardError("无法读取剪贴板迁移文件清单。旧版历史未更改。")
+      }
+      defer { sqlite3_finalize(statement) }
+      while true {
+        let step = sqlite3_step(statement)
+        if step == SQLITE_DONE { break }
+        guard step == SQLITE_ROW, let bytes = sqlite3_column_text(statement, 0) else {
+          throw ClipboardError("无法读取完整的剪贴板迁移文件清单。旧版历史未更改。")
+        }
+        let name = String(cString: bytes)
+        guard name.range(of: #"^(?:[0-9a-f]{64}\.blob|thumb_[0-9a-f]{64}\.png)$"#,
+          options: .regularExpression) != nil else {
+          throw ClipboardError("剪贴板迁移遇到无效文件名。旧版历史未更改。")
+        }
+        try fm.copyItem(at: legacyBlobs.appendingPathComponent(name), to: stageBlobs.appendingPathComponent(name))
+      }
+    }
+
+    do {
+      try fm.moveItem(at: stage, to: target.deletingLastPathComponent())
+    } catch {
+      // Another instance may have published a complete store while we copied.
+      guard fm.fileExists(atPath: target.path) else { throw error }
+    }
+  }
 
   static let inlineThresholdBytes = 65_536
 
@@ -123,6 +196,7 @@ struct ClipboardPayloadItem: Equatable {
     thumbnailCache.countLimit = 120
 
     do {
+      if customURL == nil { try Self.migrateLegacyClipboard(in: Self.applicationSupport) }
       try FileManager.default.createDirectory(
         at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
       try FileManager.default.createDirectory(

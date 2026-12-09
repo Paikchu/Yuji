@@ -165,7 +165,7 @@ struct ClipboardCaptureSettingsView: View {
       Button("清空", role: .destructive) { manager.store.clearAll() }
       Button("取消", role: .cancel) {}
     } message: {
-      Text("将删除语记保存的所有剪贴板历史（包括置顶），不会清除系统当前剪贴板或语记识别历史。")
+      Text("将删除此版本的剪贴板历史（包括置顶），不会清除系统当前剪贴板或语记识别历史。")
     }
     .alert("减少剪贴板保留条数？", isPresented: $confirmingHistoryLimit, presenting: pendingHistoryLimit) { limit in
       Button("删除较旧记录", role: .destructive) {
