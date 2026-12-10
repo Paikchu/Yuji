@@ -49,7 +49,7 @@ struct ShortcutRow: View {
         switch action {
         case .voice(let mode): Text(mode.title).font(.headline)
         case .skill: Text("快捷键")
-        case .clipboard: Text("剪贴板").font(.headline)
+        case .clipboard: Text("快速粘贴").font(.headline)
         }
         Spacer()
         if keys.editor == .recording(action) {

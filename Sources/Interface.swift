@@ -9,8 +9,12 @@ enum SettingsPane: String, CaseIterable, Identifiable {
   case shortcuts = "快捷键"
   case skills = "我的技能"
   case dictionary = "个人词典"
-  case clipboard = "剪贴板"
+  case clipboard = "剪贴板历史"
   case history = "识别历史"
+
+  static let input: [Self] = [.permissions, .shortcuts]
+  static let voice: [Self] = [.models, .skills, .dictionary]
+  static let historyPanes: [Self] = [.clipboard, .history]
 
   var id: Self { self }
   var symbol: String {
@@ -123,9 +127,9 @@ private struct SettingsView: View {
         get: { selection.pane },
         set: { if let pane = $0 { selection.pane = pane } }
       )) {
-        ForEach(SettingsPane.allCases) { pane in
-          Label(pane.rawValue, systemImage: pane.symbol).tag(pane)
-        }
+        Section("输入") { paneRows(SettingsPane.input) }
+        Section("语音工具") { paneRows(SettingsPane.voice) }
+        Section("历史记录") { paneRows(SettingsPane.historyPanes) }
       }
       .listStyle(.sidebar)
       .frame(width: 172)
@@ -136,6 +140,12 @@ private struct SettingsView: View {
     .onChange(of: selection.pane) { owner.keys.endEditing() }
   }
 
+  private func paneRows(_ panes: [SettingsPane]) -> some View {
+    ForEach(panes) { pane in
+      Label(pane.rawValue, systemImage: pane.symbol).tag(pane)
+    }
+  }
+
   @ViewBuilder private var detail: some View {
     switch selection.pane {
     case .permissions:
@@ -143,7 +153,7 @@ private struct SettingsView: View {
         owner: owner,
         keys: owner.keys,
         onEditShortcuts: { selection.pane = .shortcuts },
-        onOpenClipboard: { owner.clipboardPanel.open() }
+        onViewClipboardHistory: { selection.pane = .clipboard }
       )
     case .models:
       ModelSettingsView(settings: owner.modelSettings, owner: owner)
@@ -166,62 +176,52 @@ struct HelpView: View {
   @ObservedObject var owner: VoiceApp
   @ObservedObject var keys: Hotkeys
   let onEditShortcuts: () -> Void
-  let onOpenClipboard: () -> Void
+  let onViewClipboardHistory: () -> Void
 
   var body: some View {
     ScrollView {
       VStack(alignment: .leading, spacing: 16) {
-        HStack {
-          Image(nsImage: NSApp.applicationIconImage)
-            .resizable()
-            .scaledToFit()
-            .frame(width: 40, height: 40)
-            .accessibilityHidden(true)
-          Text("语记").font(.largeTitle.weight(.semibold))
-        }
-        Text("语音在这台 Mac 上处理。点进任意文本框，就可以开始说。").foregroundStyle(.secondary)
-        Grid(alignment: .leading, horizontalSpacing: 20, verticalSpacing: 8) {
-          GridRow {
-            Text(keys.bindings.dictate.title).font(.body.monospaced().bold())
-            Text("开始听写，再按一次完成")
+        Text("使用与权限").font(.title2.weight(.semibold)).accessibilityAddTraits(.isHeader)
+        GroupBox("系统权限") {
+          VStack(alignment: .leading, spacing: 10) {
+            permissionRow("麦克风", icon: "mic", allowed: owner.microphoneAllowed, allow: owner.allowMic)
+            Divider()
+            permissionRow("辅助功能", icon: "accessibility", allowed: owner.accessibilityAllowed, allow: owner.allowAX)
+            if owner.microphoneAllowed && owner.accessibilityAllowed && !owner.permissionsReady {
+              Divider()
+              HStack {
+                Text("快捷键尚未就绪").foregroundStyle(.secondary)
+                Spacer()
+                Button("重新检查") { owner.checkPermissions() }
+              }
+            }
           }
-          GridRow {
-            Text(keys.bindings.translate.title).font(.body.monospaced().bold())
-            Text("开始中英互译，再按一次完成")
-          }
-          GridRow {
-            Text(keys.bindings.rewrite?.title ?? "菜单栏").font(.body.monospaced().bold())
-            Text("语音改写或调用我的技能")
-          }
-          GridRow {
-            Text(keys.bindings.clipboard?.title ?? "菜单栏").font(.body.monospaced().bold())
-            Text("呼出剪贴板，保留原平台格式")
-          }
-          GridRow {
-            Text("Esc").font(.body.monospaced().bold())
-            Text("取消本次输入")
-          }
-        }
-        Divider()
-        if owner.permissionsReady {
-          Label("可以开始使用", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
-        } else {
-          HStack {
-            Button("允许麦克风") { owner.allowMic() }.disabled(
-              AVCaptureDevice.authorizationStatus(for: .audio) == .authorized)
-            Button("允许辅助功能") { owner.allowAX() }.disabled(AXIsProcessTrusted())
-            Button("检查") { owner.checkPermissions() }
-          }
+          .frame(maxWidth: .infinity, alignment: .leading)
+          .padding(4)
         }
         ClipboardCaptureSettingsView(
           manager: owner.clipboard,
           keys: keys,
-          onOpenPanel: onOpenClipboard,
+          onViewHistory: onViewClipboardHistory,
           onEditShortcut: onEditShortcuts
         )
       }
       .frame(maxWidth: .infinity, alignment: .topLeading)
       .padding(24)
+    }
+  }
+
+  private func permissionRow(
+    _ title: String, icon: String, allowed: Bool, allow: @escaping () -> Void
+  ) -> some View {
+    HStack {
+      Label(title, systemImage: icon)
+      Spacer()
+      if allowed {
+        Label("已开启", systemImage: "checkmark").foregroundStyle(.secondary)
+      } else {
+        Button("开启…", action: allow).accessibilityLabel("开启" + title + "权限")
+      }
     }
   }
 }

@@ -103,7 +103,7 @@ struct ClipboardSettingsView: View {
 struct ClipboardCaptureSettingsView: View {
   @ObservedObject var manager: ClipboardManager
   @ObservedObject var keys: Hotkeys
-  let onOpenPanel: () -> Void
+  let onViewHistory: () -> Void
   let onEditShortcut: () -> Void
 
   @State private var confirmingClear = false
@@ -113,14 +113,15 @@ struct ClipboardCaptureSettingsView: View {
   var body: some View {
     GroupBox("剪贴板") {
       VStack(alignment: .leading, spacing: 10) {
-        HStack(spacing: 14) {
-          Toggle("自动收录系统剪贴板", isOn: $manager.captureSystemClipboard)
-          Toggle("收录语记语音成稿", isOn: $manager.captureVoiceOutputs)
-          Toggle("暂停收录", isOn: $manager.isPaused)
-            .help("复制敏感信息前可暂停收录；恢复后不会补录暂停期间的内容")
-        }
+        Toggle("自动收录系统剪贴板", isOn: $manager.captureSystemClipboard)
+        Toggle("收录语记成稿", isOn: $manager.captureVoiceOutputs)
+        Toggle("暂停收录", isOn: $manager.isPaused)
+          .help("恢复后不会补录暂停期间的内容")
 
-        HStack(spacing: 10) {
+        Divider()
+        HStack {
+          Text("保留条数")
+          Spacer()
           Picker("保留条数", selection: Binding(
             get: { manager.historyLimit }, set: requestHistoryLimit
           )) {
@@ -128,29 +129,30 @@ struct ClipboardCaptureSettingsView: View {
               Text("\(limit) 条").tag(limit)
             }
           }
+          .labelsHidden()
           .fixedSize()
-          .controlSize(.small)
           .help("历史仅保存在本机，置顶记录也计入保留条数")
+        }
+
+        HStack {
+          Text("快速粘贴快捷键")
           Spacer()
+          Text(keys.bindings.clipboard?.title ?? "未设置").monospaced()
+          Button("更改…", action: onEditShortcut)
+            .accessibilityLabel("更改快速粘贴快捷键")
+        }
+
+        Divider()
+        HStack(spacing: 10) {
           let sizeText = ByteCountFormatter.string(
             fromByteCount: manager.store.totalStorageBytes(), countStyle: .file)
           Text("共 \(manager.store.entries.count) 条 · \(sizeText)")
             .font(.caption)
             .foregroundStyle(.secondary)
+          Spacer()
+          Button("查看历史", action: onViewHistory)
           Button("清空历史…", role: .destructive) { confirmingClear = true }
-            .controlSize(.small)
             .disabled(manager.store.entries.isEmpty)
-        }
-
-        HStack(spacing: 10) {
-          Text("呼出快捷键：")
-            .foregroundStyle(.secondary)
-          Text(keys.bindings.clipboard?.title ?? "未设置")
-            .monospaced()
-          Button("更改快捷键", action: onEditShortcut)
-            .controlSize(.small)
-          Button("呼出快捷剪贴板", action: onOpenPanel)
-            .controlSize(.small)
         }
 
         if let error = manager.store.storageError {

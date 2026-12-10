@@ -45,7 +45,7 @@ private enum CapturePurpose {
   }
 }
 
-@MainActor final class VoiceApp: NSObject, NSApplicationDelegate, ObservableObject {
+@MainActor final class VoiceApp: NSObject, NSApplicationDelegate, NSMenuDelegate, ObservableObject {
   let speech = SpeechEngine(), writer = Writer(), keys = Hotkeys(), mic = Microphone()
   private(set) lazy var lexicon = Lexicon()
   private(set) lazy var clipboard = ClipboardManager()
@@ -62,7 +62,12 @@ private enum CapturePurpose {
   private var renderTask: Task<Void, Never>?
   private let edits = CorrectionTracker()
   private var keysInstalled = false
+  @Published private(set) var microphoneAllowed = false
+  @Published private(set) var accessibilityAllowed = false
   @Published var permissionsReady = false
+  private var statusVoiceItems: [NSMenuItem] = []
+  private var statusClipboardItem: NSMenuItem?
+  private var statusUpdateItem: NSMenuItem?
   var busy: Bool { modelSettings.running || selectionTask != nil || active != nil || working != nil }
   func applicationDidFinishLaunching(_ notification: Notification) {
     // An update from an older version can leave a temporary draft pasteboard.
@@ -86,24 +91,22 @@ private enum CapturePurpose {
       menu.addItem(i)
       return i
     }
-    let dictate = item("", #selector(menuDictate))
-    let translate = item("", #selector(menuTranslate))
-    let rewrite = item("", #selector(menuRewrite))
-    let clipboardItem = item("", #selector(menuClipboard))
-    keys.bindingsChanged = { [weak keys] in
-      guard let keys else { return }
-      dictate.title = "开始听写　" + keys.bindings.dictate.title
-      translate.title = "自动翻译　" + keys.bindings.translate.title
-      rewrite.title = "语音改写" + (keys.bindings.rewrite.map { "　" + $0.title } ?? "")
-      clipboardItem.title = "剪贴板" + (keys.bindings.clipboard.map { "　" + $0.title } ?? "")
-    }
-    keys.bindingsChanged()
+    statusVoiceItems = [
+      item("开始听写", #selector(menuDictate)),
+      item("中英互译", #selector(menuTranslate)),
+      item("语音改写与技能", #selector(menuRewrite)),
+    ]
     menu.addItem(.separator())
-    let settingsItem = item("设置", #selector(showSettings))
+    statusClipboardItem = item("快速粘贴", #selector(menuClipboard))
+    menu.addItem(.separator())
+    let settingsItem = item("设置…", #selector(showSettings))
     settingsItem.keyEquivalent = ","
-    menu.addItem(.separator())
-    item("检查更新", #selector(checkForUpdates))
+    statusUpdateItem = item("检查更新…", #selector(checkForUpdates))
     item("退出语记", #selector(quit))
+    menu.autoenablesItems = false
+    menu.delegate = self
+    keys.bindingsChanged = { [weak self] in self?.refreshStatusMenu() }
+    refreshStatusMenu()
     status.menu = menu
     ClipboardTransaction.onIgnoreChangeCount = { [weak clipboard] count in
       clipboard?.ignoreChangeCount(count)
@@ -165,6 +168,29 @@ private enum CapturePurpose {
       warm()
     }
   }
+  func menuNeedsUpdate(_ menu: NSMenu) {
+    guard menu === status?.menu else { return }
+    refreshStatusMenu()
+  }
+
+  private func refreshStatusMenu() {
+    guard statusVoiceItems.count == 3 else { return }
+    let bindings = keys.bindings
+    let recording = active != nil
+    let canStart = !busy && !updates.relaunching
+    func label(_ title: String, _ shortcut: String?) -> String {
+      shortcut.map { title + "　" + $0 } ?? title
+    }
+    statusVoiceItems[0].title = recording ? "完成录音" : label("开始听写", bindings.dictate.title)
+    statusVoiceItems[0].isEnabled = (recording || canStart) && !updates.relaunching
+    statusVoiceItems[1].title = label("中英互译", bindings.translate.title)
+    statusVoiceItems[2].title = label("语音改写与技能", bindings.rewrite?.title)
+    for item in statusVoiceItems.dropFirst() { item.isEnabled = canStart }
+    statusClipboardItem?.title = label("快速粘贴", bindings.clipboard?.title)
+    statusClipboardItem?.isEnabled = !updates.relaunching
+    statusUpdateItem?.isEnabled = canStart
+  }
+
   func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
     edits.finish()
     clipboard.stopMonitoring()
@@ -188,7 +214,10 @@ private enum CapturePurpose {
         "shortcut ready: \(keyStatus) mic: \(AVCaptureDevice.authorizationStatus(for:.audio).rawValue)"
       )
     }
-    let ready = keyStatus && AVCaptureDevice.authorizationStatus(for: .audio) == .authorized
+    let micAllowed = AVCaptureDevice.authorizationStatus(for: .audio) == .authorized
+    if micAllowed != microphoneAllowed { microphoneAllowed = micAllowed }
+    if trusted != accessibilityAllowed { accessibilityAllowed = trusted }
+    let ready = keyStatus && micAllowed
     if ready != permissionsReady { permissionsReady = ready }
   }
   func allowMic() {
