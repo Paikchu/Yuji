@@ -109,6 +109,7 @@ struct ClipboardCaptureSettingsView: View {
   @State private var confirmingClear = false
   @State private var pendingHistoryLimit: Int?
   @State private var confirmingHistoryLimit = false
+  @State private var confirmingIgnoreReset = false
 
   var body: some View {
     GroupBox("剪贴板") {
@@ -117,6 +118,20 @@ struct ClipboardCaptureSettingsView: View {
         Toggle("收录语记成稿", isOn: $manager.captureVoiceOutputs)
         Toggle("暂停收录", isOn: $manager.isPaused)
           .help("恢复后不会补录暂停期间的内容")
+
+        if !manager.ignoredBundleIDs.isEmpty {
+          DisclosureGroup("旧版排除应用（\(manager.ignoredBundleIDs.count)）") {
+            VStack(alignment: .leading, spacing: 8) {
+              Text("保留排除名单时，无法确认来源的复制不会收录。")
+                .foregroundStyle(.secondary)
+              Text(manager.ignoredBundleIDs.joined(separator: "\n"))
+                .font(.caption.monospaced())
+                .textSelection(.enabled)
+              Button("重置旧版名单…", role: .destructive) { confirmingIgnoreReset = true }
+            }
+            .padding(.top, 6)
+          }
+        }
 
         Divider()
         HStack {
@@ -168,6 +183,12 @@ struct ClipboardCaptureSettingsView: View {
       Button("取消", role: .cancel) {}
     } message: {
       Text("将删除此版本的剪贴板历史（包括置顶），不会清除系统当前剪贴板或语记识别历史。")
+    }
+    .alert("重置旧版排除名单？", isPresented: $confirmingIgnoreReset) {
+      Button("重置名单", role: .destructive) { manager.resetLegacyIgnoredApps() }
+      Button("取消", role: .cancel) {}
+    } message: {
+      Text("原先手动排除的应用可能重新被收录。密码管理器和标记为敏感的内容仍受保护，不会补录之前跳过的内容。")
     }
     .alert("减少剪贴板保留条数？", isPresented: $confirmingHistoryLimit, presenting: pendingHistoryLimit) { limit in
       Button("删除较旧记录", role: .destructive) {

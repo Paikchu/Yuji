@@ -658,16 +658,6 @@ struct ClipboardPayloadItem: Equatable {
     }
   }
 
-  func clearUnpinned() {
-    do {
-      try execute("DELETE FROM clipboard_entries WHERE pinned = 0")
-      garbageCollectBlobs()
-      reload()
-    } catch {
-      storageError = error.localizedDescription
-    }
-  }
-
   func clearAll() {
     do {
       try execute("DELETE FROM clipboard_entries")

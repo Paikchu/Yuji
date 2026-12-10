@@ -61,4 +61,7 @@ for name, digest in checks.items():
     if item["size"] != (directory/name).stat().st_size or item.get("digest") != "sha256:"+digest:
         raise SystemExit(f"Remote size or digest mismatch: {name}")
 PY
-gh release edit "$tag" --notes-file "$notes" --draft=false --latest
+# Keep the signed assets private until the physical-Mac acceptance record exists.
+# Promoting the draft later preserves the exact installer and update bytes tested.
+gh release edit "$tag" --notes-file "$notes" --draft=true
+gh release view "$tag" --json url,isDraft

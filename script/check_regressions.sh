@@ -1,0 +1,22 @@
+#!/bin/bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+work=$(mktemp -d "${TMPDIR:-/tmp}/yuji-regressions.XXXXXX")
+trap 'rm -rf "$work"' EXIT
+
+check() {
+  local name=$1
+  shift
+  printf '\n== %s ==\n' "$name"
+  swiftc -parse-as-library "$@" -o "$work/$name"
+  "$work/$name"
+}
+
+check dictation-fidelity Sources/{Language,DictationCorrection,DictationList}.swift Verification/DictationFidelityChecks.swift
+check number-format Sources/ArabicNumerals.swift Verification/ArabicNumeralsChecks.swift
+check dictation-router -O Sources/DictationRouter.swift Verification/DictationRouterChecks.swift
+check skill-catalog Sources/{Shortcut,VoiceSkills}.swift Verification/SkillCatalogChecks.swift
+check model-download Sources/{ModelDownload,NetworkRecovery}.swift Verification/ModelDownloadChecks.swift
+check legacy-update-models Sources/ModelInventory.swift Verification/{LegacyUpdater,UpdateChecks}.swift
+python3 -B benchmark/Fidelity/run.py verify
+./script/check_clipboard.sh

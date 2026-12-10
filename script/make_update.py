@@ -74,9 +74,9 @@ with tempfile.TemporaryDirectory(prefix='yuji-update-') as tmp:
         for name in ("CFBundleShortVersionString", "CFBundleVersion", "CFBundleIdentifier", "SUPublicEDKey"):
             if thin_info[name] != info[name]:
                 raise SystemExit(f"Installer and notarized update have different {name}")
-        subprocess.run(["codesign", "--verify", "--deep", "--strict", str(thin)], check=True)
-        subprocess.run(["xcrun", "stapler", "validate", str(thin)], check=True)
     subprocess.run(["codesign", "--verify", "--deep", "--strict", str(thin)], check=True)
+    if notarized_update:
+        subprocess.run(["xcrun", "stapler", "validate", str(thin)], check=True)
     if any((thin/"Contents/Resources").rglob("*.safetensors")):
         raise SystemExit("The updater must not bundle model weights")
     if os.getenv("YUJI_DEVELOPER_ID_TEAM_ID"):

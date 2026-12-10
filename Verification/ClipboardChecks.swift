@@ -361,8 +361,10 @@ import Foundation
     try check(unattributed?.sourceBundleID == "" && unattributed?.platformName == "未知应用",
       "A foreground app was incorrectly treated as the clipboard source")
 
-    manager.addIgnoredApp(bundleID: "com.apple.TextEdit")
-    let countBeforeSourceChecks = store.entries.count
+    defaults.set(["com.apple.TextEdit"], forKey: "clipboardIgnoredApps")
+    let legacyManager = ClipboardManager(databaseURL: dbURL, board: board, defaults: defaults)
+    try check(legacyManager.ignoredBundleIDs == ["com.apple.TextEdit"], "Legacy exclusions were not carried forward")
+    let countBeforeSourceChecks = legacyManager.store.entries.count
     for items in [
       [sourceItem("unlabeled background copy")],
       [sourceItem("explicitly excluded background app", "com.apple.TextEdit")],
@@ -371,15 +373,34 @@ import Foundation
     ] {
       board.clearContents()
       board.writeObjects(items)
-      try check(manager.pollNow(frontmostOverride: finder) == nil,
+      try check(legacyManager.pollNow(frontmostOverride: finder) == nil,
         "A disallowed or unknown background source was captured")
     }
-    try check(store.entries.count == countBeforeSourceChecks, "Blocked copy changed persisted history")
+    try check(legacyManager.store.entries.count == countBeforeSourceChecks, "Blocked copy changed persisted history")
     board.clearContents()
     board.writeObjects([sourceItem("allowed background app", "com.apple.Preview")])
-    try check(manager.pollNow(frontmostOverride: finder)?.sourceBundleID == "com.apple.Preview",
+    try check(legacyManager.pollNow(frontmostOverride: finder)?.sourceBundleID == "com.apple.Preview",
       "Explicitly allowed source was lost or mislabeled")
-    manager.removeIgnoredApp(bundleID: "com.apple.TextEdit")
+    board.clearContents()
+    board.writeObjects([sourceItem("do not backfill")])
+    legacyManager.resetLegacyIgnoredApps()
+    try check(legacyManager.pollNow(frontmostOverride: finder) == nil, "Reset retroactively captured skipped content")
+    try check(defaults.stringArray(forKey: "clipboardIgnoredApps") == [], "Reset was not persisted")
+    board.clearContents()
+    board.writeObjects([sourceItem("password manager after reset", "com.apple.Passwords")])
+    try check(legacyManager.pollNow(frontmostOverride: finder) == nil, "Reset removed built-in source protection")
+    board.clearContents()
+    let concealed = sourceItem("sensitive after reset")
+    concealed.setData(Data([1]), forType: NSPasteboard.PasteboardType("org.nspasteboard.ConcealedType"))
+    board.writeObjects([concealed])
+    try check(legacyManager.pollNow(frontmostOverride: finder) == nil, "Reset removed concealed-content protection")
+    let afterReset = ClipboardManager(databaseURL: dbURL, board: board, defaults: defaults)
+    try check(afterReset.ignoredBundleIDs.isEmpty, "Reset did not survive restart")
+    board.clearContents()
+    board.writeObjects([sourceItem("new unknown copy after reset")])
+    try check(afterReset.pollNow(frontmostOverride: finder)?.plainText == "new unknown copy after reset",
+      "New unknown copies were still blocked after reset")
+    store.reload()
 
     for n in 1...12 {
       board.clearContents()

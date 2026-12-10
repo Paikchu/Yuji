@@ -90,3 +90,11 @@ swiftc -O -parse-as-library Sources/ModelInventory.swift Verification/LegacyUpda
 正式应用还应验证 Sparkle 升级流程。
 
 模型下载续传可用 swiftc -parse-as-library Sources/ModelDownload.swift Sources/NetworkRecovery.swift Verification/ModelDownloadChecks.swift -o /tmp/YujiDownloadChecks 编译并执行。检查覆盖中断字节保留、Range 续传、不支持 Range 的服务器、完整部分文件复用、进度上报、校验失败丢弃、网络错误分类、服务端临时错误恢复和等待取消。
+
+### 发布前回归
+
+运行 `./script/check_regressions.sh`。它与 Release CI 共用，覆盖听写、数字、分流、技能、模型下载、旧版模型更新、剪贴板和快捷键。它不启动正式语记，不代表真机通过。
+
+签名和公证通过后，tag 工作流只创建 GitHub Release 草稿，不更新线上 Sparkle feed。用草稿里的 DMG 和更新 ZIP 在指定的物理 MacBook Air 验证菜单栏、设置跳转、Fn 快捷键、跨应用粘贴与旧版升级。记录候选提交、macOS 版本、安装包与更新 ZIP 的 SHA-256 及每项结果。没有机器、权限或验证证据时，记为未运行，不以 Pro、虚拟机或 CI 代替。
+
+全通过后，先重新核对草稿附件摘要与 Air 验收记录一致，再发布同一个草稿；不要重新构建、覆盖附件或移动 tag。检查公开版和 latest appcast 是否指向该版本。

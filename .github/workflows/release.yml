@@ -1,4 +1,4 @@
-name: Build and publish macOS DMG
+name: Build and stage macOS DMG
 on:
   push:
     tags: ['v*.*.*']
@@ -9,7 +9,7 @@ on:
         type: boolean
         default: true
       tag:
-        description: Existing vX.Y.Z tag (required only when publishing)
+        description: Existing vX.Y.Z tag (required only when staging a draft)
         type: string
 permissions:
   contents: read
@@ -62,15 +62,8 @@ jobs:
             xcodebuild -downloadComponent MetalToolchain
           fi
           xcrun -sdk macosx metal --version
-      - name: Run dictation and number formatting regression checks
-        run: |
-          set -euo pipefail
-          swiftc Sources/Language.swift Sources/DictationCorrection.swift Sources/DictationList.swift Verification/DictationFidelityChecks.swift -o "$RUNNER_TEMP/dictation-checks"
-          "$RUNNER_TEMP/dictation-checks"
-          swiftc Sources/ArabicNumerals.swift Verification/ArabicNumeralsChecks.swift -o "$RUNNER_TEMP/numeral-checks"
-          "$RUNNER_TEMP/numeral-checks"
-          python3 -B benchmark/Fidelity/run.py verify
-          ./script/check_clipboard.sh
+      - name: Run automated regressions
+        run: ./script/check_regressions.sh
       - name: Load Developer ID signing identity
         env:
           YUJI_DEVELOPER_ID_P12: ${{ secrets.YUJI_DEVELOPER_ID_P12 }}
@@ -100,7 +93,7 @@ jobs:
           python3 script/make_update.py dist/语记.app dist/assets dist/语记.app
           ditto -x -k dist/assets/Yuji-update.zip "$RUNNER_TEMP/verify-yuji-update"
           xcrun stapler validate "$RUNNER_TEMP/verify-yuji-update/语记.app"
-      - name: Upload verified assets and publish the release
+      - name: Stage verified assets in a draft release
         if: env.VERIFY_ONLY != 'true'
         env:
           GH_TOKEN: ${{ github.token }}

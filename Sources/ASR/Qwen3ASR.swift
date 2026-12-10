@@ -12,12 +12,6 @@ import MLXLMCommon
 import MLXFast
 import Tokenizers
 
-/// Wrapper to pass non-Sendable values across concurrency boundaries when safety is managed externally.
-struct UncheckedSendableBox<T>: @unchecked Sendable {
-    let value: T
-    init(_ value: T) { self.value = value }
-}
-
 // MARK: - Helper Functions
 
 private func floorDiv(_ a: MLXArray, _ b: Int) -> MLXArray {

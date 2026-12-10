@@ -45,7 +45,7 @@ enum ClipboardFilter: String, CaseIterable, Identifiable {
   @Published var captureVoiceOutputs: Bool {
     didSet { defaults.set(captureVoiceOutputs, forKey: Keys.captureVoice) }
   }
-  @Published var ignoredBundleIDs: [String] {
+  @Published private(set) var ignoredBundleIDs: [String] {
     didSet {
       defaults.set(ignoredBundleIDs, forKey: Keys.ignoredApps)
       lastObservedChangeCount = board.changeCount
@@ -415,14 +415,9 @@ enum ClipboardFilter: String, CaseIterable, Identifiable {
     }
   }
 
-  func addIgnoredApp(bundleID: String) {
-    let trimmed = bundleID.trimmingCharacters(in: .whitespacesAndNewlines)
-    guard !trimmed.isEmpty, !ignoredBundleIDs.contains(trimmed) else { return }
-    ignoredBundleIDs.append(trimmed)
-  }
-
-  func removeIgnoredApp(bundleID: String) {
-    ignoredBundleIDs.removeAll { $0 == bundleID }
+  func resetLegacyIgnoredApps() {
+    guard !ignoredBundleIDs.isEmpty else { return }
+    ignoredBundleIDs = []
   }
 
   // MARK: - Icons & Thumbnails
