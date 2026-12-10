@@ -172,6 +172,7 @@ enum DraftDelivery {
   case inserted(EditTarget)
   case pasteRequested
   case unverifiedRewriteCopied
+  case unverifiedSkillPaste
   case unchanged
   case partiallyPasted
   case copied
@@ -208,25 +209,36 @@ enum DraftDelivery {
       text, to: selection.target, replacing: selection, clipboard: .general)
   }
 
+  @MainActor static func deliverSkill(
+    _ text: String, to caret: EditTarget?, replacing selection: RewriteSelection?, clipboardVersion: Int
+  ) async throws -> Self {
+    await ClipboardQueue.enter()
+    defer { ClipboardQueue.leave() }
+    return try await deliverWhileHoldingClipboard(
+      text, to: selection == nil ? caret : selection?.target, replacing: selection,
+      clipboard: .general, skillClipboardVersion: clipboardVersion)
+  }
+
   @MainActor private static func deliverWhileHoldingClipboard(
     _ text: String, to target: EditTarget?, replacing selection: RewriteSelection? = nil,
-    clipboard: NSPasteboard
+    clipboard: NSPasteboard, skillClipboardVersion: Int? = nil
   ) async throws -> Self {
     try Task.checkCancellation()
     if let selection, text == selection.text { return .unchanged }
     if let target {
-      switch await target.paste(text, replacing: selection) {
+      switch await target.paste(text, replacing: selection, skillClipboardVersion: skillClipboardVersion) {
       case .verified: return .inserted(target)
-      case .posted: return .pasteRequested
+      case .posted: return skillClipboardVersion == nil ? .pasteRequested : .unverifiedSkillPaste
       case .unverifiedRewriteCopied: return .unverifiedRewriteCopied
       case .partiallyPosted: return .partiallyPasted
       case .copied: return .copied
       case .clipboardChanged: return .clipboardChanged
-      case .notPosted: break
+      case .notPosted, .rejected: break
       }
     }
     try Task.checkCancellation()
-    if let selection, clipboard.changeCount != selection.clipboardVersion { return .clipboardChanged }
+    if let expectedVersion = selection?.clipboardVersion ?? skillClipboardVersion,
+      clipboard.changeCount != expectedVersion { return .clipboardChanged }
     clipboard.clearContents()
     let copied = clipboard.setString(text, forType: .string)
     if copied && clipboard === NSPasteboard.general {
@@ -409,13 +421,20 @@ struct EditTarget {
   }
 
   fileprivate enum PasteResult {
-    case notPosted, posted, partiallyPosted, verified(EditTarget)
+    case notPosted, rejected, posted, partiallyPosted, verified(EditTarget)
     case copied, unverifiedRewriteCopied, clipboardChanged
   }
 
   @MainActor fileprivate func paste(
-    _ text: String, replacing selection: RewriteSelection?
+    _ text: String, replacing selection: RewriteSelection?, skillClipboardVersion: Int? = nil
   ) async -> PasteResult {
+    if let skillClipboardVersion {
+      if let selection, !isEditable || textInRange != selection.text { return .notPosted }
+      // Long Codex pastes are converted to attachments instead of inline text.
+      if isCodexComposer && text.utf16.count > 2000 { return .notPosted }
+      return await insertOnce(text, clipboardVersion: selection?.clipboardVersion ?? skillClipboardVersion,
+        confirmedFailureOnly: true)
+    }
     if let selection {
       guard isEditable, textInRange == selection.text else { return .notPosted }
       if isCodexComposer && text.utf16.count > 2000 { return .notPosted }
@@ -464,7 +483,8 @@ struct EditTarget {
   }
 
   @MainActor private func insertOnce(
-    _ text: String, nextCaret: NSRange? = nil, clipboardVersion: Int? = nil
+    _ text: String, nextCaret: NSRange? = nil, clipboardVersion: Int? = nil,
+    confirmedFailureOnly: Bool = false
   ) async -> PasteResult {
     guard !Task.isCancelled, let live = Self.capture(), sameDestination(live),
       live.range == range, (range == nil || live.initial == initial) else { return .notPosted }
@@ -499,11 +519,17 @@ struct EditTarget {
         try? await Task.sleep(for: .seconds(1))
         return PasteResult.posted
       }
-      return await verifyPaste(text, expected: expected, nextCaret: nextCaret)
+      return await verifyPaste(text, expected: expected, nextCaret: nextCaret, reportRejection: confirmedFailureOnly)
     }.value
-    // Dispatch is not proof of replacement. Keep the existing lease as the
-    // fallback rather than posting a second paste or overwriting a newer copy.
-    if clipboardVersion != nil, case .posted = result, !Task.isCancelled {
+    // Keep the existing draft only when this skill's paste is known to have failed.
+    // Unreadable editors are not evidence of failure, and must never trigger a second paste.
+    if confirmedFailureOnly, case .rejected = result {
+      guard !Task.isCancelled, board.changeCount == lease.version else { return .clipboardChanged }
+      keepDraft = true
+      return .copied
+    }
+    // Preserve the ordinary rewrite fallback separately from the skill path.
+    if !confirmedFailureOnly, clipboardVersion != nil, case .posted = result, !Task.isCancelled {
       guard board.changeCount == lease.version else { return .clipboardChanged }
       keepDraft = true
       return .unverifiedRewriteCopied
@@ -511,12 +537,16 @@ struct EditTarget {
     return result
   }
 
-  @MainActor private func verifyPaste(_ text: String, expected: String?, nextCaret: NSRange?) async -> PasteResult {
+  @MainActor private func verifyPaste(
+    _ text: String, expected: String?, nextCaret: NSRange?, reportRejection: Bool
+  ) async -> PasteResult {
     // Codex can replace its empty AXGroup with an AXTextArea on first input.
     // Read the live editor instead of verifying through the old proxy.
     let until = ProcessInfo.processInfo.systemUptime + 1.0
+    var stayedUnchanged = true
     repeat {
-      if let current = Self.capture(), nextCaret == nil || current.range == nextCaret,
+      let currentEditor = Self.capture()
+      if let current = currentEditor, nextCaret == nil || current.range == nextCaret,
         sameEditor(current) || (isCodexComposer && current.isCodexComposer && sameWindow(current))
       {
         if let expected, current.initial == expected,
@@ -535,10 +565,17 @@ struct EditTarget {
           }
         }
       }
+      if reportRejection, !confirmedUnchangedEditor(currentEditor) { stayedUnchanged = false }
       try? await Task.sleep(for: .milliseconds(16))
     } while ProcessInfo.processInfo.systemUptime < until
+    if reportRejection && stayedUnchanged && confirmedUnchangedEditor(Self.capture()) { return .rejected }
     return .posted
   }
+  private func confirmedUnchangedEditor(_ current: Self?) -> Bool {
+    guard let initial, let current, sameEditor(current), sameWindow(current) else { return false }
+    return current.initial == initial && current.range == range
+  }
+
   // With a readable value but no caret, prove the new value equals the old one
   // plus exactly this draft somewhere between an unchanged prefix and suffix.
   private static func containsInsertion(_ text: String, from before: String, to after: String) -> Bool {

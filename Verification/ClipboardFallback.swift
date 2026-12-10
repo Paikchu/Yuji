@@ -156,6 +156,17 @@ let now = { ProcessInfo.processInfo.systemUptime }
         "Missing unverified rewrite notice")
       print("Swallowed rewrite: original untouched, complete clipboard draft, visible notice")
 
+      guard let skillSelection = try await EditTarget.captureSelection(in: app), skillSelection.target != nil
+      else { throw VoiceError("Could not capture the selection for the skill") }
+      let skillDraft = "English skill result"
+      let skillResult = try await DraftDelivery.deliverSkill(
+        skillDraft, to: nil, replacing: skillSelection, clipboardVersion: board.changeCount)
+      if board.string(forType: .string) == skillDraft { ownedVersion = board.changeCount }
+      guard case .copied = skillResult else { throw VoiceError("Rejected skill paste did not fall back") }
+      try require(board.string(forType: .string) == skillDraft && EditTarget.capture()?.initial == original,
+        "Rejected skill paste changed the editor or lost the result")
+      print("Rejected skill paste: editor unchanged, skill result available on the clipboard")
+
       guard let pending = try await EditTarget.captureSelection(in: app), pending.target != nil
       else { throw VoiceError("Could not capture the next rewrite") }
       let detached = RewriteSelection(text: original, target: nil)
@@ -175,6 +186,11 @@ let now = { ProcessInfo.processInfo.systemUptime }
       try require(EditTarget.capture()?.initial == original
         && overlay.bar.accessibilityLabel() == "剪贴板已更改，可在识别历史查看",
         "Rewrite altered the editor or omitted the history notice")
+      let protectedSkill = try await DraftDelivery.deliverSkill(
+        skillDraft, to: nil, replacing: nil, clipboardVersion: newerVersion - 1)
+      guard case .clipboardChanged = protectedSkill else { throw VoiceError("Skill overwrote a newer copy") }
+      try require(board.changeCount == newerVersion && board.string(forType: .string) == newerCopy,
+        "A skill without an editor changed the newer copy")
       print("Copy during rewrite: newer clipboard and original preserved with or without a target")
     }
 
@@ -244,9 +260,19 @@ let now = { ProcessInfo.processInfo.systemUptime }
       let restored = systemBoard.pasteboardItems ?? []
       try require(restored.count == 2 && restored[0].string(forType: .string) == "原剪贴板"
         && restored[0].data(forType: .tiff) == image && restored[1].data(forType: custom) == bytes, "Multi-item clipboard not restored")
+      let unverifiableDraft = "Skill on paste-only editor"
+      guard let pasteOnlyTarget = EditTarget.capture() else { throw VoiceError("Missing paste-only target") }
+      let unverifiable = try await DraftDelivery.deliverSkill(
+        unverifiableDraft, to: pasteOnlyTarget, replacing: nil, clipboardVersion: systemBoard.changeCount)
+      ownedVersion = systemBoard.changeCount
+      guard case .unverifiedSkillPaste = unverifiable else { throw VoiceError("Unverifiable paste was treated as failure") }
+      try require(received() == text + "下一句" + unverifiableDraft
+        && systemBoard.string(forType: .string) == "原剪贴板",
+        "Unverifiable skill did not paste once or did not restore the clipboard")
+
       let pending = Task { @MainActor in try await DraftDelivery.deliver("第三句") }
       let until = ContinuousClock.now + .seconds(2)
-      while received() != text + "下一句第三句" && ContinuousClock.now < until {
+      while received() != text + "下一句" + unverifiableDraft + "第三句" && ContinuousClock.now < until {
         try await Task.sleep(for: .milliseconds(15))
       }
       systemBoard.clearContents()
@@ -311,6 +337,12 @@ let now = { ProcessInfo.processInfo.systemUptime }
       try require(
         EditTarget.capture()?.initial == "Original editor text followed by a draft",
         "Delivery did not use the current caret")
+      guard let skillTarget = EditTarget.capture() else { throw VoiceError("Missing native skill target") }
+      let skill = try await DraftDelivery.deliverSkill(
+        " + skill", to: skillTarget, replacing: nil, clipboardVersion: NSPasteboard.general.changeCount)
+      guard case .inserted = skill else { throw VoiceError("Skill did not paste into the live editor") }
+      try require(EditTarget.capture()?.initial == "Original editor text followed by a draft + skill"
+        && clipboardData() == original, "Successful skill failed to restore the original clipboard")
       print("Both verified drafts used the current caret and restored the clipboard")
     }
   }

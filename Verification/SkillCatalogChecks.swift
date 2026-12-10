@@ -53,6 +53,21 @@ import Foundation
     struct LegacyReader: Decodable { let phrases: [String] }
     let rollback = try JSONDecoder().decode([LegacyReader].self, from: defaults.data(forKey: "voiceSkills")!)
     precondition(rollback.map(\.phrases) == [["不再匹配的别名"], [], []])
+    let source = "提交到线上"
+    let plain = "把选中文字翻译成英文"
+    let leaked = #"{"input":"Submit to online"}"#
+    precondition(SkillOutput.text(leaked, source: source, instruction: plain) == "Submit to online")
+    precondition(SkillOutput.text("```json\n" + leaked + "\n```", source: source, instruction: plain) == "Submit to online")
+    precondition(SkillOutput.text("```text\nA.\nB?\n```", source: source, instruction: plain) == "A.\nB?")
+    precondition(SkillOutput.text("Submit to production.", source: source, instruction: plain) == "Submit to production.")
+    precondition(SkillOutput.text(#"{"input":"A\nB"}"#, source: source, instruction: plain) == "A\nB")
+    precondition(SkillOutput.text(leaked, source: leaked, instruction: plain) == leaked)
+    for instruction in ["返回 JSON，只留 input 字段", "把文本转为 JSON", "Translate. Return valid JSON."] {
+      precondition(SkillOutput.text(leaked, source: source, instruction: instruction) == leaked, instruction)
+    }
+    precondition(SkillOutput.text(leaked, source: source, instruction: "把选中文字翻译成英文，不要输出 JSON") == "Submit to online")
+    let otherJSON = #"{"result":"ok","id":1}"#
+    precondition(SkillOutput.text(otherJSON, source: source, instruction: plain) == otherJSON)
     print("Passed name routing, minimal catalog, edit fallback, and legacy storage checks")
   }
 }

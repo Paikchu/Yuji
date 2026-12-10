@@ -500,21 +500,26 @@ private enum CapturePurpose {
     targetApp: NSRunningApplication? = nil
   ) async throws {
     let record = lexicon.record(raw: raw, mode: .rewrite, app: app, skill: skill.name)
+    let clipboardVersion = NSPasteboard.general.changeCount
     let text = try await writer.runSkill(skill, on: input)
     try await deliver(
       text, record: record, selection: selection, caret: caret,
-      voiceMode: .rewrite, skillName: skill.name, targetApp: targetApp)
+      voiceMode: .rewrite, skillName: skill.name, targetApp: targetApp,
+      skillClipboardVersion: clipboardVersion)
   }
 
   private func deliver(
     _ text: String, record: Int64?, selection: RewriteSelection? = nil, caret: EditTarget? = nil,
     learn: VoiceMode? = nil, voiceMode: VoiceMode, skillName: String? = nil,
-    targetApp: NSRunningApplication? = nil
+    targetApp: NSRunningApplication? = nil, skillClipboardVersion: Int? = nil
   ) async throws {
     try Task.checkCancellation()
     if let record { lexicon.saveDraft(text, id: record) }
     let delivery: DraftDelivery
-    if let learn, learn != .rewrite {
+    if let skillClipboardVersion {
+      delivery = try await DraftDelivery.deliverSkill(
+        text, to: caret, replacing: selection, clipboardVersion: skillClipboardVersion)
+    } else if let learn, learn != .rewrite {
       delivery = try await DraftDelivery.deliver(text)
     } else if let selection {
       delivery = try await DraftDelivery.deliver(text, replacing: selection)

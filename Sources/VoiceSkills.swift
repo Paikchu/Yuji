@@ -47,6 +47,44 @@ struct VoiceSkill: Codable, Equatable, Identifiable {
   }
 }
 
+enum SkillOutput {
+  // Protect intentional structured output without requiring users to set a format.
+  private static let explicitFormat = try! NSRegularExpression(pattern: #"""
+    (?ix) (?: ^ | [。.!！?？,，;；:：] )
+    [\s「“"]*
+    (?: (?:请|直接|只|仅|最终|必须|严格|把结果|将结果|将其|把它|请将结果|请把结果)* \s*
+          (?: (?:用|以) \s* (?:有效的?\s*)? (?:json|markdown) \s* (?:格式|输出|返回)
+            | (?:输出|返回|生成|使用) \s* (?:有效的?\s*)? (?:json|markdown|代码块)
+            | (?: (?:把|将) [^。.!！?？,，;；:：]{1,30}? )? (?:转成|转换成|转换为|转为|格式化为) \s* (?:json|markdown)
+          )
+      | (?: please\s+ )? (?: only\s+ )? (?: return|output|produce|format\s+as|use )
+          \s+ (?: (?:only|valid|a)\s+ )* (?: json|markdown|code\s+block )
+    )
+    """#)
+
+  static func text(_ draft: String, source: String, instruction: String) -> String {
+    let value = draft.trimmingCharacters(in: .whitespacesAndNewlines)
+    if value == source.trimmingCharacters(in: .whitespacesAndNewlines) { return value }
+    let instructionRange = NSRange(instruction.startIndex..., in: instruction)
+    if explicitFormat.firstMatch(in: instruction, range: instructionRange) != nil { return value }
+
+    var body = value
+    let lines = body.components(separatedBy: .newlines)
+    if lines.count > 2, let first = lines.first,
+      ["```", "```text", "```plaintext", "```json"].contains(first.lowercased()),
+      lines.last == "```", !lines.dropFirst().dropLast().contains(where: { $0.hasPrefix("```") })
+    {
+      body = lines.dropFirst().dropLast().joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+    if let object = (try? JSONSerialization.jsonObject(with: Data(body.utf8))) as? [String: Any],
+      object.count == 1, let leaked = object["input"] as? String
+    {
+      return leaked.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+    return body
+  }
+}
+
 enum SkillRoute: Equatable {
   case rewrite
   case missing
