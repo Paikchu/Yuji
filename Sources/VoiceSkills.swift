@@ -5,8 +5,14 @@ struct VoiceSkill: Codable, Equatable, Identifiable {
   var id = UUID()
   var name = ""
   var instruction = ""
-  var phrases: [String] = []
   var shortcut: Shortcut?
+  // Preserve existing data and downgrade compatibility; never expose or route on it.
+  private var phrases: [String]? = []
+
+  init(name: String = "", instruction: String = "") {
+    self.name = name
+    self.instruction = instruction
+  }
 }
 
 @MainActor final class SkillStore: ObservableObject {
@@ -53,15 +59,13 @@ enum SkillRoute: Equatable {
 
   static func exact(_ request: String, in skills: [VoiceSkill]) -> Self? {
     let value = normalized(request)
-    let prefixes = ["", "请", "用", "请用", "使用", "请使用", "调用", "请调用", "运行", "执行",
+    let prefixes = ["", "请", "用", "请用", "帮我用", "使用", "请使用", "帮我使用", "调用", "请调用", "运行", "执行",
       "启动", "打开", "用技能", "使用技能", "调用技能", "运行技能", "use", "run", "start"]
     let matches = skills.filter { skill in
-      ([skill.name] + skill.phrases).contains { phrase in
-        let name = normalized(phrase)
-        return !name.isEmpty && prefixes.contains { prefix in
-          value == prefix + name || value == prefix + name + "技能"
-            || value == prefix + name + "skill"
-        }
+      let name = normalized(skill.name)
+      return !name.isEmpty && prefixes.contains { prefix in
+        value == prefix + name || value == prefix + name + "技能"
+          || value == prefix + name + "skill"
       }
     }
     return matches.isEmpty ? nil : .skills(matches)
@@ -97,6 +101,22 @@ enum SkillRoute: Equatable {
     let range = NSRange(value.startIndex..., in: value)
     return localEdit.firstMatch(in: value, range: range) != nil
       || grammarEdit.firstMatch(in: value, range: range) != nil
+  }
+
+  // Offer only the names during selection. Full instructions are used by runSkill after selection.
+  static func catalogJSON(for request: String, in skills: [VoiceSkill]) throws -> String {
+    struct Candidate: Encodable {
+      let id: Int
+      let name: String
+    }
+    struct Catalog: Encodable {
+      let request: String
+      let skills: [Candidate]
+    }
+    let candidates = skills.enumerated().map { Candidate(id: $0.offset + 1, name: $0.element.name) }
+    let encoder = JSONEncoder()
+    encoder.outputFormatting = .sortedKeys
+    return String(decoding: try encoder.encode(Catalog(request: request, skills: candidates)), as: UTF8.self)
   }
 
   static func classify(_ response: String, in skills: [VoiceSkill]) -> Self {

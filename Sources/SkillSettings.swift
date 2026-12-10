@@ -30,9 +30,6 @@ struct SkillSettings: View {
             Text(skill.instruction).textSelection(.enabled)
               .frame(maxWidth: .infinity, alignment: .leading)
           }
-          if !skill.phrases.isEmpty {
-            Text(skill.phrases.joined(separator: "、")).foregroundStyle(.secondary)
-          }
           HStack {
             Button("编辑…") { edit(skill) }
             Spacer()
@@ -40,7 +37,7 @@ struct SkillSettings: View {
           }
         } else {
           Text("保存常用的 AI 指令").font(.title2.bold())
-          Text("为技能设置专属快捷键，或用 \(voiceShortcut) 说出想做的事。")
+          Text("为技能设置专属快捷键，或用 \(voiceShortcut) 说出技能名称。")
             .foregroundStyle(.secondary)
           Spacer()
         }
@@ -81,28 +78,18 @@ private struct SkillEditor: View {
   private var duplicate: Bool {
     store.skills.contains { $0.id != skill.id && SkillRoute.normalized($0.name) == SkillRoute.normalized(name) }
   }
-  private var phrases: Binding<String> {
-    Binding(
-      get: { skill.phrases.joined(separator: "，") },
-      set: { skill.phrases = $0.components(separatedBy: CharacterSet(charactersIn: ",，")) })
-  }
-
   var body: some View {
     VStack(alignment: .leading, spacing: 10) {
       TextField("名称", text: $skill.name, prompt: Text("项目周报"))
       Text("AI 指令").font(.headline)
       TextEditor(text: $skill.instruction).font(.body).frame(minHeight: 115)
         .border(.quaternary).accessibilityLabel("AI 指令")
-      TextField("常用说法", text: phrases, prompt: Text("写周报，整理本周进展"))
-      Text("可选，多个说法用逗号分隔。").font(.caption).foregroundStyle(.secondary)
       HStack {
         if duplicate { Text("已有同名技能").foregroundStyle(.red) }
         Spacer()
         Button("取消") { dismiss() }.keyboardShortcut(.cancelAction)
         Button("保存") {
           skill.name = name
-          skill.phrases = skill.phrases.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
-            .filter { !SkillRoute.normalized($0).isEmpty }
           save(skill)
           dismiss()
         }

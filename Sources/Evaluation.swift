@@ -205,7 +205,6 @@ enum SkillMatchingCheck {
     struct Skill: Decodable {
       let name: String
       let instruction: String
-      let phrases: [String]
     }
     struct Scenario: Decodable {
       let request: String
@@ -223,7 +222,7 @@ enum SkillMatchingCheck {
     let data = try Data(contentsOf: URL(fileURLWithPath: path))
     let fixture = try JSONDecoder().decode(Fixture.self, from: data)
     let skills = fixture.skills.map {
-      VoiceSkill(name: $0.name, instruction: $0.instruction, phrases: $0.phrases)
+      VoiceSkill(name: $0.name, instruction: $0.instruction)
     }
     let writer = Writer()
     let speech = SpeechEngine()

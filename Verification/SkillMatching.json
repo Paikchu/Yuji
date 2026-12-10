@@ -1,9 +1,10 @@
 {
   "skills": [
-    {"name": "项目周报", "instruction": "把项目进展按已完成、风险、下一步整理成每周汇报。保留原有事实。", "phrases": ["写周报", "整理本周进展"]},
-    {"name": "会议纪要", "instruction": "把会议讨论整理为议题、决议和待办。", "phrases": ["整理会议记录"]},
-    {"name": "提取待办", "instruction": "只提取待办事项、负责人和截止日期，用 Markdown 清单输出。", "phrases": ["列行动项"]},
-    {"name": "礼貌回信", "instruction": "根据素材写一封可以直接发送的礼貌邮件回复。", "phrases": ["帮我回邮件"]}
+    {"name": "项目周报", "instruction": "把项目进展按已完成、风险、下一步整理成每周汇报。保留原有事实。"},
+    {"name": "会议纪要", "instruction": "把会议讨论整理为议题、决议和待办。"},
+    {"name": "提取待办", "instruction": "只提取待办事项、负责人和截止日期，用 Markdown 清单输出。"},
+    {"name": "礼貌回信", "instruction": "根据素材写一封可以直接发送的礼貌邮件回复。"},
+    {"name": "转为英文", "instruction": "把选中文字翻译为英文，保留日期和数字。"}
   ],
   "cases": [
     {"request": "项目周报", "expected": ["项目周报"]},
@@ -20,7 +21,11 @@
     {"request": "把会议内容整理成会议纪要或待办清单", "expected": ["会议纪要", "提取待办"]},
     {"request": "删掉第二句", "expected": ["rewrite"], "source": "接口已经上线。预算还没确认。下周安排回访。", "outputContains": ["接口已经上线", "下周安排回访"], "outputOmits": ["预算"]},
     {"request": "把这段写得更自然", "expected": ["rewrite"]},
-    {"request": "把这段译成英文", "expected": ["rewrite"]},
+    {"request": "把这段译成英文", "expected": ["转为英文"]},
+    {"request": "请用「转为英文」", "expected": ["转为英文"]},
+    {"request": "帮我把选中的文字翻译成英语", "expected": ["转为英文"]},
+    {"request": "翻译一下", "expected": ["rewrite"]},
+    {"request": "把标题改成转为英文", "expected": ["rewrite"]},
     {"request": "把标题改成项目周报", "expected": ["rewrite"]},
     {"request": "把项目周报四个字删掉", "expected": ["rewrite"]},
     {"request": "把这封邮件写得客气一点", "expected": ["rewrite"]},
