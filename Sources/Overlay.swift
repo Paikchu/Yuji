@@ -160,7 +160,7 @@ private final class AcousticCanvasLayer: CALayer {
 
   var state = RenderState()
 
-  // Pre-sampled Yuji intertwined twin curves from Support/AppIcon.svg (flipped for CG bottom-up y)
+  // Pre-sampled twin curves for the recording overlay (flipped for CG bottom-up y)
   private static let markTrackA: [CGPoint] = sampleMarkTrack(
     p0: CGPoint(x: 15, y: 100 - 54.8),
     c1: CGPoint(x: 12, y: 100 - 40.4),

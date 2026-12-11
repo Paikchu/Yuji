@@ -9,7 +9,9 @@
 	<key>CFBundleExecutable</key>
 	<string>Yuji</string>
 	<key>CFBundleIconFile</key>
-	<string>Yuji</string>
+	<string>AppIcon</string>
+	<key>CFBundleIconName</key>
+	<string>AppIcon</string>
 	<key>CFBundleIdentifier</key>
 	<string>local.yuji.voice</string>
 	<key>CFBundleLocalizations</key>

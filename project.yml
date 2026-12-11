@@ -19,7 +19,8 @@ targets:
       - Sources
       - path: Support/SpeechBPETemplate.json
         buildPhase: resources
-      - path: Support/Yuji.icns
+      - path: Support/AppIcon.icon
+        type: file
         buildPhase: resources
       - path: Support/MenuBarIcon.svg
         buildPhase: resources
