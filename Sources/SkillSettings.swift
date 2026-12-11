@@ -125,7 +125,9 @@ private struct ImageScriptPreview: View {
 }
 
 private struct SkillEditor: View {
-  @State var skill: VoiceSkill
+  @State private var skill: VoiceSkill
+  @State private var handlesFiles: Bool
+  @State private var fileMethod: VoiceSkill.Input
   let store: SkillStore
   let writer: Writer
   let save: (VoiceSkill) -> Void
@@ -133,37 +135,56 @@ private struct SkillEditor: View {
   @State private var generation: Task<Void, Never>?
   @State private var error: String?
 
+  init(skill: VoiceSkill, store: SkillStore, writer: Writer, save: @escaping (VoiceSkill) -> Void) {
+    _skill = State(initialValue: skill)
+    _handlesFiles = State(initialValue: skill.input != .text)
+    _fileMethod = State(initialValue: skill.input == .text ? .pythonCopy : skill.input)
+    self.store = store
+    self.writer = writer
+    self.save = save
+  }
+
+  // Switching modes should not clear the draft's script until the user saves.
+  private var configuredSkill: VoiceSkill {
+    var result = skill
+    result.input = handlesFiles ? fileMethod : .text
+    return result
+  }
+
   private var name: String { skill.name.trimmingCharacters(in: .whitespacesAndNewlines) }
   private var script: ImageScript? {
-    guard skill.input == .imageCopy, let code = skill.imageScript else { return nil }
+    guard configuredSkill.input == .imageCopy, let code = skill.imageScript else { return nil }
     return try? ImageScript(code, instruction: skill.instruction)
   }
-  private var needsScript: Bool { skill.processesCopy && script == nil && skill.pythonProgram == nil }
+  private var needsScript: Bool { configuredSkill.processesCopy && script == nil && configuredSkill.pythonProgram == nil }
   private var duplicate: Bool {
     store.skills.contains { $0.id != skill.id && SkillRoute.normalized($0.name) == SkillRoute.normalized(name) }
   }
   var body: some View {
     VStack(alignment: .leading, spacing: 10) {
       TextField("名称", text: $skill.name, prompt: Text("项目周报"))
-      Picker("输入", selection: $skill.input) {
-        Text("文字或语音").tag(VoiceSkill.Input.text)
-        Text("Finder 文件路径").tag(VoiceSkill.Input.finderPath)
-        Text("Python 脚本").tag(VoiceSkill.Input.pythonCopy)
-        if skill.input == .imageCopy { Text("旧版图片").tag(VoiceSkill.Input.imageCopy) }
-      }.pickerStyle(.segmented).disabled(generation != nil)
-      if skill.input == .finderPath {
-        Text("只把选中文件的完整路径交给技能，不读取文件内容。结果会复制到剪贴板。")
-          .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-      } else if skill.processesCopy {
-        Text("本地模型根据指令编写 Python。脚本在沙盒中处理一份副本，结果另存到原文件夹。支持 JPG、PNG、WebP、TXT、Markdown、CSV 和 JSON 输出。")
-          .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+      VStack(alignment: .leading, spacing: 8) {
+        Picker("处理对象", selection: $handlesFiles) {
+          Text("文字处理").tag(false)
+          Text("文件处理").tag(true)
+        }
+        if handlesFiles {
+          Picker("处理方式", selection: $fileMethod) {
+            Text("Finder 文件路径").tag(VoiceSkill.Input.finderPath)
+            Text("Python 脚本").tag(VoiceSkill.Input.pythonCopy)
+            if skill.input == .imageCopy { Text("旧版图片").tag(VoiceSkill.Input.imageCopy) }
+          }
+        }
       }
+      .pickerStyle(.segmented).disabled(generation != nil)
+      Text(inputHint)
+        .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
       Text("AI 指令").font(.headline)
-      TextEditor(text: $skill.instruction).font(.body).frame(minHeight: skill.processesCopy ? 70 : 115)
+      TextEditor(text: $skill.instruction).font(.body).frame(minHeight: configuredSkill.processesCopy ? 70 : 115)
         .border(.quaternary).accessibilityLabel("AI 指令")
         .disabled(generation != nil)
       if let script { ImageScriptPreview(script: script) }
-      if let script = skill.pythonProgram { PythonPreview(script: script) }
+      if let script = configuredSkill.pythonProgram { PythonPreview(script: script) }
       if let error { Text(error).font(.callout).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true) }
       HStack {
         if duplicate { Text("已有同名技能").foregroundStyle(.red) }
@@ -176,7 +197,7 @@ private struct SkillEditor: View {
         Button(needsScript ? "生成 Python 脚本" : "保存") {
           skill.name = name
           if needsScript { generate(); return }
-          save(skill)
+          save(configuredSkill)
           dismiss()
         }
         .keyboardShortcut(.defaultAction)
@@ -185,8 +206,17 @@ private struct SkillEditor: View {
       }
     }.frame(width: 475).padding()
       .onChange(of: skill.instruction) { error = nil }
-      .onChange(of: skill.input) { error = nil }
+      .onChange(of: configuredSkill.input) { error = nil }
       .onDisappear { generation?.cancel() }
+  }
+
+  private var inputHint: String {
+    switch configuredSkill.input {
+    case .text: "选中一段文字，或直接口述要处理的内容。"
+    case .finderPath: "只获取选中文件的完整路径，不读取文件内容。结果会复制到剪贴板。"
+    case .pythonCopy: "本地模型编写脚本，在沙盒中处理副本，结果另存到原文件夹。\n支持 JPG、PNG、WebP、TXT、Markdown、CSV 和 JSON。"
+    case .imageCopy: "使用原有图片指令另存 JPG。修改指令后将重新生成 Python 脚本。"
+    }
   }
 
   private func generate() {
@@ -198,8 +228,8 @@ private struct SkillEditor: View {
       do {
         let result = try await writer.makePythonScript(instruction)
         try Task.checkCancellation()
-        if skill.instruction == instruction && skill.processesCopy {
-          skill.input = .pythonCopy
+        if skill.instruction == instruction && configuredSkill.processesCopy {
+          fileMethod = .pythonCopy
           skill.pythonScript = result.code
         }
       } catch {
