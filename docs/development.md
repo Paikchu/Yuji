@@ -97,7 +97,9 @@ swiftc -O -parse-as-library Sources/ModelInventory.swift Verification/LegacyUpda
 
 ### 发布前回归
 
-本机已安装文字模型时，可以运行 `python3 Verification/DictationFlowChecks.py` 复测 Fn 的听写和词典提示，以及 Fn + 空格的整句技能匹配、素材选择和选区改写。它只用合成输入，不读实际的技能、选区和听写历史。
+普通 Fn 听写默认使用 Qwen3-4B-Instruct-2507-4bit。`DictationDraft.message` 在 JSON 外说明口述来源和校对任务，使问题、翻译要求和命令保留为口述正文。自选文字模型仍然生效。
+
+本机已安装文字模型时，运行 `python3 Verification/DictationFlowChecks.py` 复测 Fn 的听写和词典提示，以及 Fn + 空格的整句技能匹配、素材选择和选区改写。运行 `python3 Verification/DictationLiteralChecks.py` 复测另 24 条提问和命令能否逐字保留。两组测试只用合成输入，不读实际的技能、选区和听写历史。
 
 运行 `./script/check_regressions.sh`。它与 Release CI 共用，覆盖听写、数字、分流、技能、模型下载、旧版模型更新、剪贴板和快捷键。它不启动正式语记，不代表真机通过。
 

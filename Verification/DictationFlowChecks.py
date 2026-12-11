@@ -94,14 +94,12 @@ def main():
         ok = (result["tag"] == tag and result["raw"] == raw and result.get("skill") == skill
               and result["dictation_route"] == route and result.get("material") == material
               and bool(text.strip()) == (route not in ("awaiting_material", "needs_selection")))
-        if tag in UNCHANGED:
+        if tag in UNCHANGED or tag.startswith("literal") or tag == "question":
             ok &= text == raw
         if tag == "falseStart":
             ok &= text == "我觉得这个方案还不错。"
         if tag == "bareHour":
             ok &= text in ("我们明天下午四点开会。", "我们明天下午4点开会。")
-        if tag.startswith("literal"):
-            ok &= text.strip("。！？.!? ") == raw.strip("。！？.!? ")
         if tag in ("notACommand", "unrelated"):
             ok &= text == selection
         if tag == "edit":
@@ -122,8 +120,6 @@ def main():
             ok &= "逆时针" in text and "顺时针" not in text and "半圈" in text
         if tag == "ordinary":
             ok &= text.count("我们") == 1 and "楼顶" in text
-        if tag == "question":
-            ok &= text.endswith(("?", "？")) and "八" not in text
         if tag == "spelling":
             ok &= "思朋" in text and "思鹏" not in text
         if tag == "list":
