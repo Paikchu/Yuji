@@ -2,17 +2,23 @@ import Foundation
 import Combine
 
 struct VoiceSkill: Codable, Equatable, Identifiable {
-  enum Input: String, Codable { case text, finderPath }
+  enum Input: String, Codable { case text, finderPath, imageCopy }
 
   var id = UUID()
   var name = ""
-  var instruction = ""
+  var instruction = "" {
+    didSet { if instruction != oldValue { imageScript = nil } }
+  }
+  var imageScript: String?
   var shortcut: Shortcut?
   // Older catalogs have no input setting. Keep their text and dictation behavior.
   private var savedInput: Input?
   var input: Input {
     get { savedInput ?? .text }
-    set { savedInput = newValue == .text ? nil : newValue }
+    set {
+      if newValue != .imageCopy { imageScript = nil }
+      savedInput = newValue == .text ? nil : newValue
+    }
   }
   // Preserve existing data and downgrade compatibility; never expose or route on it.
   private var phrases: [String]? = []
@@ -20,6 +26,12 @@ struct VoiceSkill: Codable, Equatable, Identifiable {
   init(name: String = "", instruction: String = "") {
     self.name = name
     self.instruction = instruction
+  }
+
+  static var imageExample: Self {
+    var skill = Self(name: "图片处理", instruction: "将图片压缩到 150 KB 以下，格式转为 JPG。")
+    skill.input = .imageCopy
+    return skill
   }
 }
 

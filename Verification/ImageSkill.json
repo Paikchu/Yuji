@@ -1,0 +1,12 @@
+{
+  "skills": [
+    {"name": "图片处理", "input": "imageCopy", "instruction": "压缩图片大小到150kb一下，格式调整为jpg"},
+    {"name": "图片压缩", "input": "imageCopy", "instruction": "将图片压缩到 150 KB 以下，格式转为 JPG。"},
+    {"name": "缩略图", "input": "imageCopy", "instruction": "最长边 800 像素，导出小于 90 KB 的 JPG"}
+  ],
+  "cases": [
+    {"request": "图片处理", "expected": ["图片处理"], "expectedScript": "jpeg(150)"},
+    {"request": "请用图片压缩", "expected": ["图片压缩"], "expectedScript": "jpeg(150)"},
+    {"request": "缩略图", "expected": ["缩略图"], "expectedScript": "resize(800)\njpeg(90)"}
+  ]
+}

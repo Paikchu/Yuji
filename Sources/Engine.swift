@@ -233,7 +233,26 @@ actor Writer {
     return SkillRoute.classify(result, in: skills)
   }
 
+  func makeImageScript(_ instruction: String) async throws -> ImageScript {
+    let code = try await complete(instruction, """
+      Compile the user's image conversion request into a tiny program. Return only code without Markdown.
+      The only supported output is JPEG. Compression may reduce dimensions to meet the byte limit.
+      jpeg(N) exports a JPEG strictly below N decimal KB. jpeg() means JPEG with no size limit.
+      Optionally put resize(P) on the preceding line if explicitly asked to limit the long edge to P pixels.
+      Only use positive integers. Never include paths, comments, explanations, or other commands.
+      Return unsupported if any requested operation or constraint is unsupported.
+      Examples:
+      压缩到 230kb 以内，转 JPG -> jpeg(230)
+      转为 JPEG -> jpeg()
+      最长边 1024 像素，JPG 小于 80 KB ->
+      resize(1024)
+      jpeg(80)
+      """, maxTokens: 48)
+    return try ImageScript(code, instruction: instruction)
+  }
+
   func runSkill(_ skill: VoiceSkill, on source: String) async throws -> String {
+    guard skill.input != .imageCopy else { throw VoiceError("请在 Finder 中选择一张图片") }
     let fileNote = skill.input == .finderPath
       ? " The message is one absolute file path. You cannot access or change the file. Never invent its contents."
       : ""

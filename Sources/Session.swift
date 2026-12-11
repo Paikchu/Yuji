@@ -13,6 +13,7 @@ private enum CapturePurpose {
 @MainActor private final class Capture {
   let id = UUID(), stream = AudioStream(), vocab: Vocabulary, app: String
   let purpose: CapturePurpose
+  let imageSource: ImageSource?
   let origin: NSRunningApplication?
   let selection: RewriteSelection?
   let caret: EditTarget?
@@ -37,6 +38,10 @@ private enum CapturePurpose {
     selection: RewriteSelection?, caret: EditTarget?
   ) {
     self.purpose = purpose
+    if case .command(let skills, .file(let path, _)) = purpose,
+      skills.contains(where: { $0.input == .imageCopy }) {
+      imageSource = ImageSource(path: path)
+    } else { imageSource = nil }
     self.origin = origin
     self.app = origin?.bundleIdentifier ?? ""
     self.vocab = vocab
@@ -299,7 +304,7 @@ private enum CapturePurpose {
     case .voice:
       guard requireMicrophone(), requireAccessibility() else { return }
       let skills = keys.skills.skills
-      if skills.contains(where: { $0.input == .finderPath }),
+      if skills.contains(where: { $0.input != .text }),
         let file = FinderSelection.capture(in: origin)
       {
         startCapture(.command(skills, file: file), in: origin)
@@ -316,8 +321,13 @@ private enum CapturePurpose {
       }
     case .skill(let id):
       guard let skill = keys.skills[id], requireAccessibility() else { return }
-      if skill.input == .finderPath {
-        runFileSkill(skill, file: FinderSelection.capture(in: origin), in: origin)
+      if skill.input != .text {
+        let file = FinderSelection.capture(in: origin)
+        if skill.input == .imageCopy, case .file(let path, _) = file {
+          runImageSkill(skill, source: ImageSource(path: path))
+        } else {
+          runFileSkill(skill, file: file, in: origin)
+        }
         return
       }
       prepareInput(in: origin, captureCaret: true) { [weak self] selection, caret in
@@ -494,7 +504,7 @@ private enum CapturePurpose {
   ) async throws {
     switch route {
     case .rewrite:
-      if case .command(_, .file) = capture.purpose { throw VoiceError("请说出文件路径技能的名称") }
+      if case .command(_, .file) = capture.purpose { throw VoiceError("请说出文件技能的名称") }
       try await rewrite(capture, instruction: instruction, raw: raw)
     case .missing:
       throw VoiceError("找不到这个技能")
@@ -517,13 +527,33 @@ private enum CapturePurpose {
   }
 
   private func activate(_ skill: VoiceSkill, capture: Capture) {
-    if skill.input == .finderPath, case .command(_, let file) = capture.purpose {
+    if skill.input == .imageCopy, let source = capture.imageSource {
+      runImageSkill(skill, source: source)
+    } else if skill.input != .text, case .command(_, let file) = capture.purpose {
       runFileSkill(skill, file: file, in: capture.origin)
     } else if let selection = capture.selection {
       runSkill(skill, selection: selection, app: capture.app, targetApp: capture.origin)
     } else {
       working = nil
       startCapture(.skill(skill), in: capture.origin, caret: capture.caret)
+    }
+  }
+
+  private func runImageSkill(_ skill: VoiceSkill, source: ImageSource) {
+    overlay.show(.processing(skill.name + " · 正在处理副本"))
+    render {
+      guard let code = skill.imageScript else { throw VoiceError("请先编辑技能并生成图片脚本") }
+      let script = try ImageScript(code, instruction: skill.instruction)
+      let result = try await source.process(script)
+      try Task.checkCancellation()
+      self.working = nil
+      self.scheduleIdle()
+      let size = String(format: "%.1f KB", Double(result.bytes) / 1000)
+      self.show(message: "已另存 \(size) · " + result.url.lastPathComponent)
+      let current = NSWorkspace.shared.frontmostApplication
+      if case .file(let path, _) = FinderSelection.capture(in: current), path == source.url.path {
+        NSWorkspace.shared.activateFileViewerSelecting([result.url])
+      }
     }
   }
 

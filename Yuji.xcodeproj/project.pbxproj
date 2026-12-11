@@ -52,6 +52,7 @@
 		DD2F38DB1B638D91B09B72F9 /* ClipboardPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2A816F7DA323F6C86EAD9E43 /* ClipboardPanel.swift */; };
 		E1C6DB091B4C4DC0A156022C /* ModelProbe.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1F3EAE65F9981EA385C75AB /* ModelProbe.swift */; };
 		EB0397CD65BAAB364665C066 /* MLXLLM in Frameworks */ = {isa = PBXBuildFile; productRef = 1B5F6A6DB7BC27A117EB0B46 /* MLXLLM */; };
+		F005AB8A075E3C5C62189941 /* ImageSkill.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6771E60A2073977BE473C244 /* ImageSkill.swift */; };
 		FE4E3A3731419123DDEF207D /* Qwen3ASR.swift in Sources */ = {isa = PBXBuildFile; fileRef = BC3383CB55A80721CF89355D /* Qwen3ASR.swift */; };
 		FF386ECBA167C36B7BF22165 /* ShortcutSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 75639647BE87ADA08115CBD0 /* ShortcutSettings.swift */; };
 /* End PBXBuildFile section */
@@ -77,6 +78,7 @@
 		4A620D0631D3D4FB522222B0 /* ModelLibrary.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ModelLibrary.swift; sourceTree = "<group>"; };
 		4E619776FC8A2806EB4AEB63 /* Hotkeys.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Hotkeys.swift; sourceTree = "<group>"; };
 		66BEC8C3CD041234FAC5AA27 /* ArabicNumerals.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ArabicNumerals.swift; sourceTree = "<group>"; };
+		6771E60A2073977BE473C244 /* ImageSkill.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImageSkill.swift; sourceTree = "<group>"; };
 		6C45DFF5C47BD2668B4E6724 /* ModelDownload.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ModelDownload.swift; sourceTree = "<group>"; };
 		6CE2EC13F5AA8E3902EC936B /* libfvad */ = {isa = PBXFileReference; lastKnownFileType = folder; name = libfvad; path = Vendor/libfvad; sourceTree = SOURCE_ROOT; };
 		70FA98CC52167392BC4FE09A /* DictationCorrection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DictationCorrection.swift; sourceTree = "<group>"; };
@@ -160,6 +162,7 @@
 				C95E80CB217E2D7272C4236A /* Engine.swift */,
 				8CBC9A9F1423D842B79BF9A5 /* Evaluation.swift */,
 				4E619776FC8A2806EB4AEB63 /* Hotkeys.swift */,
+				6771E60A2073977BE473C244 /* ImageSkill.swift */,
 				00FDD5B5E05A590349E9E936 /* Interface.swift */,
 				024EA02D0C8212E19258A91B /* Language.swift */,
 				C25746B5584146C3EE799257 /* main.swift */,
@@ -310,6 +313,7 @@
 				3A6F8D288B64A6C68D2B1FBF /* Engine.swift in Sources */,
 				2E53A0D0A6089B4D28E03476 /* Evaluation.swift in Sources */,
 				0CC236B27BDFC8AE356549F7 /* Hotkeys.swift in Sources */,
+				F005AB8A075E3C5C62189941 /* ImageSkill.swift in Sources */,
 				23B83F681F0353E5E802D846 /* Interface.swift in Sources */,
 				8989333002C001EBC045B7C5 /* Language.swift in Sources */,
 				2D80BF2E105E4F3A781F04A1 /* MLXRuntime.swift in Sources */,

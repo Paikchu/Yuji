@@ -161,7 +161,7 @@ private struct SettingsView: View {
     case .shortcuts:
       ShortcutSettings(keys: owner.keys)
     case .skills:
-      SkillSettings(store: owner.keys.skills, keys: owner.keys)
+      SkillSettings(store: owner.keys.skills, keys: owner.keys, writer: owner.writer)
     case .dictionary:
       DictionaryView(store: owner.lexicon)
     case .clipboard:
