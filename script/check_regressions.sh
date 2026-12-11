@@ -14,7 +14,7 @@ check() {
 
 check dictation-fidelity Sources/{Language,DictationCorrection,DictationList}.swift Verification/DictationFidelityChecks.swift
 check number-format Sources/ArabicNumerals.swift Verification/ArabicNumeralsChecks.swift
-check dictation-router -O Sources/DictationRouter.swift Verification/DictationRouterChecks.swift
+check dictation-router -O script/dictation-router/DictationRouter.swift Verification/DictationRouterChecks.swift
 check skill-catalog Sources/{Shortcut,VoiceSkills}.swift Verification/SkillCatalogChecks.swift
 check model-download Sources/{ModelDownload,NetworkRecovery}.swift Verification/ModelDownloadChecks.swift
 check legacy-update-models Sources/ModelInventory.swift Verification/{LegacyUpdater,UpdateChecks}.swift

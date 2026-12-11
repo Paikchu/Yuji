@@ -47,6 +47,70 @@ struct VoiceSkill: Codable, Equatable, Identifiable {
   }
 }
 
+// Fn can name the material in the same utterance, or ask to use a selection / second recording.
+struct SpokenSkill: Equatable {
+  let skill: VoiceSkill
+  let material: String?
+
+  // A reference selects the original text, never the words “this selection” themselves.
+  private static let reference = try! NSRegularExpression(pattern: #"""
+    (?ix)^\s*(?:
+      (?:刚才|上面|前面|之前|选中|选定|所选|圈出)?的?(?:这|那|上|前)?(?:一)?(?:段|句|部分|段话|段文字|段内容|句话|篇文章|些文字|个文本|文字|选区|内容|文本)
+      | (?:(?:this|that|the|my)\s+)?(?:selected\s+|highlighted\s+)?(?:text|selection|paragraph|sentence|passage)(?:\s+(?:in|into|to)\s+\w+)?
+      | (?:这些|这段|这句话|这些内容)(?:变成|改成|翻成|译成|转成|翻译成)\p{Han}{1,5}
+      | this|it
+    )[。.!！?？,，\s]*$
+    """#)
+
+  private static let language = try! NSRegularExpression(pattern: #"""
+    (?ix)(?:译成|翻成|转成|转为|译为|翻译为|翻译成|换成|用|改成|写成|翻译到|译到|^)
+    \s*(英|中|汉|日|韩|法|德|西班牙|意大利|俄|葡萄牙|阿拉伯)(?:文|语)
+    | \b(?:into|to|in)\s+(english|chinese|japanese|korean|french|german|spanish|italian|russian|portuguese|arabic)\b
+    """#)
+
+  private static func targetLanguage(_ text: String) -> String? {
+    guard let match = language.matches(in: text, range: NSRange(text.startIndex..., in: text)).last else { return nil }
+    if let range = Range(match.range(at: 1), in: text) {
+      return ["英": "english", "中": "chinese", "汉": "chinese", "日": "japanese", "韩": "korean",
+        "法": "french", "德": "german", "西班牙": "spanish", "意大利": "italian", "俄": "russian",
+        "葡萄牙": "portuguese", "阿拉伯": "arabic"][String(text[range])]
+    }
+    return Range(match.range(at: 2), in: text).map { String(text[$0]).lowercased() }
+  }
+
+  static func parse(_ answer: String, utterance: String, skills: [VoiceSkill]) -> Self? {
+    let fields = answer.split(separator: "|", maxSplits: 1, omittingEmptySubsequences: false)
+    guard fields.count == 2, let skill = skills.first(where: {
+      $0.name.caseInsensitiveCompare(fields[0].trimmingCharacters(in: .whitespaces)) == .orderedSame
+    }) else { return nil }
+    let body = fields[1].trimmingCharacters(in: .whitespacesAndNewlines)
+    if let requested = targetLanguage(utterance), let offered = targetLanguage(skill.name),
+      requested != offered { return nil }
+    let separators = CharacterSet(charactersIn: "，,。！？!?；;\n")
+    if body == "-" || reference.firstMatch(in: body, range: NSRange(body.startIndex..., in: body)) != nil {
+      // Don't discard a multi-clause dictation if the model lost the payload.
+      let clauses = utterance.components(separatedBy: separators).filter { !SkillRoute.normalized($0).isEmpty }
+      guard clauses.count <= 1 || clauses.contains(where: {
+        reference.firstMatch(in: $0, range: NSRange($0.startIndex..., in: $0)) != nil
+      }) else { return nil }
+      return Self(skill: skill, material: nil)
+    }
+    // Material must come from the microphone, never from text invented by the classifier.
+    let options: String.CompareOptions = [.caseInsensitive, .widthInsensitive]
+    let bare = body.trimmingCharacters(in: .punctuationCharacters.union(.whitespacesAndNewlines))
+    guard !bare.isEmpty, SkillRoute.normalized(body) != SkillRoute.normalized(utterance),
+      let span = utterance.range(of: body, options: options) ?? utterance.range(of: bare, options: options)
+    else { return nil }
+    // If a whole sentence was silently dropped outside the material and the request,
+    // preserve the dictation. This also avoids translating a lone noun from a story.
+    let trim = separators.union(.whitespacesAndNewlines)
+    let before = utterance[..<span.lowerBound].trimmingCharacters(in: trim)
+    let after = utterance[span.upperBound...].trimmingCharacters(in: trim)
+    guard ![before, after].contains(where: { $0.rangeOfCharacter(from: separators) != nil }) else { return nil }
+    return Self(skill: skill, material: String(utterance[span]))
+  }
+}
+
 enum SkillOutput {
   // Protect intentional structured output without requiring users to set a format.
   private static let explicitFormat = try! NSRegularExpression(pattern: #"""
@@ -107,6 +171,15 @@ enum SkillRoute: Equatable {
       }
     }
     return matches.isEmpty ? nil : .skills(matches)
+  }
+
+  // Asking for a translation alone does not choose a saved target language.
+  // An exact name still wins if the user actually created a skill called “翻译”.
+  static func isGenericTranslation(_ request: String) -> Bool {
+    let value = normalized(request)
+    return value.range(
+      of: #"^(?:(?:请|帮我|麻烦你)*翻译(?:一下)?(?:这段话|这段文字|这句话)?|(?:please)?translate(?:this|it|thistext)?)$"#,
+      options: .regularExpression) != nil
   }
 
   private static let localEdit = try! NSRegularExpression(pattern: #"""

@@ -1,7 +1,9 @@
 # 开发与构建
 
 - AppKit 全局快捷键与不抢焦点的录音条；SwiftUI 词典与系统权限窗口。
-- Core Audio Audio Queue 采集 16 kHz 单声道。WebRTC VAD 每 20 毫秒检测人声。每段累积至少 4 秒人声后，连续约 400 毫秒无语音就切段。再次按键时只送出仍有语音的尾段。合并的逐字稿由本地文字模型一次整理成稿。成稿后，语记获取当前输入框，把文字写入此时的光标或选区。当前台窗口无法提供光标位置时也会发送一次 ⌘V。无法发送时复制成稿，可读输入框会回读确认写入。
+- Core Audio Audio Queue 采集 16 kHz 单声道。WebRTC VAD 每 20 毫秒检测人声。每段累积至少 4 秒人声后，连续约 400 毫秒无语音就切段。再次按键时只送出仍有语音的尾段。合并整次口述后，Fn 优先匹配技能，普通听写使用一次文字模型整理。成稿后，语记获取当前输入框，把文字写入此时的光标或选区。当前台窗口无法提供光标位置时也会发送一次 ⌘V。无法发送时复制成稿，可读输入框会回读确认写入。
+- Fn 听写在录音开始后记录技能列表、可读选区和光标信息，不为此模拟复制。没有已保存的技能时跳过技能匹配。完整点名可直接匹配，其他情况由本机模型根据整段口述和技能名称判断。命中后才注入对应技能的指令。素材优先使用本句提供的原文，随后是录音时可读取的选区，缺少素材时再录音。补录内容直接交给已选技能，避免重复唤醒。
+- 普通听写使用完整转写和个人提示生成正文。拼写提示最多 12 条，优先实际提到的词，再根据应用和上下文补充手动词条。提示随本次输入传递。模型生成后再格式化明确的数字、改口和列表，并核对引用、否定、数值和内容变化。检查不通过时沿用经过基础格式整理的原转写。旧版直出分类器只供离线复测，不随应用打包。
 - 语音改写在录音前捕获选区，将原文与识别出的语音指令分别交给本地文字模型。可编辑选区在写入前重新核对，只读选区或目标变化时通过剪贴板交付。
 - MLX 原生运行 Qwen3-ASR-0.6B 4-bit 与 Qwen3-4B-Instruct-2507 4-bit。成稿和翻译的提示词要求采用说话人最终确认的内容，保留星期与时间精度。
 - 个人词典写入当前 macOS 用户的 Application Support/Yuji/Vocabulary.sqlite。拼写修正需要发生在刚写入的片段内。对近期修正的疑似同音词结合应用和文本上下文提示模型。百分比格式、礼貌程度、分段和精简偏好按应用积累证据。菜单可清除风格学习，词条支持删除。
@@ -28,11 +30,12 @@ App 只打包模型目录、旧版更新清单和语音分词器模板。默认�
 
 ## 可复测入口
 
-对已构建 App 的 Contents/MacOS/Yuji 可执行文件传入以下参数。--evaluate 的 JSON 清单为对象数组，每项包括 file（本地音频绝对路径）和 mode（dictate、translate 或 rewrite）。改写项还需提供 source（选区原文），音频内容为改写指令。可选字段有 terms（词条数组）、rawOnly、tag。每行输出一项结果，raw 是分段合并的原始识别，text 是最终写入的文字。普通听写先合并整次录音的转写，处理可确定的改口和连续列举，再由本地分类器决定是否需要文字模型继续整理。翻译和选区改写由文字模型生成。rawOnly 模式下两者相同。
+对已构建 App 的 Contents/MacOS/Yuji 可执行文件传入以下参数。--evaluate 的 JSON 清单为对象数组，每项包括 file（本地音频绝对路径）和 mode（dictate、translate 或 rewrite）。改写项还需提供 source（选区原文），音频内容为改写指令。可选字段有 terms（词条数组）、rawOnly、tag。每行输出一项结果，raw 是分段合并的原始识别，text 是最终写入的文字。录音回放不读取个人技能，普通听写在合并整次转写后调用一次文字模型。翻译和选区改写由文字模型生成。rawOnly 模式下两者相同。
 
 | 参数 | 用途 |
 |---|---|
 | --evaluate 清单.json | 本地音频转写、整理、翻译或改写，记录识别时间和模型总时间 |
+| --evaluate-drafts 清单.json | 用合成转写测试新链路。每项含 tag、raw、lang，可选 hints、skills（每项含 name、instruction）和 selection。输出 dictation_route 为 writer、skill 或 awaiting_material。最后一种表示还需录入素材。 |
 | --check-pipeline | 验证听写保真、跨分段改口、音频切段和模型推荐档位 |
 | --install-model 查询词 | 按名称关键字下载、SHA-256 与加载探针校验并选中对应模型 |
 | --check-skill-matching Verification/SkillMatching.json | 用本地模型核对点名、语义匹配、候选选择和普通改写，并抽查生成的文字。清单可用 file 指定本地音频。 |
@@ -92,6 +95,8 @@ swiftc -O -parse-as-library Sources/ModelInventory.swift Verification/LegacyUpda
 模型下载续传可用 swiftc -parse-as-library Sources/ModelDownload.swift Sources/NetworkRecovery.swift Verification/ModelDownloadChecks.swift -o /tmp/YujiDownloadChecks 编译并执行。检查覆盖中断字节保留、Range 续传、不支持 Range 的服务器、完整部分文件复用、进度上报、校验失败丢弃、网络错误分类、服务端临时错误恢复和等待取消。
 
 ### 发布前回归
+
+本机已安装文字模型时，可以运行 `python3 Verification/DictationFlowChecks.py` 复测 Fn 的整句技能匹配、素材选择、未命中时的听写整理和词典提示。它只用合成输入，不读实际的技能、选区和听写历史。
 
 运行 `./script/check_regressions.sh`。它与 Release CI 共用，覆盖听写、数字、分流、技能、模型下载、旧版模型更新、剪贴板和快捷键。它不启动正式语记，不代表真机通过。
 

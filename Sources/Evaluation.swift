@@ -4,18 +4,34 @@ import MLX
 
 struct Evaluation {
   static func drafts(_ path: String) async throws {
+    struct Skill: Decodable { let name, instruction: String }
     struct Input: Decodable {
       let tag: String, raw: String, lang: String
       let hints: String?
+      let skills: [Skill]?
+      let selection: String?
     }
     let rows = try JSONDecoder().decode([Input].self, from: Data(contentsOf: URL(fileURLWithPath: path)))
     let writer = Writer()
     for row in rows {
       let start = now()
-      let result = try await writer.routedDraft(Transcript(text: row.raw, language: row.lang),
-        mode: .dictate, hints: row.hints ?? "")
-      let record: [String: Any] = ["tag": row.tag, "raw": row.raw, "text": result.text,
-        "dictation_route": result.route == .direct ? "direct" : "writer", "draft_s": now() - start]
+      let skills = (row.skills ?? []).map { VoiceSkill(name: $0.name, instruction: $0.instruction) }
+      var record: [String: Any] = ["tag": row.tag, "raw": row.raw]
+      if let match = try await writer.spokenSkill(row.raw, in: skills) {
+        record["skill"] = match.skill.name
+        if let input = match.material ?? row.selection {
+          record["dictation_route"] = "skill"
+          record["material"] = input
+          record["text"] = try await writer.runSkill(match.skill, on: input, hints: row.hints ?? "")
+        } else {
+          record["dictation_route"] = "awaiting_material"
+        }
+      } else {
+        record["dictation_route"] = "writer"
+        record["text"] = try await writer.draft(Transcript(text: row.raw, language: row.lang),
+          mode: .dictate, hints: row.hints ?? "")
+      }
+      record["draft_s"] = now() - start
       FileHandle.standardOutput.write(try JSONSerialization.data(withJSONObject: record) + Data([10]))
     }
   }
@@ -49,11 +65,10 @@ struct Evaluation {
         result = try await writer.rewrite(source, instruction: transcript.text)
       } else {
         let startDraft = now()
-        let finished = try await writer.routedDraft(transcript, mode: mode, hints: hints)
-        result = finished.text
+        result = try await writer.draft(transcript, mode: mode, hints: hints)
         if mode == .dictate {
           dictationTailSeconds = now() - startDraft
-          dictationRoute = finished.route == .direct ? "direct" : "writer"
+          dictationRoute = "writer"
         }
       }
       var rec: [String: Any] = [
@@ -418,6 +433,8 @@ enum PersonalizationCheck {
     lex.observe(original: "预算是15万。", corrected: "预算是50万。", app: "mail")
     let reopened = Lexicon(at: db)
     var results = [
+      ("manual spelling reaches the writer after an ASR miss",
+        manual.hints(app: "mail", text: "Please ask Alix.", includeManual: true).contains("Preferred spelling: Alex")),
       ("explicit dictionary", manual.recognitionTerms(app: "", context: "").contains("API")),
       (
         "single correction in matching context",
@@ -549,8 +566,8 @@ enum PersonalizationCheck {
       let input = try Microphone.file(URL(fileURLWithPath: c["file"] as! String))
       let start = now()
       let raw = try await speech.read(input, terms: [])
-      let result = try await writer.routedDraft(
-        raw, mode: VoiceMode(rawValue: c["mode"] as? String ?? "") ?? .dictate, hints: "").text
+      let result = try await writer.draft(
+        raw, mode: VoiceMode(rawValue: c["mode"] as? String ?? "") ?? .dictate, hints: "")
       let generated = now() - start
       let delivery = try await DraftDelivery.deliver(result, to: t, clipboard: clipboard)
       let visible: Bool

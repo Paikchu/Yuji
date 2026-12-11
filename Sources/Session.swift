@@ -13,14 +13,15 @@ private enum CapturePurpose {
 @MainActor private final class Capture {
   let id = UUID(), stream = AudioStream(), vocab: Vocabulary, app: String
   let purpose: CapturePurpose
+  let dictationSkills: [VoiceSkill]
   let origin: NSRunningApplication?
-  let selection: RewriteSelection?
-  let caret: EditTarget?
+  var selection: RewriteSelection?
+  var caret: EditTarget?
   var recognitionContext = ""
   lazy var recognitionTerms: Task<[String], Never> = {
     let commands: [String]
     if case .command(let skills) = purpose { commands = skills.prefix(12).map(\.name) }
-    else { commands = [] }
+    else { commands = dictationSkills.prefix(12).map(\.name) }
     return Task.detached(priority: .userInitiated) { [vocab, app, recognitionContext] in
       commands + vocab.recognitionTerms(app: app, context: recognitionContext)
     }
@@ -34,9 +35,10 @@ private enum CapturePurpose {
 
   init(
     _ purpose: CapturePurpose, origin: NSRunningApplication?, vocab: Vocabulary,
-    selection: RewriteSelection?, caret: EditTarget?
+    selection: RewriteSelection?, caret: EditTarget?, dictationSkills: [VoiceSkill]
   ) {
     self.purpose = purpose
+    self.dictationSkills = dictationSkills
     self.origin = origin
     self.app = origin?.bundleIdentifier ?? ""
     self.vocab = vocab
@@ -369,8 +371,11 @@ private enum CapturePurpose {
     }
     traceControl("panel visible \(overlay.panel.isVisible) window \(overlay.panel.windowNumber)")
     CATransaction.flush()
+    let dictationSkills: [VoiceSkill]
+    if case .voice(.dictate) = purpose { dictationSkills = keys.skills.skills }
+    else { dictationSkills = [] }
     let s = Capture(purpose, origin: origin, vocab: lexicon.snapshot(app: origin?.bundleIdentifier ?? ""),
-      selection: selection, caret: caret)
+      selection: selection, caret: caret, dictationSkills: dictationSkills)
     active = s
     overlay.bar.sampleProvider = { [weak s] in
       guard let bands = s?.stream.meterBands() else { return .silent }
@@ -384,7 +389,13 @@ private enum CapturePurpose {
         self.show(message: error.localizedDescription)
       }
     }
-    s.recognitionContext = selection?.text ?? EditTarget.capture(in: origin)?.precedingText ?? ""
+    // Start recording before asking another app for its input context.
+    let target = selection == nil ? EditTarget.capture(in: origin) : nil
+    s.recognitionContext = selection?.text ?? target?.precedingText ?? ""
+    if !dictationSkills.isEmpty {
+      s.selection = target?.selectionForSkill()
+      s.caret = target
+    }
     warmTask?.cancel()
     warmTask = Task {
       try? await speech.warm()
@@ -441,9 +452,22 @@ private enum CapturePurpose {
       case .voice(.rewrite):
         try await self.rewrite(s, instruction: raw.text, raw: sourceText)
       case .voice(let mode):
+        if mode == .dictate,
+          let match = try? await self.writer.spokenSkill(sourceText, in: s.dictationSkills) {
+          try Task.checkCancellation()
+          if let material = match.material {
+            self.overlay.show(.processing(match.skill.name + " · 生成中"))
+            try await self.generate(match.skill, input: material, raw: sourceText, app: s.app,
+              selection: s.selection, caret: s.caret, targetApp: s.origin)
+          } else {
+            self.activate(match.skill, capture: s)
+          }
+          return
+        }
+        try Task.checkCancellation()
         let record = self.lexicon.record(raw: sourceText, mode: mode, app: s.app)
-        let hints = s.vocab.hints(app: s.app, text: raw.text)
-        let text = try await self.writer.routedDraft(raw, mode: mode, hints: hints).text
+        let hints = s.vocab.hints(app: s.app, text: raw.text, includeManual: mode == .dictate)
+        let text = try await self.writer.draft(raw, mode: mode, hints: hints)
         try await self.deliver(text, record: record, learn: mode, voiceMode: mode, targetApp: s.origin)
       case .skill(let skill):
         try await self.generate(
@@ -530,7 +554,8 @@ private enum CapturePurpose {
   ) async throws {
     let record = lexicon.record(raw: raw, mode: .rewrite, app: app, skill: skill.name)
     let clipboardVersion = NSPasteboard.general.changeCount
-    let text = try await writer.runSkill(skill, on: input)
+    let hints = lexicon.snapshot(app: app).hints(app: app, text: input, includeManual: true)
+    let text = try await writer.runSkill(skill, on: input, hints: hints)
     try await deliver(
       text, record: record, selection: selection, caret: caret,
       voiceMode: .rewrite, skillName: skill.name, targetApp: targetApp,

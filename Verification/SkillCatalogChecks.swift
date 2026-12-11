@@ -50,6 +50,26 @@ import Foundation
       precondition(SkillRoute.classify(invalid, in: restored) == .rewrite, invalid)
     }
 
+    // Fn accepts semantic matches only for saved skills and verbatim input spans.
+    precondition(SkillRoute.isGenericTranslation("请帮我翻译一下。"))
+    precondition(SkillRoute.isGenericTranslation("Please translate this."))
+    precondition(!SkillRoute.isGenericTranslation("翻译成英文"))
+    let spoken = "把明天见翻成英语"
+    let inline = SpokenSkill.parse("转为英文|明天见", utterance: spoken, skills: restored)
+    precondition(inline == SpokenSkill(skill: translation, material: "明天见"))
+    let reference = SpokenSkill(skill: translation, material: nil)
+    for response in ["转为英文|-", "转为英文|刚才那段", "转为英文|the selected text"] {
+      precondition(SpokenSkill.parse(response, utterance: "翻译刚才那段", skills: restored) == reference)
+    }
+    for response in ["0", "1", "未知技能|明天见", "转为英文|后天见", "转为英文|", "转为英文|" + spoken] {
+      precondition(SpokenSkill.parse(response, utterance: spoken, skills: restored) == nil, response)
+    }
+    precondition(SpokenSkill.parse("转为英文|明天见", utterance: "把明天见翻成日语", skills: restored) == nil)
+    precondition(SpokenSkill.parse("转为英文|-", utterance: "我要翻成英文，下午还要开会。", skills: restored) == nil)
+    precondition(SpokenSkill.parse("转为英文|文档", utterance: "我要把文档翻成英文，下午还要开会。", skills: restored) == nil)
+    precondition(SpokenSkill.parse("转为英文|hello", utterance: "translate hello into French", skills: restored) == nil)
+    precondition(SpokenSkill.parse("转为英文|api", utterance: "把 API 翻成英文", skills: restored)?.material == "API")
+
     struct LegacyReader: Decodable { let phrases: [String] }
     let rollback = try JSONDecoder().decode([LegacyReader].self, from: defaults.data(forKey: "voiceSkills")!)
     precondition(rollback.map(\.phrases) == [["不再匹配的别名"], [], []])

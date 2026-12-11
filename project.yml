@@ -25,8 +25,6 @@ targets:
         buildPhase: resources
       - path: Support/ModelCatalog.json
         buildPhase: resources
-      - path: Support/DictationRouter.json
-        buildPhase: resources
       - path: Support/YujiModels.json
         buildPhase: resources
     dependencies:

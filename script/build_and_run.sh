@@ -17,6 +17,7 @@ fi
 RES="$APP/Contents/Resources"
 # ditto merges into previous build outputs, including the old bundled weights.
 rm -rf "$RES/Models"
+rm -f "$RES/DictationRouter.json"
 mkdir -p "$RES/Licenses"
 for d in "$WORK"/packages/checkouts/*; do
   for f in "$d"/LICENSE "$d"/LICENSE.txt "$d"/LICENSE.md; do

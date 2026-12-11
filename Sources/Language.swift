@@ -12,31 +12,40 @@ enum DictationFidelity {
   }()
   private static let word = try! NSRegularExpression(
     pattern: #"\p{Han}|[a-z]+(?:['’][a-z]+)*|"# + numberPattern + #"|[\p{L}\p{N}]"#)
-  private static let filler: Set<String> = ["呃", "嗯", "uh", "um", "erm", "ah"]
-  // Wider, structured corrections are resolved by DictationCorrection before proofreading.
+  private static let listNumber = try! NSRegularExpression(pattern: #"(?m)^\h*\d+(?:\.(?!\d)|[)、])\h*"#)
+  private static let han = try! NSRegularExpression(pattern: #"\p{Han}"#)
+  private static let latin = try! NSRegularExpression(pattern: #"[a-z]"#)
+  private static let sequencing = try! NSRegularExpression(
+    pattern: #"先.+(?:再|然后)|\bfirst\b.+\bthen\b"#)
+  private static let condition = try! NSRegularExpression(
+    pattern: #"只有|除非|只给|只在|必须|才可以|\b(?:only|unless|until|except|must)\b"#)
   private static let repair = try! NSRegularExpression(pattern: #"""
-    (?ix) [啊呃嗯]?[.,，。]\s*
-    (?: (?:不对|(?:我)?说错了)[,，]?\s*(?:改到|改成|改为|换到|应该是|是)?
-      | (?:(?:no|sorry)[,.]?\s*)?(?:make\s+that|i\s+mean)\b | (?:no|sorry)(?=,) )
+    (?ix) 不对|说错|口误|改成|改到|改为|更正|颠倒|反了|重新说|改计划|算了|应该是|叫错|念错
+    | \b(?:i\s+mean|make\s+(?:that|it)|on\s+second\s+thought|ignore\s+that|sorry,|correction)\b
     """#)
   private static let negative = try! NSRegularExpression(
-    pattern: #"不是|不会|不要|不能|没有|不得|不用|不许|不可|别|勿|未|\b(?:no(?=\s+[a-z])|not|never|without|[a-z]+n['’]t)\b"#)
+    pattern: #"不是|不会|不要|不能|没有|不得|不用|不许|不可|没|不(?!对|好意思|如|过|仅|然|错)|别|勿|未|\b(?:no(?=\s+[a-z])|not|never|without|[a-z]+n['’]t)\b"#)
   private static let quotation = try! NSRegularExpression(pattern: #"""
     "[^"]+"|“[^”]+”|‘[^’]+’|「[^」]+」|『[^』]+』|《[^》]+》|`[^`]+`|(?<![\p{L}\p{N}])'(?:[^']|'(?=[\p{L}\p{N}]))+'(?![\p{L}\p{N}])
     """#)
 
   static func accept(_ edited: String, source: String, hints: String) -> String {
-    guard edited != "=", edited != source else { return source }
+    guard !edited.isEmpty, edited != source, !edited.hasPrefix("="), !edited.hasPrefix("```"),
+      !edited.hasPrefix("{\"transcript\"") else { return source }
     let quotedSource = matches(quotation, in: source)
     if !quotedSource.isEmpty && matches(quotation, in: edited) != quotedSource { return source }
     let original = source.precomposedStringWithCompatibilityMapping.lowercased()
     let draft = edited.precomposedStringWithCompatibilityMapping.lowercased()
     if original.hasSuffix("?") && !draft.hasSuffix("?") { return source }
-    let proposed = matches(word, in: draft)
-    guard !proposed.isEmpty, matches(negative, in: original) == matches(negative, in: draft) else {
+    if original.contains("?") && !draft.contains("?") { return source }
+    guard matches(negative, in: original) == matches(negative, in: draft),
+      matches(condition, in: original) == matches(condition, in: draft) else {
       return source
     }
-    var evidence = DictationList.apply(to: original)
+    var evidence = withoutListNumbers(DictationList.apply(to: original))
+    let candidate = withoutListNumbers(draft)
+    let proposed = matches(word, in: candidate)
+    guard !proposed.isEmpty else { return source }
     var spellings = Set<String>()
     for hint in hints.precomposedStringWithCompatibilityMapping.lowercased().split(separator: "\n") {
       let line = String(hint)
@@ -61,56 +70,48 @@ enum DictationFidelity {
         }
       }
     }
-    let text = evidence as NSString
-    let range = NSRange(location: 0, length: text.length)
-    let words = word.matches(in: evidence, range: range)
-    let tokens = words.map { text.substring(with: $0.range) }
-    let literal = DictationCorrection.preservesWording(evidence)
-    let repairs: [NSRange] = literal ? [] : repair.matches(in: evidence, range: range).map { marker in
-      var slot = marker.range
-      let prefix = NSRange(location: 0, length: slot.location)
-      text.enumerateSubstrings(in: prefix, options: [.byWords, .reverse, .substringNotRequired]) {
-        _, word, _, stop in
-        slot = NSUnionRange(word, marker.range)
-        stop.pointee = true
-      }
-      return slot
+    // A correction can use the noun from the first clause and a replacement modifier from a later clause.
+    let tokens = matches(word, in: evidence)
+    if tokens == proposed { return edited }
+    guard !DictationCorrection.preservesWording(evidence) else { return source }
+    // Keep both scripts when the speaker mixes languages. Evaluate after applying
+    // contextual spellings so a learned transliteration is still permitted.
+    if !matches(han, in: evidence).isEmpty && !matches(latin, in: evidence).isEmpty,
+      matches(han, in: candidate).isEmpty || matches(latin, in: candidate).isEmpty { return source }
+    let correction = !matches(repair, in: evidence).isEmpty
+    let before = matches(numbers, in: evidence), after = matches(numbers, in: candidate)
+    if before != after {
+      // A correction can retract an earlier value, never supply an unspoken one.
+      guard correction, !after.isEmpty, before.suffix(after.count).elementsEqual(after) else { return source }
+    }
+    if !correction && !matches(sequencing, in: evidence).isEmpty && tokens.sorted() == proposed.sorted() {
+      return source
     }
 
-    func canOmit(_ gap: Range<Int>, at next: Int) -> Bool {
-      guard !gap.isEmpty else { return true }
-      let dropped = tokens[gap].filter { !filler.contains($0) }
-      if dropped.isEmpty { return true }
-      guard !literal else { return false }
-      if proposed[..<next].suffix(dropped.count).elementsEqual(dropped)
-        || proposed[next...].starts(with: dropped) { return true }
-      guard next < proposed.count else { return false }
-      let start = words[gap.lowerBound].range.location
-      let following = words[gap.upperBound].range.location
-      return repairs.contains { slot in
-        let markerEnd = NSMaxRange(slot)
-        guard start >= slot.location, start < markerEnd, following >= markerEnd else { return false }
-        // Greedy alignment can retain 周 in 周六, then skip the shared 周 in 周日.
-        let overlap = gap.drop(while: { words[$0].range.location < markerEnd })
-        return proposed[..<next].suffix(overlap.count).elementsEqual(tokens[overlap])
-      }
+    let known = Set(tokens).union(spellings)
+    // A single ungrounded substitution in an otherwise identical sentence can
+    // silently change a name, date or unit. Dictionary corrections are grounded.
+    if tokens.count == proposed.count, !Set(proposed).isSubset(of: known),
+      zip(tokens, proposed).lazy.filter({ $0 != $1 }).prefix(2).count == 1 { return source }
+    let retained = proposed.filter { known.contains($0) }.count
+    // Reject answers, inventions and truncated fragments. Allow fillers, local paraphrases
+    // and moving existing words even when the speaker didn't use a known correction cue.
+    guard retained * 5 >= proposed.count * 4,
+      proposed.count <= tokens.count + max(2, tokens.count / 5),
+      proposed.count >= min(2, tokens.count) else { return source }
+    if !correction {
+      let facts = Set(tokens).subtracting(["嗯", "呃", "啊", "uh", "um", "erm", "ah"])
+      let covered = facts.intersection(proposed).count
+      let replacement = !spellings.isDisjoint(with: proposed) && !spellings.isSubset(of: Set(tokens))
+      guard (covered + (replacement ? 1 : 0)) * 3 >= facts.count * 2 else { return source }
     }
+    return edited
+  }
 
-    var next = 0
-    var gapStart = 0
-    for (index, token) in tokens.enumerated() where next < proposed.count {
-      let candidate = proposed[next]
-      let spelling = spellings.contains(candidate) && candidate.count >= 4 && token.count >= 4
-        && candidate.utf8.allSatisfy { (97...122).contains($0) }
-        && token.utf8.allSatisfy { (97...122).contains($0) }
-        && BilingualText.distance(token, candidate) <= 2
-      if token == candidate || spelling {
-        guard canOmit(gapStart..<index, at: next) else { return source }
-        gapStart = index + 1
-        next += 1
-      }
-    }
-    return next == proposed.count && canOmit(gapStart..<tokens.count, at: next) ? edited : source
+  private static func withoutListNumbers(_ text: String) -> String {
+    let range = NSRange(text.startIndex..., in: text)
+    guard listNumber.numberOfMatches(in: text, range: range) >= 2 else { return text }
+    return listNumber.stringByReplacingMatches(in: text, range: range, withTemplate: "")
   }
 
   private static func spokenPercentage(_ token: String, matches spoken: String) -> Bool {
