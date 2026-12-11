@@ -1,24 +1,832 @@
-<!doctype html><html lang="zh-CN"><head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>语记 Yuji | Mac 本地语音输入</title><meta name="description" content="按下 Fn，说的话直接写在光标处。语记支持本地听写、中英互译、语音改写和剪贴板历史。">
-<link rel="canonical" href="https://podstrat.github.io/Yuji/"><link rel="icon" href="assets/icon.svg?v=1.0.23" type="image/svg+xml"><link rel="stylesheet" href="site.css">
-</head><body>
-<header class="wrap header"><a class="brand" href="./"><img src="assets/icon.svg?v=1.0.23" width="34" height="34" alt="">语记 <span>Yuji</span></a><nav aria-label="主导航"><a href="#features">功能</a><a href="#setup">安装</a><a href="https://github.com/PodStrat/Yuji/releases">更新日志 ↗</a></nav></header>
-<main class="wrap">
-<section class="hero" aria-labelledby="headline">
-<img class="app-icon" src="assets/icon.svg?v=1.0.23" width="124" height="124" alt="">
-<div class="hero-copy"><h1 id="headline">开口，<span>就能写</span></h1><p>按下 <kbd>Fn</kbd>，说的话直接写在光标处。<br class="desktop">回消息、写邮件、记想法，不用切换 App。</p>
-<a class="button" href="https://github.com/PodStrat/Yuji/releases/latest/download/Yuji-arm64.dmg">下载语记 for Mac <span aria-hidden="true">↓</span></a>
-<p class="requirements">Apple 芯片 Mac · macOS 15 或更新版本</p></div>
-<svg class="wave" aria-hidden="true" width="274" height="104" viewBox="0 0 274 104"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="1.75" d="M4 51v2m8-3v4m8-6v8m8-11v14m8-20v26m8-32v38m8-31v24m8-34v44m8-53v62m8-69v76m8-60v44m8-34v24m8-41v58m8-55v52m8-64v76m8-69v62m8-74v86m8-92v98m8-77v56m8-69v82m8-64v46m8-39v32m8-42v52m8-36v20m8-30v40m8-32v24m8-30v36m8-42v48m8-33v18m8-16v14m8-20v26m8-18v10m8-9v8m8-6v4m8-3v2"/></svg>
-</section>
-<figure class="demo" aria-label="语记听写演示：把会议日期从周四口头改成周五"><div class="demo-frame"><video controls playsinline preload="metadata" width="560" height="304" poster="assets/dictate.jpg" aria-label="语记听写演示，无声视频"><source src="assets/dictate.mp4" type="video/mp4"><a href="assets/dictate.mp4">打开听写演示视频</a></video></div><figcaption>听写演示 · 说到一半把周四改成周五，语记写入的是改口后的日期。<span>无声视频</span></figcaption></figure>
-<section id="features" class="features" aria-label="功能">
-<article><span class="glyph" aria-hidden="true">01</span><h2>说出来，直接写进去</h2><p><kbd>Fn</kbd> 开始和结束听写。个人词典帮你记住常用人名、术语和项目拼写。</p></article>
-<article><span class="glyph" aria-hidden="true">02</span><h2>用中文说，用英文回</h2><p><kbd>Fn</kbd> + <kbd>左 Shift</kbd> 中英互译。选中文字后，用 <kbd>Fn</kbd> + <kbd>空格</kbd> 说出改写要求。</p></article>
-<article><span class="glyph" aria-hidden="true">03</span><h2>找回复制过的内容</h2><p>开启剪贴板历史后，用 <kbd>Fn</kbd> + <kbd>V</kbd> 找回最近复制的文字、图片或文件引用。</p></article>
-</section>
-<section id="setup" class="setup" aria-labelledby="setup-heading"><div><h2 id="setup-heading">在自己的 Mac 上，<br>断网也能写</h2><p>模型就绪后，听写、翻译和改写都在本机运行。不用注册，语音和剪贴板内容不上传。</p></div>
-<ol><li><strong>安装语记</strong><span>下载 DMG，把语记拖入「应用程序」。</span></li><li><strong>跟着引导设置</strong><span>开启麦克风和辅助功能权限，下载约 3 GB 的离线模型。</span></li><li><strong>说第一句话</strong><span>打开任意应用的输入框，按 <kbd>Fn</kbd> 开始，再按一次结束。如果 Fn 打开了表情面板，把系统的 Fn 键动作设为「不执行任何操作」。</span></li></ol></section>
-</main><footer class="wrap footer"><a class="brand" href="./">语记 <span>Yuji</span></a><div><a href="https://github.com/PodStrat/Yuji">查看源码 ↗</a><a href="https://podstrat.github.io/">聚策 PodStrat ↗</a></div></footer>
-</body></html>
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#111e19" />
+    <title>语记 Yuji | Mac 本地语音输入</title>
+    <meta
+      name="description"
+      content="按下 Fn，说的话直接写在光标处。通过逐段动画了解语记的听写、中英互译、语音改写、个人词典、技能和剪贴板。"
+    />
+    <link rel="canonical" href="https://podstrat.github.io/Yuji/" />
+    <link rel="icon" href="assets/icon.svg?v=1.0.23" type="image/svg+xml" />
+    <link rel="stylesheet" href="site.css" />
+    <script defer src="site.js"></script>
+  </head>
+  <body id="top">
+    <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <symbol viewBox="0 0 24 24" id="i-download"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4" /></symbol>
+      <symbol viewBox="0 0 24 24" id="i-down"><path d="M12 4v16m-6-6 6 6 6-6" /></symbol>
+      <symbol viewBox="0 0 24 24" id="i-upRight"><path d="M5 19 19 5M6 5h13v13" /></symbol>
+      <symbol viewBox="0 0 24 24" id="i-wave">
+        <path d="M2 10v4m4-8v12m4-16v20m4-17v14m4-11v8m4-6v4" />
+      </symbol>
+      <symbol viewBox="0 0 24 24" id="i-mail">
+        <rect x="3" y="5" width="18" height="14" rx="2" />
+        <path d="m4 7 8 6 8-6" />
+      </symbol>
+      <symbol viewBox="0 0 24 24" id="i-note"><path d="M5 3h14v18H5zM8 8h8M8 12h8M8 16h5" /></symbol>
+      <symbol viewBox="0 0 24 24" id="i-pen"><path d="m4 16-1 5 5-1 12-12-4-4zM14 6l4 4" /></symbol>
+      <symbol viewBox="0 0 24 24" id="i-book">
+        <path d="M3 4h6a4 4 0 0 1 3 2 4 4 0 0 1 3-2h6v15h-6a4 4 0 0 0-3 2 4 4 0 0 0-3-2H3zM12 6v14" />
+      </symbol>
+      <symbol viewBox="0 0 24 24" id="i-stack">
+        <path d="m12 3 10 5-10 5L2 8zM3 12l9 5 9-5M3 16l9 5 9-5" />
+      </symbol>
+      <symbol viewBox="0 0 24 24" id="i-clip">
+        <rect x="6" y="5" width="13" height="16" rx="2" />
+        <rect x="9" y="3" width="7" height="4" rx="1" />
+      </symbol>
+      <symbol viewBox="0 0 24 24" id="i-history"><path d="M3 10a9 9 0 1 1 2 8M2 5v5h5M12 7v6l4 2" /></symbol>
+      <symbol viewBox="0 0 24 24" id="i-chip">
+        <rect x="5" y="5" width="14" height="14" rx="3" />
+        <path d="M9 2v3m6-3v3m-6 14v3m6-3v3M2 9h3m-3 6h3m14-6h3m-3 6h3" />
+      </symbol>
+      <symbol viewBox="0 0 24 24" id="i-search">
+        <circle cx="10" cy="10" r="6" />
+        <path d="m15 15 5 5" />
+      </symbol>
+      <symbol viewBox="0 0 24 24" id="i-replay"><path d="M3 10a9 9 0 1 1 1 7M3 4v6h6" /></symbol>
+      <symbol viewBox="0 0 24 24" id="i-end"><path d="m5 5 9 7-9 7zM18 5v14" /></symbol>
+      <symbol viewBox="0 0 24 24" id="i-check"><path d="m4 12 5 5L20 6" /></symbol>
+      <symbol viewBox="0 0 24 24" id="i-mic">
+        <rect x="9" y="2" width="6" height="13" rx="3" />
+        <path d="M5 11a7 7 0 0 0 14 0m-7 7v4m-4 0h8" />
+      </symbol>
+      <symbol viewBox="0 0 24 24" id="i-file"><path d="M5 3h9l5 5v13H5zM14 3v6h5" /></symbol>
+      <symbol viewBox="0 0 24 24" id="i-keyboard">
+        <rect x="2" y="5" width="20" height="14" rx="3" />
+        <path d="M6 10h1m4 0h1m4 0h1M7 14h10" />
+      </symbol>
+    </svg>
+    <a class="skip-link" href="#features">跳到功能演示</a>
+    <div class="mast">
+      <header class="wrap topbar">
+        <a class="brand" href="#top" aria-label="语记 Yuji，回到顶部"
+          ><img src="assets/icon.svg?v=1.0.23" width="35" height="35" alt="" /><strong>语记</strong
+          ><span>Yuji</span></a
+        >
+        <nav aria-label="主导航">
+          <a href="#features">功能演示</a><a href="#setup">安装指南</a
+          ><a href="https://github.com/PodStrat/Yuji"
+            >GitHub <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-upRight" /></svg
+          ></a>
+        </nav>
+      </header>
+      <section class="hero wrap" aria-labelledby="headline">
+        <div class="hero-art" aria-hidden="true">
+          <picture
+            ><source media="(max-width: 680px)" srcset="assets/fn-key-mobile.webp" />
+            <img src="assets/fn-key.webp" fetchpriority="high" alt="" width="1440" height="960"
+          /></picture>
+        </div>
+        <div class="hero-copy">
+          <div class="hero-kicker">
+            <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-wave" /></svg> Mac
+            本地语音输入
+          </div>
+          <h1 id="headline">开口，<br /><em>就能写。</em></h1>
+          <p>按一下 Fn，让声音变成光标下的文字。<br />回消息、写邮件、记想法，都在手边的 App 里。</p>
+          <div class="hero-actions">
+            <a
+              class="download"
+              href="https://github.com/PodStrat/Yuji/releases/latest/download/Yuji-arm64.dmg"
+              ><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-download" /></svg>下载 Mac
+              版</a
+            ><a href="#features" class="tour-link"
+              >看功能演示 <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-down" /></svg
+            ></a>
+          </div>
+          <small class="requirements">Apple 芯片 Mac <i></i> macOS 15 或更高版本</small>
+        </div>
+      </section>
+    </div>
+    <main>
+      <nav id="features" class="index" aria-label="功能目录">
+        <div class="wrap index-inner">
+          <strong>功能导览</strong>
+          <div class="index-links">
+            <a href="#dictation">听写</a><a href="#translate">互译</a><a href="#rewrite">改写</a
+            ><a href="#dictionary">词典</a><a href="#skills">技能</a><a href="#clipboard">剪贴板</a
+            ><a href="#history">识别历史</a><a href="#offline">本地运行</a>
+          </div>
+        </div>
+      </nav>
+      <section id="dictation" class="chapter" aria-labelledby="title-dictation">
+        <div class="wrap chapter-layout">
+          <div class="chapter-copy">
+            <div class="category">
+              <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-wave" /></svg> 语音听写
+              <span lang="en">Dictation</span>
+            </div>
+            <h2 id="title-dictation"><span>想到哪，</span><br /><span>就说到哪。</span></h2>
+            <p>
+              在当前 App 里按一下 Fn
+              开始说，再按一下结束。说到一半改了口，语记会把修正后的意思写到光标处。
+            </p>
+            <div class="shortcut"><kbd>Fn</kbd><span>开始 / 结束听写</span></div>
+          </div>
+          <figure class="demo" data-step="2" aria-label="语音听写演示">
+            <div class="scene scene-dictation" aria-hidden="true">
+              <div class="window memo">
+                <div class="window-bar">
+                  <span
+                    ><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-note" /></svg
+                    >备忘录</span
+                  ><i class="window-dots"></i>
+                </div>
+                <div class="paper ruled">
+                  <small>工作笔记</small><b>下次碰面</b>
+                  <div class="frames">
+                    <div class="frame f0">
+                      <p><i class="caret"></i></p>
+                    </div>
+                    <div class="frame f1">
+                      <p><i class="caret"></i></p>
+                    </div>
+                    <div class="frame f2">
+                      <p>会议定在<mark>周五</mark>下午三点。<i class="caret"></i></p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <div class="stage-caption">
+                <div class="frames">
+                  <div class="frame f0">
+                    <div class="utterance">
+                      <span class="sound" aria-hidden="true"
+                        ><i style="--h: 6px; --d: -0ms"></i><i style="--h: 13px; --d: -83ms"></i
+                        ><i style="--h: 20px; --d: -166ms"></i><i style="--h: 11px; --d: -249ms"></i
+                        ><i style="--h: 16px; --d: -332ms"></i><i style="--h: 23px; --d: -415ms"></i
+                        ><i style="--h: 8px; --d: -498ms"></i><i style="--h: 16px; --d: -581ms"></i
+                        ><i style="--h: 10px; --d: -664ms"></i></span
+                      ><span>会议定在周四下午三点。</span>
+                    </div>
+                  </div>
+                  <div class="frame f1">
+                    <div class="utterance">
+                      <span class="sound" aria-hidden="true"
+                        ><i style="--h: 6px; --d: -0ms"></i><i style="--h: 13px; --d: -83ms"></i
+                        ><i style="--h: 20px; --d: -166ms"></i><i style="--h: 11px; --d: -249ms"></i
+                        ><i style="--h: 16px; --d: -332ms"></i><i style="--h: 23px; --d: -415ms"></i
+                        ><i style="--h: 8px; --d: -498ms"></i><i style="--h: 16px; --d: -581ms"></i
+                        ><i style="--h: 10px; --d: -664ms"></i></span
+                      ><span>不对，改到周五下午三点。</span>
+                    </div>
+                  </div>
+                  <div class="frame f2">
+                    <div class="utterance">
+                      <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-check" /></svg
+                      ><span>已写入光标处</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <figcaption>
+              <span class="demo-description sr-only"
+                >口述“会议定在周四下午三点，不对，改到周五下午三点”，备忘录写入“会议定在周五下午三点”。</span
+              >
+              <span class="step-list" aria-hidden="true"
+                ><span class="step s0"><i></i>开口说</span><span class="step s1"><i></i>改口</span
+                ><span class="step s2"><i></i>写入</span></span
+              >
+              <button type="button" class="demo-control" hidden aria-label="重播语音听写演示">
+                <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-replay" /></svg
+                ><span>重播</span>
+              </button>
+            </figcaption>
+          </figure>
+        </div>
+      </section>
+      <section id="translate" class="chapter" aria-labelledby="title-translate">
+        <div class="wrap chapter-layout">
+          <div class="chapter-copy">
+            <div class="category">
+              <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-mail" /></svg> 中英互译
+              <span lang="en">Translation</span>
+            </div>
+            <h2 id="title-translate"><span>用中文说，</span><br /><span>用英文回。</span></h2>
+            <p>写英文邮件时直接说中文，译文会出现在当前输入框。说英文时，也可以这样译回中文。</p>
+            <div class="shortcut">
+              <kbd>Fn</kbd><span class="plus">+</span><kbd>左 Shift</kbd><span>开始翻译，按 Fn 结束</span>
+            </div>
+          </div>
+          <figure class="demo" data-step="2" aria-label="中英互译演示">
+            <div class="scene scene-translate" aria-hidden="true">
+              <div class="window mail">
+                <div class="window-bar">
+                  <span
+                    ><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-mail" /></svg
+                    >新邮件</span
+                  ><small>草稿</small>
+                </div>
+                <div class="mail-fields"><span>收件人</span> Alex <i>·</i> Studio</div>
+                <div class="mail-fields"><span>主题</span> Friday meeting</div>
+                <div class="mail-text">
+                  <small>Hi Alex,</small>
+                  <div class="frames">
+                    <div class="frame f0">
+                      <p><i class="caret"></i></p>
+                    </div>
+                    <div class="frame f1">
+                      <p><i class="caret"></i></p>
+                    </div>
+                    <div class="frame f2">
+                      <p lang="en">See you on Friday at 3 p.m.<i class="caret"></i></p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <div class="stage-caption">
+                <div class="frames">
+                  <div class="frame f0">
+                    <div class="utterance">
+                      <span class="sound" aria-hidden="true"
+                        ><i style="--h: 6px; --d: -0ms"></i><i style="--h: 13px; --d: -83ms"></i
+                        ><i style="--h: 20px; --d: -166ms"></i><i style="--h: 11px; --d: -249ms"></i
+                        ><i style="--h: 16px; --d: -332ms"></i><i style="--h: 23px; --d: -415ms"></i
+                        ><i style="--h: 8px; --d: -498ms"></i><i style="--h: 16px; --d: -581ms"></i
+                        ><i style="--h: 10px; --d: -664ms"></i></span
+                      ><span>周五下午三点见。</span>
+                    </div>
+                  </div>
+                  <div class="frame f1">
+                    <div class="utterance">
+                      <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-wave" /></svg
+                      ><span>中文 → English</span>
+                    </div>
+                  </div>
+                  <div class="frame f2">
+                    <div class="utterance">
+                      <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-check" /></svg
+                      ><span>英文已写入</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <figcaption>
+              <span class="demo-description sr-only"
+                >口述“周五下午三点见”，邮件正文出现“See you on Friday at 3 p.m.”。</span
+              >
+              <span class="step-list" aria-hidden="true"
+                ><span class="step s0"><i></i>口述</span><span class="step s1"><i></i>翻译</span
+                ><span class="step s2"><i></i>写入</span></span
+              >
+              <button type="button" class="demo-control" hidden aria-label="重播中英互译演示">
+                <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-replay" /></svg
+                ><span>重播</span>
+              </button>
+            </figcaption>
+          </figure>
+        </div>
+      </section>
+      <section id="rewrite" class="chapter" aria-labelledby="title-rewrite">
+        <div class="wrap chapter-layout">
+          <div class="chapter-copy">
+            <div class="category">
+              <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-pen" /></svg> 语音改写
+              <span lang="en">Rewrite</span>
+            </div>
+            <h2 id="title-rewrite"><span>选中这句，</span><br /><span>说说怎么改。</span></h2>
+            <p>选中一段草稿，说出你想改的地方。可以让措辞更客气、把长句缩短，或把一段话整理成清单。</p>
+            <div class="shortcut">
+              <kbd>Fn</kbd><span class="plus">+</span><kbd>空格</kbd><span>开始 / 结束语音改写</span>
+            </div>
+          </div>
+          <figure class="demo" data-step="2" aria-label="语音改写演示">
+            <div class="scene scene-rewrite" aria-hidden="true">
+              <div class="window draft">
+                <div class="window-bar">
+                  <span
+                    ><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-pen" /></svg
+                    >消息草稿</span
+                  ><i class="window-dots"></i>
+                </div>
+                <div class="paper">
+                  <small>给设计同事</small>
+                  <div class="frames">
+                    <div class="frame f0">
+                      <p class="quote"><span class="selection">今天把初稿发给我。</span></p>
+                    </div>
+                    <div class="frame f1">
+                      <p class="quote"><span class="selection">今天把初稿发给我。</span></p>
+                    </div>
+                    <div class="frame f2">
+                      <p class="quote">方便今天把初稿发给我吗？<mark>谢谢！</mark><i class="caret"></i></p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <div class="stage-caption">
+                <div class="frames">
+                  <div class="frame f0">
+                    <div class="utterance">
+                      <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-pen" /></svg
+                      ><span>已选中草稿</span>
+                    </div>
+                  </div>
+                  <div class="frame f1">
+                    <div class="utterance">
+                      <span class="sound" aria-hidden="true"
+                        ><i style="--h: 6px; --d: -0ms"></i><i style="--h: 13px; --d: -83ms"></i
+                        ><i style="--h: 20px; --d: -166ms"></i><i style="--h: 11px; --d: -249ms"></i
+                        ><i style="--h: 16px; --d: -332ms"></i><i style="--h: 23px; --d: -415ms"></i
+                        ><i style="--h: 8px; --d: -498ms"></i><i style="--h: 16px; --d: -581ms"></i
+                        ><i style="--h: 10px; --d: -664ms"></i></span
+                      ><span>语气客气一点。</span>
+                    </div>
+                  </div>
+                  <div class="frame f2">
+                    <div class="utterance">
+                      <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-check" /></svg
+                      ><span>已替换选中文字</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <figcaption>
+              <span class="demo-description sr-only"
+                >选中“今天把初稿发给我”，说“语气客气一点”，原处替换为“方便今天把初稿发给我吗？谢谢！”。</span
+              >
+              <span class="step-list" aria-hidden="true"
+                ><span class="step s0"><i></i>选中</span><span class="step s1"><i></i>说要求</span
+                ><span class="step s2"><i></i>替换</span></span
+              >
+              <button type="button" class="demo-control" hidden aria-label="重播语音改写演示">
+                <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-replay" /></svg
+                ><span>重播</span>
+              </button>
+            </figcaption>
+          </figure>
+        </div>
+      </section>
+      <section id="dictionary" class="chapter" aria-labelledby="title-dictionary">
+        <div class="wrap chapter-layout">
+          <div class="chapter-copy">
+            <div class="category">
+              <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-book" /></svg> 个人词典
+              <span lang="en">Dictionary</span>
+            </div>
+            <h2 id="title-dictionary"><span>你的专有名词，</span><br /><span>照你的写法。</span></h2>
+            <p>
+              把常用的人名、项目名和缩写加进个人词典。下次听写时，语记会参考你保存的拼写。已有的词表也可以用
+              CSV 导入。
+            </p>
+            <div class="shortcut">
+              <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-book" /></svg
+              ><span>设置 → 个人词典</span>
+            </div>
+          </div>
+          <figure class="demo" data-step="2" aria-label="个人词典演示">
+            <div class="scene scene-dictionary" aria-hidden="true">
+              <div class="window wordbook">
+                <div class="window-bar">
+                  <span
+                    ><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-book" /></svg
+                    >个人词典</span
+                  ><i class="window-dots"></i>
+                </div>
+                <div class="paper">
+                  <small>项目名称</small>
+                  <div class="word">Spontra<span>.</span></div>
+                  <div class="word-rule"></div>
+                  <div class="frames">
+                    <div class="frame f0">
+                      <p class="definition">输入正确拼写<i class="caret"></i></p>
+                    </div>
+                    <div class="frame f1">
+                      <p class="definition">
+                        <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-check" /></svg>
+                        已添加到个人词典
+                      </p>
+                    </div>
+                    <div class="frame f2">
+                      <p class="definition">今天讨论 <mark>Spontra</mark> 的新设计。</p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <figcaption>
+              <span class="demo-description sr-only"
+                >把项目名 Spontra 加进词典后，听写示例里保留了 Spontra 的拼写。</span
+              >
+              <span class="step-list" aria-hidden="true"
+                ><span class="step s0"><i></i>输入词条</span><span class="step s1"><i></i>保存</span
+                ><span class="step s2"><i></i>听写引用</span></span
+              >
+              <button type="button" class="demo-control" hidden aria-label="重播个人词典演示">
+                <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-replay" /></svg
+                ><span>重播</span>
+              </button>
+            </figcaption>
+          </figure>
+        </div>
+      </section>
+      <section id="skills" class="chapter" aria-labelledby="title-skills">
+        <div class="wrap chapter-layout">
+          <div class="chapter-copy">
+            <div class="category">
+              <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-stack" /></svg> 自定义技能
+              <span lang="en">Skills</span>
+            </div>
+            <h2 id="title-skills"><span>常写的周报，</span><br /><span>教一次就好。</span></h2>
+            <p>
+              把常用的写作要求存为技能。选中几条工作记录，叫出技能名称，就能按你习惯的格式起草。也可以为技能设置专属快捷键。
+            </p>
+            <div class="shortcut">
+              <kbd>Fn</kbd><span class="plus">+</span><kbd>空格</kbd><span>说出技能名称</span>
+            </div>
+          </div>
+          <figure class="demo" data-step="2" data-hold="2800" aria-label="自定义技能演示">
+            <div class="scene scene-skills" aria-hidden="true">
+              <div class="window report">
+                <div class="window-bar">
+                  <span
+                    ><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-stack" /></svg
+                    >项目周报</span
+                  ><i class="window-dots"></i>
+                </div>
+                <div class="paper">
+                  <div class="frames">
+                    <div class="frame f0">
+                      <span class="small-label">工作记录</span>
+                      <p class="quote"><span class="selection">首页已上线，明天访谈两位用户。</span></p>
+                    </div>
+                    <div class="frame f1">
+                      <span class="small-label">我的技能 / 写周报</span>
+                      <p class="quote">按「已完成」和「下一步」整理。</p>
+                    </div>
+                    <div class="frame f2">
+                      <div class="report-line">
+                        <b>已完成</b>
+                        <p>项目首页上线。</p>
+                      </div>
+                      <div class="report-line">
+                        <b>下一步</b>
+                        <p>明天访谈两位用户。</p>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <div class="stage-caption">
+                <div class="frames">
+                  <div class="frame f0">
+                    <div class="utterance">
+                      <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-note" /></svg
+                      ><span>已选中工作记录</span>
+                    </div>
+                  </div>
+                  <div class="frame f1">
+                    <div class="utterance">
+                      <span class="sound" aria-hidden="true"
+                        ><i style="--h: 6px; --d: -0ms"></i><i style="--h: 13px; --d: -83ms"></i
+                        ><i style="--h: 20px; --d: -166ms"></i><i style="--h: 11px; --d: -249ms"></i
+                        ><i style="--h: 16px; --d: -332ms"></i><i style="--h: 23px; --d: -415ms"></i
+                        ><i style="--h: 8px; --d: -498ms"></i><i style="--h: 16px; --d: -581ms"></i
+                        ><i style="--h: 10px; --d: -664ms"></i></span
+                      ><span>帮我用写周报。</span>
+                    </div>
+                  </div>
+                  <div class="frame f2">
+                    <div class="utterance">
+                      <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-check" /></svg
+                      ><span>已按技能格式整理</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <figcaption>
+              <span class="demo-description sr-only"
+                >保存“写周报”技能后，选中“首页已上线，明天访谈两位用户”，说“帮我用写周报”，得到按已完成和下一步分组的草稿。</span
+              >
+              <span class="step-list" aria-hidden="true"
+                ><span class="step s0"><i></i>选中记录</span><span class="step s1"><i></i>调用技能</span
+                ><span class="step s2"><i></i>成稿</span></span
+              >
+              <button type="button" class="demo-control" hidden aria-label="重播自定义技能演示">
+                <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-replay" /></svg
+                ><span>重播</span>
+              </button>
+            </figcaption>
+          </figure>
+        </div>
+      </section>
+      <section id="clipboard" class="chapter" aria-labelledby="title-clipboard">
+        <div class="wrap chapter-layout">
+          <div class="chapter-copy">
+            <div class="category">
+              <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-clip" /></svg> 剪贴板历史
+              <span lang="en">Clipboard</span>
+            </div>
+            <h2 id="title-clipboard"><span>刚才复制的，</span><br /><span>再贴一次。</span></h2>
+            <p>
+              开启系统剪贴板记录后，最近复制的文字、图片和文件引用会保存在 Mac
+              上。搜关键词，用方向键选好，按回车贴回原来的 App。
+            </p>
+            <div class="shortcut">
+              <kbd>Fn</kbd><span class="plus">+</span><kbd>V</kbd><span>打开剪贴板</span>
+            </div>
+          </div>
+          <figure class="demo" data-step="2" aria-label="剪贴板历史演示">
+            <div class="scene scene-clipboard" aria-hidden="true">
+              <div class="window paste-target">
+                <div class="window-bar">
+                  <span
+                    ><svg class="icon"><use href="#i-pen" /></svg>消息草稿</span
+                  >
+                </div>
+                <div class="paper">
+                  <small>发给同行的朋友</small>
+                  <p>见面地点：<mark>西岸美术馆</mark><i class="caret"></i></p>
+                </div>
+              </div>
+              <div class="window clips">
+                <div class="window-bar">
+                  <span
+                    ><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-clip" /></svg
+                    >剪贴板</span
+                  ><i class="window-dots"></i>
+                </div>
+                <div class="search-field">
+                  <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-search" /></svg>
+                  <div class="frames">
+                    <div class="frame f0">搜索剪贴板</div>
+                    <div class="frame f1">西岸<i class="caret"></i></div>
+                    <div class="frame f2">西岸</div>
+                  </div>
+                </div>
+                <div class="clip-items">
+                  <div class="clip-row selected">
+                    <span class="item-icon">T</span><b>西岸美术馆</b><small>文字</small>
+                  </div>
+                  <div class="clip-row other">
+                    <span class="item-icon"
+                      ><svg class="icon" aria-hidden="true" focusable="false">
+                        <use href="#i-file" /></svg></span
+                    ><b>展览手册.pdf</b><small>文件</small>
+                  </div>
+                </div>
+              </div>
+              <div class="stage-caption">
+                <div class="frames">
+                  <div class="frame f0">
+                    <div class="utterance">
+                      <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-keyboard" /></svg
+                      ><span>↑ ↓ 选择记录</span>
+                    </div>
+                  </div>
+                  <div class="frame f1">
+                    <div class="utterance">
+                      <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-keyboard" /></svg
+                      ><span>↵ 粘贴到消息</span>
+                    </div>
+                  </div>
+                  <div class="frame f2">
+                    <div class="utterance">
+                      <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-check" /></svg
+                      ><span>已粘贴到消息</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <figcaption>
+              <span class="demo-description sr-only"
+                >打开剪贴板，搜索“西岸”，选择“西岸美术馆”，回车将地点贴回消息。</span
+              >
+              <span class="step-list" aria-hidden="true"
+                ><span class="step s0"><i></i>打开</span><span class="step s1"><i></i>搜索</span
+                ><span class="step s2"><i></i>粘回</span></span
+              >
+              <button type="button" class="demo-control" hidden aria-label="重播剪贴板历史演示">
+                <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-replay" /></svg
+                ><span>重播</span>
+              </button>
+            </figcaption>
+          </figure>
+        </div>
+      </section>
+      <section id="history" class="chapter" aria-labelledby="title-history">
+        <div class="wrap chapter-layout">
+          <div class="chapter-copy">
+            <div class="category">
+              <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-history" /></svg> 识别历史
+              <span lang="en">History</span>
+            </div>
+            <h2 id="title-history"><span>说过的话，</span><br /><span>还能找回来。</span></h2>
+            <p>打开识别历史，可以对照识别原文和成稿，复制整段文字，也能纠正其中的用词。</p>
+            <div class="shortcut">
+              <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-history" /></svg
+              ><span>设置 → 识别历史</span>
+            </div>
+          </div>
+          <figure class="demo" data-step="2" aria-label="识别历史演示">
+            <div class="scene scene-history" aria-hidden="true">
+              <div class="window records">
+                <div class="window-bar">
+                  <span
+                    ><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-history" /></svg
+                    >识别历史</span
+                  ><i class="window-dots"></i>
+                </div>
+                <div class="paper">
+                  <div class="entry-title"><i></i><b>听写记录</b></div>
+                  <div class="history-raw">
+                    <small>识别原文</small>
+                    <p>嗯，记得带上第二版预算。</p>
+                  </div>
+                  <div class="frames">
+                    <div class="frame f0">
+                      <div class="history-final soft"><small>选择这条记录</small></div>
+                    </div>
+                    <div class="frame f1">
+                      <div class="history-final">
+                        <small>成稿</small>
+                        <p>记得带上第二版预算。</p>
+                      </div>
+                    </div>
+                    <div class="frame f2">
+                      <div class="history-final">
+                        <small>成稿</small>
+                        <p><span class="selection">记得带上第二版预算。</span></p>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <div class="stage-caption">
+                <div class="frames">
+                  <div class="frame f0">
+                    <div class="utterance">
+                      <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-history" /></svg
+                      ><span>查看听写记录</span>
+                    </div>
+                  </div>
+                  <div class="frame f1">
+                    <div class="utterance">
+                      <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-note" /></svg
+                      ><span>原文与成稿</span>
+                    </div>
+                  </div>
+                  <div class="frame f2">
+                    <div class="utterance">
+                      <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-check" /></svg
+                      ><span>成稿已复制</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <figcaption>
+              <span class="demo-description sr-only"
+                >打开一条听写记录，对照识别原文和整理后的“记得带上第二版预算”，再复制成稿。</span
+              >
+              <span class="step-list" aria-hidden="true"
+                ><span class="step s0"><i></i>打开记录</span><span class="step s1"><i></i>对照</span
+                ><span class="step s2"><i></i>复制</span></span
+              >
+              <button type="button" class="demo-control" hidden aria-label="重播识别历史演示">
+                <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-replay" /></svg
+                ><span>重播</span>
+              </button>
+            </figcaption>
+          </figure>
+        </div>
+      </section>
+      <section id="offline" class="chapter" aria-labelledby="title-offline">
+        <div class="wrap chapter-layout">
+          <div class="chapter-copy">
+            <div class="category">
+              <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-chip" /></svg> 离线处理
+              <span lang="en">On-device</span>
+            </div>
+            <h2 id="title-offline"><span>断开网络，</span><br /><span>照样能写。</span></h2>
+            <p>
+              首次下载模型后，听写、翻译、改写和技能都在这台 Mac
+              上运行。无需注册，录音不会保存，识别历史和剪贴板也留在本机。
+            </p>
+            <div class="shortcut">
+              <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-chip" /></svg
+              ><span>Apple 芯片 Mac · 本机处理</span>
+            </div>
+          </div>
+          <figure class="demo" data-step="2" aria-label="离线处理演示">
+            <div class="scene scene-offline" aria-hidden="true">
+              <div class="offline-board">
+                <div class="network">网络已断开</div>
+                <div class="processor">
+                  <div class="pins"></div>
+                  <div class="chip-core">
+                    <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-wave" /></svg
+                    ><span>本机模型</span>
+                  </div>
+                </div>
+                <div class="local-readout">
+                  <div class="frames">
+                    <div class="frame f0">
+                      <p>
+                        <span class="sound" aria-hidden="true"
+                          ><i style="--h: 6px; --d: -0ms"></i><i style="--h: 13px; --d: -83ms"></i
+                          ><i style="--h: 20px; --d: -166ms"></i><i style="--h: 11px; --d: -249ms"></i
+                          ><i style="--h: 16px; --d: -332ms"></i><i style="--h: 23px; --d: -415ms"></i
+                          ><i style="--h: 8px; --d: -498ms"></i><i style="--h: 16px; --d: -581ms"></i
+                          ><i style="--h: 10px; --d: -664ms"></i
+                        ></span>
+                        正在听写
+                      </p>
+                    </div>
+                    <div class="frame f1">
+                      <p>
+                        <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-chip" /></svg>
+                        正在本机整理
+                      </p>
+                    </div>
+                    <div class="frame f2">
+                      <p>
+                        <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-check" /></svg>
+                        把今天的想法记下来。
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <figcaption>
+              <span class="demo-description sr-only"
+                >在网络断开的示例中，语音经过 Mac 上的离线模型，写出“把今天的想法记下来”。</span
+              >
+              <span class="step-list" aria-hidden="true"
+                ><span class="step s0"><i></i>语音输入</span><span class="step s1"><i></i>本机处理</span
+                ><span class="step s2"><i></i>文字输出</span></span
+              >
+              <button type="button" class="demo-control" hidden aria-label="重播离线处理演示">
+                <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-replay" /></svg
+                ><span>重播</span>
+              </button>
+            </figcaption>
+          </figure>
+        </div>
+      </section>
+      <section class="install" id="setup" aria-labelledby="install-title">
+        <div class="wrap install-layout">
+          <div>
+            <div class="category">
+              <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-download" /></svg> 安装语记
+            </div>
+            <h2 id="install-title">从第一句话<br />开始。</h2>
+            <a
+              class="download"
+              href="https://github.com/PodStrat/Yuji/releases/latest/download/Yuji-arm64.dmg"
+              ><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-download" /></svg>下载 Mac
+              版</a
+            ><small class="requirements">Apple 芯片 Mac <i></i> macOS 15 或更高版本</small>
+          </div>
+          <ol class="install-steps">
+            <li>
+              <b>把语记拖进「应用程序」</b>
+              <p>下载并打开 DMG，将语记拖入「应用程序」，然后启动。</p>
+            </li>
+            <li>
+              <b>跟着引导准备好 Mac</b>
+              <p>允许麦克风和辅助功能权限，下载约 3 GB 的离线模型。</p>
+            </li>
+            <li>
+              <b>找个输入框，按下 Fn</b>
+              <p>
+                按一下开始说，再按一下结束。如果出现表情面板，在「系统设置 → 键盘」中把 Fn
+                键动作设为「不执行任何操作」。
+              </p>
+            </li>
+          </ol>
+        </div>
+      </section>
+    </main>
+    <footer>
+      <div class="wrap footer-inner">
+        <a class="brand" href="#top" aria-label="语记 Yuji，回到顶部"
+          ><img src="assets/icon.svg?v=1.0.23" width="35" height="35" alt="" /><strong>语记</strong
+          ><span>Yuji</span></a
+        >
+        <div>
+          <a href="https://github.com/PodStrat/Yuji/releases"
+            >更新日志
+            <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-upRight" /></svg></a
+          ><a href="https://github.com/PodStrat/Yuji"
+            >查看源码
+            <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-upRight" /></svg></a
+          ><a href="https://podstrat.github.io/"
+            >聚策 PodStrat
+            <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-upRight" /></svg
+          ></a>
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>
