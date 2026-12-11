@@ -3,3 +3,5 @@
 @media(max-width:960px){.wrap{width:calc(100% - 56px)}.hero{gap:24px;padding:46px 8px 50px}.wave{width:190px}.app-icon{width:96px;height:96px;border-radius:22px}}
 @media(max-width:690px){.wrap{width:calc(100% - 40px)}.header{min-height:62px}.brand{gap:5px;font-size:17px}.brand span{font-size:15px}nav,.footer>div{gap:13px;font-size:12px}.hero{grid-template-columns:1fr auto;gap:15px;padding:29px 0 28px}.app-icon{width:61px;height:61px;border-radius:15px;grid-column:1;grid-row:1}.wave{grid-column:2;grid-row:1;width:124px}.hero-copy{grid-column:1/-1;grid-row:2}.hero h1{font-size:clamp(39px,11.4vw,66px)}.hero p{font-size:16px;margin-top:13px}.button{margin-top:16px}.desktop{display:none}.demo-frame{padding:6px;border-radius:12px}.demo figcaption{font-size:12px}.features{display:block;padding:19px 0}.features article{padding:14px 0}.features article+article{border-top:1px solid var(--line);border-left:0;padding-left:0}.setup{grid-template-columns:1fr;gap:20px;padding:24px 0 27px}}
 @media(max-width:350px){.wrap{width:calc(100% - 28px)}nav{gap:9px}.header .brand img{width:28px;height:28px}}
+
+.brand img, .app-icon { color-scheme: light dark; }
