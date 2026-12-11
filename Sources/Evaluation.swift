@@ -4,9 +4,11 @@ import MLX
 
 struct Evaluation {
   static func drafts(_ path: String) async throws {
+    enum Mode: String, Decodable { case dictate, rewrite }
     struct Skill: Decodable { let name, instruction: String }
     struct Input: Decodable {
       let tag: String, raw: String, lang: String
+      let mode: Mode?
       let hints: String?
       let skills: [Skill]?
       let selection: String?
@@ -15,16 +17,38 @@ struct Evaluation {
     let writer = Writer()
     for row in rows {
       let start = now()
-      let skills = (row.skills ?? []).map { VoiceSkill(name: $0.name, instruction: $0.instruction) }
       var record: [String: Any] = ["tag": row.tag, "raw": row.raw]
-      if let match = try await writer.spokenSkill(row.raw, in: skills) {
-        record["skill"] = match.skill.name
-        if let input = match.material ?? row.selection {
+      if row.mode == .rewrite {
+        let skills = (row.skills ?? []).map { VoiceSkill(name: $0.name, instruction: $0.instruction) }
+        let selection = row.selection.flatMap { $0.isEmpty ? nil : $0 }
+        let route = try await writer.command(row.raw, in: skills, hasSelection: selection != nil)
+        switch route {
+        case .inline(let skill, let material):
+          record["skill"] = skill.name
           record["dictation_route"] = "skill"
-          record["material"] = input
-          record["text"] = try await writer.runSkill(match.skill, on: input, hints: row.hints ?? "")
-        } else {
-          record["dictation_route"] = "awaiting_material"
+          record["material"] = material
+          record["text"] = try await writer.runSkill(skill, on: material)
+        case .skills(let matches) where matches.count == 1:
+          record["skill"] = matches[0].name
+          if let selection {
+            record["dictation_route"] = "skill"
+            record["material"] = selection
+            record["text"] = try await writer.runSkill(matches[0], on: selection)
+          } else {
+            record["dictation_route"] = "awaiting_material"
+          }
+        case .skills(let matches):
+          record["dictation_route"] = "choose_skill"
+          record["candidates"] = matches.map(\.name)
+        case .missing:
+          record["dictation_route"] = "missing"
+        case .rewrite:
+          if let selection {
+            record["dictation_route"] = "rewrite"
+            record["text"] = try await writer.rewrite(selection, instruction: row.raw)
+          } else {
+            record["dictation_route"] = "needs_selection"
+          }
         }
       } else {
         record["dictation_route"] = "writer"
@@ -252,12 +276,13 @@ enum SkillMatchingCheck {
         request = scenario.request
       }
       let start = now()
-      let route = try await writer.matchSkill(request, in: skills)
+      let route = try await writer.command(request, in: skills, hasSelection: true)
       let actual: [String]
       switch route {
       case .rewrite: actual = ["rewrite"]
       case .missing: actual = ["missing"]
       case .skills(let matches): actual = matches.map(\.name)
+      case .inline(let skill, _): actual = [skill.name]
       }
       let routingTime = (now() - start) * 1000
       var passed = Set(actual) == Set(scenario.expected)
@@ -270,6 +295,7 @@ enum SkillMatchingCheck {
         switch route {
         case .rewrite: output = try await writer.rewrite(source, instruction: request)
         case .skills(let matches): output = try await writer.runSkill(matches[0], on: source)
+        case .inline(let skill, let input): output = try await writer.runSkill(skill, on: input)
         case .missing: throw VoiceError("没有匹配的技能或改写指令。")
         }
         row["output"] = output

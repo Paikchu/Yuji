@@ -47,7 +47,7 @@ struct VoiceSkill: Codable, Equatable, Identifiable {
   }
 }
 
-// Fn can name the material in the same utterance, or ask to use a selection / second recording.
+// Without a selection, a command may include its own material or start a second recording.
 struct SpokenSkill: Equatable {
   let skill: VoiceSkill
   let material: String?
@@ -153,6 +153,7 @@ enum SkillRoute: Equatable {
   case rewrite
   case missing
   case skills([VoiceSkill])
+  case inline(VoiceSkill, String)
 
   static func normalized(_ text: String) -> String {
     text.folding(options: [.caseInsensitive, .widthInsensitive], locale: nil)
@@ -171,6 +172,14 @@ enum SkillRoute: Equatable {
       }
     }
     return matches.isEmpty ? nil : .skills(matches)
+  }
+
+  // A single reported statement does not instruct Yuji. A following clause can
+  // still supply a real command, e.g. “他说要翻译，帮我把这段改成英文”.
+  static func isReportedSpeech(_ request: String) -> Bool {
+    request.range(
+      of: #"(?i)^\s*(?:[他她]们?说(?:过)?(?:想|要|需要)|(?:he|she|they) said (?:to|that)\b)[^，,。！？!?；;\n]+[。.!！?？]*\s*$"#,
+      options: .regularExpression) != nil
   }
 
   // Asking for a translation alone does not choose a saved target language.

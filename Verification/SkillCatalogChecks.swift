@@ -51,6 +51,8 @@ import Foundation
     }
 
     // Fn accepts semantic matches only for saved skills and verbatim input spans.
+    precondition(SkillRoute.isReportedSpeech("她说需要翻成英语。"))
+    precondition(!SkillRoute.isReportedSpeech("她说需要翻译，帮我把这段改成英文。"))
     precondition(SkillRoute.isGenericTranslation("请帮我翻译一下。"))
     precondition(SkillRoute.isGenericTranslation("Please translate this."))
     precondition(!SkillRoute.isGenericTranslation("翻译成英文"))

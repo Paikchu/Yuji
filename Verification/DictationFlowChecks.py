@@ -12,7 +12,7 @@ SKILLS = [
 ]
 
 # No defaults, microphone, personal vocabulary or clipboard are used by --evaluate-drafts.
-CASES = [
+COMMANDS = [
     ("inline", "帮我把明天见翻成英语。", None, "转为英文", "明天见"),
     ("suffix", "明天我去上海，帮我把这句话翻译成英语。", None, "转为英文", "明天我去上海"),
     ("selection", "刚才那段帮我翻译成英文。", "周五见。", "转为英文", "周五见。"),
@@ -28,6 +28,18 @@ CASES = [
     ("existingDocument", "请你把会议纪要发给阿明。", None, None, None),
     ("plans", "我明天要写会议纪要，等我写完再发给你。", None, None, None),
     ("ownPlan", "我需要把文档翻成英文，下午还要开会。", None, None, None),
+    ("notACommand", "他说要翻成英语。", "我下周到上海。", None, None),
+    ("unrelated", "帮我订个餐位。", "明天中午有空。", None, None),
+    ("noSelection", "把这段写得更客气。", None, None, None),
+    ("edit", "删掉第二句。", "接口已经上线。预算还没确认。下周安排回访。", None, None),
+    ("indirect", "像跟老朋友聊天那样说，时间别变。", "敬请您于周五下午三点参加会议。", None, None),
+    ("skillNoHints", "转为英文", "周五见。", "转为英文", "周五见。"),
+    ("selectionFirst", "请帮我把这段文字译成英语", "周五见。", "转为英文", "周五见。"),
+]
+DICTATIONS = [
+    ("literalSkillName", "转为英文", "周五见。", None, None),
+    ("literalRequest", "帮我把明天见翻成英语。", "周五见。", None, None),
+    ("literalEdit", "删掉第二句。", "不要动这段文字。", None, None),
     ("reschedule", "我们明天下午三点开会，不对，改到周五下午三点。", None, None, None),
     ("correction", "把圆盘顺时针转半圈。上一句把方向颠倒了，按逆时针拧。", None, None, None),
     ("ordinary", "我们，我们得去楼顶量一量。", None, None, None),
@@ -37,10 +49,16 @@ CASES = [
 ]
 
 
+CASES = [("rewrite", *case) for case in COMMANDS] + [("dictate", *case) for case in DICTATIONS]
+
+
 def main():
     rows = []
-    for tag, raw, selection, _, _ in CASES:
+    for mode, tag, raw, selection, _, _ in CASES:
         row = {"tag": tag, "raw": raw, "lang": "zh", "skills": SKILLS, "selection": selection}
+        row["mode"] = mode
+        if tag == "skillNoHints":
+            row["hints"] = "In this context the user previously corrected 周五 to 周六"
         if tag == "spelling":
             row["hints"] = "In this context the user previously corrected 思鹏 to 思朋"
         rows.append(row)
@@ -53,12 +71,27 @@ def main():
     if len(results) != len(CASES):
         raise SystemExit("Incomplete run")
     failures = []
-    for (tag, raw, _, skill, material), result in zip(CASES, results):
-        route = "writer" if not skill else ("skill" if material else "awaiting_material")
+    for (mode, tag, raw, selection, skill, material), result in zip(CASES, results):
+        if skill:
+            route = "skill" if material else "awaiting_material"
+        elif mode == "rewrite":
+            route = "rewrite" if selection else "needs_selection"
+        else:
+            route = "writer"
         text = result.get("text", "")
         ok = (result["tag"] == tag and result["raw"] == raw and result.get("skill") == skill
               and result["dictation_route"] == route and result.get("material") == material
-              and bool(text.strip()) == (route != "awaiting_material"))
+              and bool(text.strip()) == (route not in ("awaiting_material", "needs_selection")))
+        if tag.startswith("literal"):
+            ok &= text.strip("。！？.!? ") == raw.strip("。！？.!? ")
+        if tag in ("notACommand", "unrelated"):
+            ok &= text == selection
+        if tag == "edit":
+            ok &= "预算" not in text and "接口已经上线" in text and "下周安排回访" in text
+        if tag == "indirect":
+            ok &= "敬请" not in text and "周五" in text and ("三点" in text or "3点" in text)
+        if tag in ("skillNoHints", "selectionFirst"):
+            ok &= "friday" in text.lower() and "saturday" not in text.lower()
         if tag == "inline":
             ok &= "tomorrow" in text.lower() and "翻" not in text
         if tag == "selection":

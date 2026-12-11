@@ -393,12 +393,6 @@ struct EditTarget {
     return isCodexComposer || isSettable(element, kAXSelectedTextAttribute) == true
       || isSettable(element, kAXValueAttribute) == true
   }
-  // Normal Fn input must not send Cmd-C to discover whether a skill might be used.
-  @MainActor func selectionForSkill() -> RewriteSelection? {
-    guard let text = textInRange, !text.isEmpty else { return nil }
-    return RewriteSelection(text: text, target: isEditable ? self : nil)
-  }
-
   private var textInRange: String? {
     guard let initial, let range, range.length > 0,
       NSMaxRange(range) <= (initial as NSString).length
