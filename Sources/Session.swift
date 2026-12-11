@@ -205,6 +205,10 @@ private enum CapturePurpose {
   }
   func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool
   {
+    if sender.activationPolicy() == .regular {
+      ui.settings()
+      return false
+    }
     if !flag { ui.settings(ModelLibrary.ready ? .permissions : .models) }
     return true
   }
