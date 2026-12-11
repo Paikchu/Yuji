@@ -200,6 +200,27 @@ private func readRecording(
     RunLoop.main.add(t, forMode: .common)
   }
 }
+enum PythonRuntimeCheck {
+  static func run() async throws {
+    let script = try PythonScript("""
+      # output: jpg
+      import csv, io, json, os, sys, PIL
+      from PIL import Image, ImageOps, features
+      def process(data):
+          assert not os.environ and sys.flags.no_site and sys.flags.safe_path
+          assert sys.version_info[:3] == (3, 13, 17) and PIL.__version__ == '13.0.0'
+          assert features.check('jpg') and features.check('webp')
+          root = os.path.dirname(os.path.dirname(sys.executable)) + '/'
+          assert all(path.startswith(root) for path in sys.path + [PIL.__file__, Image.core.__file__])
+          out = io.BytesIO()
+          ImageOps.exif_transpose(Image.open(io.BytesIO(data))).convert('RGB').save(out, 'JPEG')
+          return out.getvalue()
+      """, instruction: "")
+    let jpeg = try await script.execute(on: PythonScript.testPNG(width: 48))
+    print("PASS bundled Python 3.13.17 + Pillow 13.0.0, sandbox PNG -> JPEG (\(jpeg.count) bytes)")
+  }
+}
+
 enum SkillMatchingCheck {
   struct Fixture: Decodable {
     struct Skill: Decodable {

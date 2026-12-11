@@ -24,7 +24,9 @@ for d in "$WORK"/packages/checkouts/*; do
   done
 done
 if [[ -d "$ROOT/Support/Notices" ]]; then ditto "$ROOT/Support/Notices" "$RES/Licenses"; fi
+/usr/bin/python3 -I -B script/bundle_python.py "$APP" "$WORK/runtime-source"
 ./script/sign_app.sh "$APP"
+"$APP/Contents/MacOS/Yuji" --check-python-runtime
 if [[ "${1:-run}" != "--package" ]]; then
   pkill -x Yuji 2>/dev/null || true
   open -n "$APP"

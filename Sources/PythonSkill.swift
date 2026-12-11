@@ -110,12 +110,16 @@ struct PythonScript: Sendable {
 
 enum PythonSandbox {
   private static let launcher = "/usr/bin/sandbox-exec"
-  private static let runtime = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-    .appendingPathComponent("Yuji/ScriptRuntime/cpython-3.13.17-pillow-13.0.0", isDirectory: true)
-  private static let interpreter = runtime.appendingPathComponent("bin/python3.13").path
+  private static let runtime = Bundle.main.bundleURL
+    .appendingPathComponent("Contents/Helpers/YujiPython.app/Contents", isDirectory: true)
+    .resolvingSymlinksInPath()
+  private static let interpreter = runtime.appendingPathComponent("MacOS/YujiPython").path
+  private static let resources = runtime.appendingPathComponent("Resources", isDirectory: true).path
   private static let outputLimit = 32_000_000
   static var available: Bool {
-    FileManager.default.isExecutableFile(atPath: launcher) && FileManager.default.isExecutableFile(atPath: interpreter)
+    FileManager.default.isExecutableFile(atPath: launcher)
+      && FileManager.default.isExecutableFile(atPath: interpreter)
+      && FileManager.default.isReadableFile(atPath: resources + "/lib/python313.zip")
   }
 
   // Fixed profile, no interpolation of instructions, model code, or Finder paths. The child
@@ -132,7 +136,15 @@ enum PythonSandbox {
     """
 
   private static let bootstrap = """
-    import ast, contextlib, os, resource, sys
+    import os, sys
+    root = os.path.dirname(os.path.dirname(sys.executable))
+    home = os.environ.pop("PYTHONHOME")
+    if home != root + "/Resources" or sys.prefix != home:
+        sys.exit(70)
+    native = root + "/Frameworks"
+    sys.path[:] = [home + "/lib/python313.zip", native]
+    import ast, contextlib, resource, PIL
+    PIL.__path__.append(native)
     for key, value in [(resource.RLIMIT_CORE, 0), (resource.RLIMIT_CPU, 10),
                        (resource.RLIMIT_FSIZE, \(outputLimit)), (resource.RLIMIT_NOFILE, 32)]:
         resource.setrlimit(key, (value, value))
@@ -180,8 +192,8 @@ enum PythonSandbox {
     guard FileManager.default.isExecutableFile(atPath: launcher) else {
       throw VoiceError("系统沙盒不可用，已停止运行")
     }
-    guard FileManager.default.isExecutableFile(atPath: interpreter) else {
-      throw VoiceError("缺少语记专用的 Python 运行环境")
+    guard available else {
+      throw VoiceError("内置 Python 环境不完整，请重新安装语记")
     }
     let request = try anonymousFile()
     let response = try anonymousFile()
@@ -193,8 +205,9 @@ enum PythonSandbox {
     let child = Process()
     child.executableURL = URL(fileURLWithPath: launcher)
     child.arguments = ["-D", "ROOT=" + runtime.path, "-D", "PY=" + interpreter, "-p", profile,
-      interpreter, "-ISB", "-c", bootstrap, input == nil ? "check" : "run"]
-    child.environment = [:]
+      interpreter, "-BsSP", "-c", bootstrap, input == nil ? "check" : "run"]
+    // Set only the sealed helper's library root. Disable site, user packages, cwd and bytecode writes.
+    child.environment = ["PYTHONHOME": resources]
     child.currentDirectoryURL = URL(fileURLWithPath: "/", isDirectory: true)
     child.standardInput = request
     child.standardOutput = response

@@ -3,5 +3,11 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 work=$(mktemp -d "$TMPDIR/yuji-python-test.XXXXXXXX")
 trap 'rm -rf "$work"' EXIT
-swiftc -parse-as-library Sources/{ImageSkill,PythonSkill}.swift Verification/PythonSkillChecks.swift -o "$work/check"
-"$work/check"
+app="${1:-dist/语记.app}"
+helper="$(cd "$app/Contents/Helpers" && pwd -P)/YujiPython.app"
+test -x "$helper/Contents/MacOS/YujiPython"
+contents="$work/Check.app/Contents"
+mkdir -p "$contents/MacOS" "$contents/Helpers"
+ln -s "$helper" "$contents/Helpers/YujiPython.app"
+swiftc -parse-as-library Sources/{ImageSkill,PythonSkill}.swift Verification/PythonSkillChecks.swift -o "$contents/MacOS/check"
+"$contents/MacOS/check"

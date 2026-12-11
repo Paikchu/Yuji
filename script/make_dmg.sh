@@ -18,8 +18,9 @@ codesign --verify --deep --strict "$app"
 cp -cR "$app" "$work/payload/语记.app" 2>/dev/null || ditto "$app" "$work/payload/语记.app"
 ln -s /Applications "$work/payload/Applications"
 name=Yuji-arm64
-hdiutil create -fs HFS+ -volname '语记 Yuji' -srcfolder "$work/payload" -format UDZO \
-  -imagekey zlib-level=9 "$work/assets/$name.dmg"
+# ULMO uses LZMA and is supported by every macOS release Yuji targets.
+hdiutil create -fs HFS+ -volname '语记 Yuji' -srcfolder "$work/payload" -format ULMO \
+  "$work/assets/$name.dmg"
 hdiutil verify "$work/assets/$name.dmg"
 hdiutil attach -nobrowse -readonly -mountpoint "$mountpoint" "$work/assets/$name.dmg"
 mounted=1
@@ -29,6 +30,7 @@ if [[ "${YUJI_REQUIRE_STAPLED_APP:-0}" == 1 ]]; then
   xcrun stapler validate "$mountpoint/语记.app"
 fi
 /usr/bin/lipo "$mountpoint/语记.app/Contents/MacOS/Yuji" -verify_arch arm64
+env -i PATH=/nonexistent "$mountpoint/语记.app/Contents/MacOS/Yuji" --check-python-runtime
 resources="$mountpoint/语记.app/Contents/Resources"
 test -s "$resources/ModelCatalog.json"
 test -s "$resources/YujiModels.json"

@@ -4,6 +4,13 @@ import Darwin
 MemoryProfile.ensureApplied()
 
 let arguments = Array(CommandLine.arguments.dropFirst())
+if arguments == ["--check-python-runtime"] {
+  Task {
+    do { try await PythonRuntimeCheck.run(); exit(0) }
+    catch { fputs(error.localizedDescription + "\n", stderr); exit(1) }
+  }
+  dispatchMain()
+}
 if arguments.count == 3, arguments[0] == "--probe-model", let role = ModelRole(rawValue: arguments[1]) {
   Task {
     do { try await ModelProbe.infer(role, folder: URL(fileURLWithPath: arguments[2])); exit(0) }

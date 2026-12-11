@@ -76,6 +76,7 @@ jobs:
         run: |
           if [[ "$VERIFY_ONLY" != true ]]; then export YUJI_RELEASE_VERSION="${RELEASE_TAG#v}"; fi
           ./script/build_and_run.sh --package
+          ./script/check_python_skills.sh
       - name: Notarize and staple the Developer ID app
         env:
           YUJI_NOTARY_KEY: ${{ secrets.YUJI_NOTARY_KEY }}
@@ -93,6 +94,7 @@ jobs:
           python3 script/make_update.py dist/语记.app dist/assets dist/语记.app
           ditto -x -k dist/assets/Yuji-update.zip "$RUNNER_TEMP/verify-yuji-update"
           xcrun stapler validate "$RUNNER_TEMP/verify-yuji-update/语记.app"
+          env -i PATH=/nonexistent "$RUNNER_TEMP/verify-yuji-update/语记.app/Contents/MacOS/Yuji" --check-python-runtime
       - name: Stage verified assets in a draft release
         if: env.VERIFY_ONLY != 'true'
         env:
