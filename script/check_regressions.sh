@@ -12,7 +12,7 @@ check() {
   "$work/$name"
 }
 
-check dictation-fidelity Sources/{Language,DictationCorrection,DictationList}.swift Verification/DictationFidelityChecks.swift
+check legacy-dictation-fidelity Sources/{Language,DictationCorrection}.swift Verification/LegacyDictation/*.swift Verification/DictationFidelityChecks.swift
 check number-format Sources/ArabicNumerals.swift Verification/ArabicNumeralsChecks.swift
 check dictation-router -O script/dictation-router/DictationRouter.swift Verification/DictationRouterChecks.swift
 check skill-catalog Sources/{Shortcut,VoiceSkills}.swift Verification/SkillCatalogChecks.swift

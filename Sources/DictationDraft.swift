@@ -35,16 +35,4 @@ enum DictationDraft {
     encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
     return String(decoding: try encoder.encode(data), as: UTF8.self)
   }
-
-  static func finish(_ response: String, original: String, hints: String) -> String {
-    let fallback = text(from: original)
-    let candidate = text(from: response.replacingOccurrences(of: #"[ \t]+(?=\n)"#, with: "", options: .regularExpression))
-    return DictationFidelity.accept(
-      ArabicNumerals.format(candidate), source: ArabicNumerals.format(fallback), hints: hints)
-  }
-
-  // Deterministic formatting is applied only after the model has read the full transcript.
-  static func text(from transcript: String) -> String {
-    DictationList.apply(to: DictationCorrection.apply(to: transcript))
-  }
 }

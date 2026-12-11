@@ -312,11 +312,10 @@ actor Writer {
       let preferences = hints.isEmpty ? "" : "\nApply these personal spelling and style preferences when relevant:\n" + hints
       return try await translate(raw, preferences: preferences)
     case .dictate:
-      // Always give the writer the entire utterance, including corrections across audio chunks.
-      let response = try await complete(
+      // Fn delivers the writer’s text directly, with no fallback to the ASR transcript.
+      return try await complete(
         DictationDraft.input(raw.text, hints: hints), DictationDraft.instructions,
         maxTokens: min(8192, max(96, raw.text.utf8.count * 2)), fixedSystemPrompt: true)
-      return DictationDraft.finish(response, original: raw.text, hints: hints)
     }
   }
 

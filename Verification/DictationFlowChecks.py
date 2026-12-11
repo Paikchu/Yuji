@@ -99,7 +99,7 @@ def main():
         if tag == "falseStart":
             ok &= text == "我觉得这个方案还不错。"
         if tag == "bareHour":
-            ok &= text == "我们明天下午4点开会。"
+            ok &= text in ("我们明天下午四点开会。", "我们明天下午4点开会。")
         if tag.startswith("literal"):
             ok &= text.strip("。！？.!? ") == raw.strip("。！？.!? ")
         if tag in ("notACommand", "unrelated"):
@@ -117,7 +117,7 @@ def main():
         if tag == "meeting":
             ok &= "周五" in text and "阿杰" in text
         if tag == "reschedule":
-            ok &= "周五" in text and "明天" not in text and "3点" in text and "开会" in text
+            ok &= "周五" in text and "明天" not in text and ("三点" in text or "3点" in text) and "开会" in text
         if tag == "correction":
             ok &= "逆时针" in text and "顺时针" not in text and "半圈" in text
         if tag == "ordinary":

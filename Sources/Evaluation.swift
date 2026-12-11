@@ -332,31 +332,19 @@ enum PipelineCheck {
       "请带电脑、预算和第二版报价单。",
       "会议和演练分别定在周四和周五，不对，具体改哪一个我还没确认。",
     ]
-    for raw in verbatim {
-      let draft = DictationDraft.text(from: raw)
-      try check(draft == raw, "Dictation changed spoken text: \(raw) → \(draft)")
+    // The complete transcript must reach the writer, including the part later corrected.
+    let spokenParts = ["明天下午三点开会。", "不对，改到周五。"]
+    let joined = try Transcript.joined(spokenParts.map { Transcript(text: $0, language: "zh") })
+    try check(joined.text == spokenParts.joined(separator: " "), "Lost part of a multi-segment utterance")
+    for raw in verbatim + [joined.text, "第一，检查 API_KEY。第二，保留 README.md。"] {
+      let input = try DictationDraft.input(raw, hints: "")
+      let decoded = try JSONDecoder().decode([String: String].self, from: Data(input.utf8))
+      try check(decoded == ["transcript": raw], "Changed spoken text before generation")
     }
-
-    let enumerated = "第一，检查 API_KEY。第二，保留 README.md。第三，先别点发送。"
-    try check(
-      DictationDraft.text(from: enumerated) == "1. 检查 API_KEY。\n2. 保留 README.md。\n3. 先别点发送。",
-      "Explicit list should preserve each item's exact wording and order")
-
-    let meeting = "嗯，会议定在周四下午三点，不对，改到周五下午三点。请带上第二版预算。"
-    let meetingChunks = ["嗯，会议定在周四下午三点，", "不对，改到周五下午三点。", "请带上第二版预算。"]
-    let joined = try Transcript.joined(meetingChunks.map { Transcript(text: $0, language: "zh") })
-    for raw in [meeting, joined.text] {
-      let draft = DictationDraft.text(from: raw)
-      try check(
-        draft.replacingOccurrences(of: " ", with: "") == "嗯，会议定在周五下午三点。请带上第二版预算。",
-        "Dictation lost the corrected meeting time or the following sentence: \(draft)")
-    }
-    let directions = ["另外再提醒一下，收货同事明天会在门口等，请送到东门。", "不对，送到西门。"]
-    let directionsRaw = try Transcript.joined(directions.map { Transcript(text: $0, language: "zh") })
-    try check(
-      DictationDraft.text(from: directionsRaw.text)
-        == "另外再提醒一下，收货同事明天会在门口等，请送到西门。",
-      "Correction after a full sentence should retain the surrounding directions")
+    let hints = "Preferred spelling: Yuji"
+    let input = try DictationDraft.input(joined.text, hints: hints)
+    let decodedInput = try JSONDecoder().decode([String: String].self, from: Data(input.utf8))
+    try check(decodedInput == ["transcript": joined.text, "preferences": hints], "Mixed hints with speech")
 
     let stream = AudioStream()
     let blockSize = AudioStream.sampleRate / 10
