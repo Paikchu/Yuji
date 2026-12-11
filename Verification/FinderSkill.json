@@ -1,0 +1,8 @@
+{
+  "skills": [
+    {"name": "提取文件名", "input": "finderPath", "instruction": "从完整路径中提取文件名，保留扩展名，只输出文件名。"}
+  ],
+  "cases": [
+    {"request": "请用提取文件名", "expected": ["提取文件名"], "source": "/Users/Example/项目记录/周报 12月 #2.pdf", "outputContains": ["周报 12月 #2.pdf"], "outputOmits": ["/", "项目记录"]}
+  ]
+}

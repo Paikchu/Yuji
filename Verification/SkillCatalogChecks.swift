@@ -15,6 +15,7 @@ import Foundation
     let store = SkillStore(defaults: defaults)
     let old = store.skills[0]
     precondition(old.instruction == "legacy instructions")
+    precondition(old.input == .text)
     precondition(old.shortcut == Shortcut(modifiers: [.leftOption], key: 13))
     precondition(SkillRoute.exact("不再匹配的别名", in: store.skills) == nil)
 
@@ -24,6 +25,13 @@ import Foundation
     store.save(mixedCase)
     let restored = SkillStore(defaults: defaults).skills
     precondition(restored == [old, translation, mixedCase])
+    var pathSkill = old
+    pathSkill.input = .finderPath
+    store.save(pathSkill)
+    precondition(SkillStore(defaults: defaults).skills == [pathSkill, translation, mixedCase])
+    pathSkill.input = .text
+    store.save(pathSkill)
+    precondition(SkillStore(defaults: defaults).skills == restored)
     for input in ["转为英文", "请用「转为英文」！", "帮我用转为英文", "使用转为英文技能"] {
       precondition(SkillRoute.exact(input, in: restored) == .skills([translation]), input)
     }

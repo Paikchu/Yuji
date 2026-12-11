@@ -121,6 +121,45 @@ private func rect(_ e: AXUIElement) -> CGRect? {
   }
 }
 
+enum FinderSelection {
+  case file(path: String, clipboardVersion: Int)
+  case unavailable(String)
+
+  // Query only the focused Finder view. A search field or a rename editor is still a text input.
+  @MainActor static func capture(in app: NSRunningApplication?) -> Self? {
+    guard let app, app.bundleIdentifier == "com.apple.finder", AXIsProcessTrusted(),
+      !IsSecureEventInputEnabled(), NSWorkspace.shared.frontmostApplication == app
+    else { return nil }
+    let version = NSPasteboard.general.changeCount
+    let root = AXUIElementCreateApplication(app.processIdentifier)
+    AXUIElementSetMessagingTimeout(root, 0.15)
+    guard let focus = elementAttr(root, kAXFocusedUIElementAttribute),
+      let items = attr(focus, kAXSelectedRowsAttribute) as? [AXUIElement]
+        ?? attr(focus, kAXSelectedChildrenAttribute) as? [AXUIElement]
+    else { return nil }
+    guard !items.isEmpty else { return .unavailable("请先在 Finder 中选中一个文件") }
+    guard items.count == 1 else { return .unavailable("请只选中一个文件") }
+    guard let url = fileURL(in: items[0]), NSWorkspace.shared.frontmostApplication == app
+    else { return .unavailable("无法获取文件路径，请重新选择") }
+    guard !url.hasDirectoryPath else { return .unavailable("请选择文件，不能选择文件夹") }
+    return .file(path: url.path, clipboardVersion: version)
+  }
+
+  // List rows expose the URL under a cell. The other views use a group with an image or text field.
+  private static func fileURL(in element: AXUIElement, depth: Int = 0) -> URL? {
+    if let reference = attr(element, kAXURLAttribute) as? NSURL, reference.isFileURL {
+      // Resolve Finder's file ID now, before a later selection or rename can change the input.
+      return reference.filePathURL
+    }
+    guard depth < 2, let children = attr(element, kAXChildrenAttribute) as? [AXUIElement]
+    else { return nil }
+    for child in children {
+      if let url = fileURL(in: child, depth: depth + 1) { return url }
+    }
+    return nil
+  }
+}
+
 @MainActor final class RewriteSelection {
   let text: String
   let clipboardVersion: Int

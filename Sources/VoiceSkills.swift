@@ -2,10 +2,18 @@ import Foundation
 import Combine
 
 struct VoiceSkill: Codable, Equatable, Identifiable {
+  enum Input: String, Codable { case text, finderPath }
+
   var id = UUID()
   var name = ""
   var instruction = ""
   var shortcut: Shortcut?
+  // Older catalogs have no input setting. Keep their text and dictation behavior.
+  private var savedInput: Input?
+  var input: Input {
+    get { savedInput ?? .text }
+    set { savedInput = newValue == .text ? nil : newValue }
+  }
   // Preserve existing data and downgrade compatibility; never expose or route on it.
   private var phrases: [String]? = []
 

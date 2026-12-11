@@ -6,7 +6,7 @@ private let traceControls = ProcessInfo.processInfo.environment["YUJI_TEST_CONTR
 private func traceControl(_ text: String) { if traceControls { fputs(text + "\n", stderr) } }
 private enum CapturePurpose {
   case voice(VoiceMode)
-  case command([VoiceSkill])
+  case command([VoiceSkill], file: FinderSelection? = nil)
   case skill(VoiceSkill)
 }
 
@@ -19,7 +19,7 @@ private enum CapturePurpose {
   var recognitionContext = ""
   lazy var recognitionTerms: Task<[String], Never> = {
     let commands: [String]
-    if case .command(let skills) = purpose { commands = skills.prefix(12).map(\.name) }
+    if case .command(let skills, _) = purpose { commands = skills.prefix(12).map(\.name) }
     else { commands = [] }
     return Task.detached(priority: .userInitiated) { [vocab, app, recognitionContext] in
       commands + vocab.recognitionTerms(app: app, context: recognitionContext)
@@ -299,6 +299,12 @@ private enum CapturePurpose {
     case .voice:
       guard requireMicrophone(), requireAccessibility() else { return }
       let skills = keys.skills.skills
+      if skills.contains(where: { $0.input == .finderPath }),
+        let file = FinderSelection.capture(in: origin)
+      {
+        startCapture(.command(skills, file: file), in: origin)
+        return
+      }
       prepareInput(in: origin, captureCaret: !skills.isEmpty) { [weak self] selection, caret in
         guard let self else { return }
         if skills.isEmpty && selection == nil {
@@ -310,6 +316,10 @@ private enum CapturePurpose {
       }
     case .skill(let id):
       guard let skill = keys.skills[id], requireAccessibility() else { return }
+      if skill.input == .finderPath {
+        runFileSkill(skill, file: FinderSelection.capture(in: origin), in: origin)
+        return
+      }
       prepareInput(in: origin, captureCaret: true) { [weak self] selection, caret in
         guard let self else { return }
         if let selection {
@@ -364,6 +374,8 @@ private enum CapturePurpose {
     writerSleepJob?.invalidate()
     switch purpose {
     case .voice(let mode): overlay.show(.listening(mode))
+    case .command(_, .file(let path, _)):
+      overlay.show(.listening(.rewrite, prompt: "说出技能名 · " + (path as NSString).lastPathComponent))
     case .command: overlay.show(.listening(.rewrite, prompt: selection == nil ? "说出要用的技能" : nil))
     case .skill(let skill): overlay.show(.listening(.dictate, prompt: skill.name + " · 请说内容"))
     }
@@ -434,7 +446,7 @@ private enum CapturePurpose {
       let raw = try Transcript.joined(s.parts)
       let sourceText = raw.text
       switch s.purpose {
-      case .command(let skills):
+      case .command(let skills, _):
         let route = (try? await self.writer.matchSkill(raw.text, in: skills)) ?? .rewrite
         try Task.checkCancellation()
         try await self.apply(route, capture: s, instruction: raw.text, raw: sourceText)
@@ -482,6 +494,7 @@ private enum CapturePurpose {
   ) async throws {
     switch route {
     case .rewrite:
+      if case .command(_, .file) = capture.purpose { throw VoiceError("请说出文件路径技能的名称") }
       try await rewrite(capture, instruction: instruction, raw: raw)
     case .missing:
       throw VoiceError("找不到这个技能")
@@ -504,11 +517,29 @@ private enum CapturePurpose {
   }
 
   private func activate(_ skill: VoiceSkill, capture: Capture) {
-    if let selection = capture.selection {
+    if skill.input == .finderPath, case .command(_, let file) = capture.purpose {
+      runFileSkill(skill, file: file, in: capture.origin)
+    } else if let selection = capture.selection {
       runSkill(skill, selection: selection, app: capture.app, targetApp: capture.origin)
     } else {
       working = nil
       startCapture(.skill(skill), in: capture.origin, caret: capture.caret)
+    }
+  }
+
+  private func runFileSkill(_ skill: VoiceSkill, file: FinderSelection?, in origin: NSRunningApplication?) {
+    guard case .file(let path, let version) = file else {
+      working = nil
+      if case .unavailable(let message) = file { show(message: message) }
+      else { show(message: "请先在 Finder 中选中一个文件") }
+      scheduleIdle()
+      return
+    }
+    let name = (path as NSString).lastPathComponent
+    overlay.show(.processing(skill.name + " · " + name))
+    render {
+      try await self.generate(skill, input: path, raw: name, app: origin?.bundleIdentifier ?? "",
+        targetApp: origin, fileClipboardVersion: version)
     }
   }
 
@@ -526,10 +557,10 @@ private enum CapturePurpose {
   private func generate(
     _ skill: VoiceSkill, input: String, raw: String, app: String,
     selection: RewriteSelection? = nil, caret: EditTarget? = nil,
-    targetApp: NSRunningApplication? = nil
+    targetApp: NSRunningApplication? = nil, fileClipboardVersion: Int? = nil
   ) async throws {
     let record = lexicon.record(raw: raw, mode: .rewrite, app: app, skill: skill.name)
-    let clipboardVersion = NSPasteboard.general.changeCount
+    let clipboardVersion = fileClipboardVersion ?? NSPasteboard.general.changeCount
     let text = try await writer.runSkill(skill, on: input)
     try await deliver(
       text, record: record, selection: selection, caret: caret,

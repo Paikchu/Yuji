@@ -3,7 +3,7 @@ import SwiftUI
 struct SkillSettings: View {
   @ObservedObject var store: SkillStore
   @ObservedObject var keys: Hotkeys
-  private var voiceShortcut: String { keys.bindings.rewrite?.title ?? "菜单栏的「语音改写」" }
+  private var voiceShortcut: String { keys.bindings.rewrite?.title ?? "菜单栏的「语音改写与技能」" }
   @State private var selected: UUID?
   @State private var editing: VoiceSkill?
   @State private var deleting = false
@@ -25,6 +25,11 @@ struct SkillSettings: View {
         if let selected, let skill = store[selected] {
           Text(skill.name).font(.title2.bold())
           ShortcutRow(keys: keys, action: .skill(skill.id), shortcut: skill.shortcut)
+          if skill.input == .finderPath {
+            Label("Finder 文件路径", systemImage: "doc")
+            Text("在 Finder 中选中一个文件，再按快捷键或用 \(voiceShortcut) 说出技能名称。结果会复制到剪贴板。")
+              .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+          }
           Text("AI 指令").font(.headline)
           ScrollView {
             Text(skill.instruction).textSelection(.enabled)
@@ -81,6 +86,14 @@ private struct SkillEditor: View {
   var body: some View {
     VStack(alignment: .leading, spacing: 10) {
       TextField("名称", text: $skill.name, prompt: Text("项目周报"))
+      Picker("输入", selection: $skill.input) {
+        Text("文字或语音").tag(VoiceSkill.Input.text)
+        Text("Finder 文件路径").tag(VoiceSkill.Input.finderPath)
+      }.pickerStyle(.segmented)
+      if skill.input == .finderPath {
+        Text("只把选中文件的完整路径交给技能，不读取文件内容。结果会复制到剪贴板。")
+          .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+      }
       Text("AI 指令").font(.headline)
       TextEditor(text: $skill.instruction).font(.body).frame(minHeight: 115)
         .border(.quaternary).accessibilityLabel("AI 指令")
