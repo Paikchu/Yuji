@@ -314,7 +314,7 @@ actor Writer {
     case .dictate:
       // Fn delivers the writer’s text directly, with no fallback to the ASR transcript.
       return try await complete(
-        DictationDraft.input(raw.text, hints: hints), DictationDraft.instructions,
+        DictationDraft.message(raw.text, hints: hints), DictationDraft.instructions,
         maxTokens: min(8192, max(96, raw.text.utf8.count * 2)), fixedSystemPrompt: true)
     }
   }
