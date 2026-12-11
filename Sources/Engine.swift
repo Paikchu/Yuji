@@ -233,26 +233,52 @@ actor Writer {
     return SkillRoute.classify(result, in: skills)
   }
 
-  func makeImageScript(_ instruction: String) async throws -> ImageScript {
-    let code = try await complete(instruction, """
-      Compile the user's image conversion request into a tiny program. Return only code without Markdown.
-      The only supported output is JPEG. Compression may reduce dimensions to meet the byte limit.
-      jpeg(N) exports a JPEG strictly below N decimal KB. jpeg() means JPEG with no size limit.
-      Optionally put resize(P) on the preceding line if explicitly asked to limit the long edge to P pixels.
-      Only use positive integers. Never include paths, comments, explanations, or other commands.
-      Return unsupported if any requested operation or constraint is unsupported.
-      Examples:
-      压缩到 230kb 以内，转 JPG -> jpeg(230)
-      转为 JPEG -> jpeg()
-      最长边 1024 像素，JPG 小于 80 KB ->
-      resize(1024)
-      jpeg(80)
-      """, maxTokens: 48)
-    return try ImageScript(code, instruction: instruction)
+  func makePythonScript(_ instruction: String) async throws -> PythonScript {
+    let prompt = """
+      Write a concise Python 3.13 function for the user's transformation of one file.
+      Return only Python source. FIRST line is # output: EXT (replace EXT with jpg, png, webp, txt, md, csv or json).
+      Then imports and def process(data): taking file bytes and returning bytes. Never call process yourself.
+      No Markdown, comments after the first line, paths, files, network, subprocesses, installations or print.
+      Do not catch exceptions. Use Python standard library or Pillow. Text is UTF-8.
+      For pictures, load Image.open(io.BytesIO(data)) with Pillow. Apply ImageOps.exif_transpose.
+      For JPEG composite transparency over white, then convert to RGB. Save with format="JPEG".
+      For size-limited JPEG implement two bounded nested for loops:
+      Outer loop for up to 16 rounds. Start with the current image at its original dimensions.
+      Inner loop tries qualities from 92 down to 42 by 10. EACH quality needs a NEW io.BytesIO().
+      Save into it, assign buf.getvalue() to a bytes variable, and return those bytes immediately if
+      len is strictly below the target. Never use seek or tell. Always encode even small inputs.
+      AFTER the inner loop, shrink both dimensions by a factor of 0.75, at least 1 pixel each,
+      with Image.Resampling.LANCZOS and try all qualities again. Raise ValueError if no result fits.
+      For other tasks implement the user's actual algorithm. If impossible return only UNSUPPORTED.
+      """
+    let limit = PythonScript.requestedBytes(in: instruction)
+    let isText = instruction.range(of: #"(?i)文本|文字|名[单單]|按行|utf-?8|\b(txt|csv|json|markdown|text)\b"#,
+      options: .regularExpression) != nil
+    var request = instruction
+    if let limit { request += "\nUse the exact integer literal \(limit) as the byte limit. No unit conversion." }
+    if isText {
+      request += "\nInput is bytes. First decode data.decode('utf-8') before any string processing. " +
+        "Work only with str objects. Return the final string encoded as UTF-8 bytes."
+    }
+    var feedback = ""
+    for attempt in 0...1 {
+      let code = try await complete(request + feedback, prompt, maxTokens: 1600)
+      try Task.checkCancellation()
+      do {
+        let script = try PythonScript(code, instruction: instruction)
+        try await script.preflight()
+        return script
+      } catch {
+        try Task.checkCancellation()
+        guard attempt == 0, code != "UNSUPPORTED", PythonSandbox.available else { throw error }
+        feedback = "\nRewrite the failed program. Error on validation: \(error.localizedDescription)\n\(code)"
+      }
+    }
+    throw VoiceError("脚本验证失败，请调整要求")
   }
 
   func runSkill(_ skill: VoiceSkill, on source: String) async throws -> String {
-    guard skill.input != .imageCopy else { throw VoiceError("请在 Finder 中选择一张图片") }
+    guard !skill.processesCopy else { throw VoiceError("请在 Finder 中选择一个文件") }
     let fileNote = skill.input == .finderPath
       ? " The message is one absolute file path. You cannot access or change the file. Never invent its contents."
       : ""

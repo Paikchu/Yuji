@@ -49,7 +49,7 @@ struct VoiceError: LocalizedError {
     try data.write(to: input)
     try manager.setAttributes([.posixPermissions: 0o400], ofItemAtPath: input.path)
     let before = try manager.attributesOfItem(atPath: input.path)
-    let source = ImageSource(path: input.path)
+    let source = SkillFile(path: input.path)
     let collision = dir.appendingPathComponent("测试 # 1 - 处理后.jpg")
     let link = dir.appendingPathComponent("测试 # 1 - 处理后 2.jpg")
     try Data("kept".utf8).write(to: collision)
@@ -66,7 +66,7 @@ struct VoiceError: LocalizedError {
     let small = CGImageSourceCreateWithURL(second.url as CFURL, nil)!
     let smallImage = CGImageSourceCreateImageAtIndex(small, 0, nil)!
     precondition(smallImage.width <= 400 && second.bytes < 80000 && result.url != second.url)
-    let reencoded = try await ImageSource(path: result.url.path).process(resized)
+    let reencoded = try await SkillFile(path: result.url.path).process(resized)
     let intact = try Data(contentsOf: result.url)
     precondition(reencoded.url != result.url && reencoded.bytes < 80000 && intact == bytes)
     let after = try manager.attributesOfItem(atPath: input.path)
@@ -84,10 +84,10 @@ struct VoiceError: LocalizedError {
     try Data("not an image".utf8).write(to: bad)
     let replaced = dir.appendingPathComponent("changed.png")
     try data.write(to: replaced)
-    let old = ImageSource(path: replaced.path)
+    let old = SkillFile(path: replaced.path)
     try data.write(to: replaced, options: .atomic)
     let originalNames = try manager.contentsOfDirectory(atPath: dir.path).sorted()
-    for invalid in [ImageSource(path: dir.path), ImageSource(path: link.path), ImageSource(path: bad.path), old] {
+    for invalid in [SkillFile(path: dir.path), SkillFile(path: link.path), SkillFile(path: bad.path), old] {
       do { _ = try await invalid.process(script); fatalError("Unexpected export for \(invalid.url)") }
       catch is VoiceError {}
     }

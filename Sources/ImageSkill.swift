@@ -2,7 +2,7 @@ import Foundation
 import ImageIO
 import UniformTypeIdentifiers
 
-// This is the entire instruction set. Model output is never evaluated as Swift, shell or JavaScript.
+// Legacy image skills saved before Python support keep their original, non-Python interpreter.
 struct ImageScript: Sendable {
   let maxEdge: Int?
   let kilobytes: Int?
@@ -48,7 +48,7 @@ struct ImageScript: Sendable {
 }
 
 // Capture only file identity during voice routing. Never re-resolve the selection after recognition.
-struct ImageSource: Sendable {
+struct SkillFile: Sendable {
   private struct Stamp: Equatable, Sendable {
     let device: dev_t
     let inode: ino_t
@@ -86,26 +86,30 @@ struct ImageSource: Sendable {
 
   // A nonisolated async function keeps the copy and image codecs off the UI actor.
   func process(_ script: ImageScript) async throws -> Result {
+    try await export(suffix: "jpg") { try script.execute(on: $0) }
+  }
+
+  func export(suffix: String, transform: (Data) async throws -> Data) async throws -> Result {
     try Task.checkCancellation()
-    guard let stamp else { throw VoiceError("请选择普通图片文件，不支持链接或文件夹") }
-    guard stamp.size > 0, stamp.size <= 100_000_000 else { throw VoiceError("请选择 100 MB 以内的非空图片") }
+    guard let stamp else { throw VoiceError("请选择普通文件，不支持链接或文件夹") }
+    guard stamp.size > 0, stamp.size <= 100_000_000 else { throw VoiceError("请选择 100 MB 以内的非空文件") }
     let folder = url.deletingLastPathComponent()
     let directory = open(folder.path, O_RDONLY | O_DIRECTORY | O_CLOEXEC | O_NOFOLLOW)
     guard directory >= 0 else { throw VoiceError("无法打开原文件夹，请检查访问权限") }
     defer { close(directory) }
     let copy = try readCopy(in: directory, expected: stamp)
     try Task.checkCancellation()
-    let jpeg = try script.execute(on: copy)
+    let result = try await transform(copy)
     try Task.checkCancellation()
-    let output = try saveNewFile(jpeg, in: directory, expected: stamp)
-    return Result(url: folder.appendingPathComponent(output, isDirectory: false), bytes: jpeg.count)
+    let output = try saveNewFile(result, suffix: suffix, in: directory, expected: stamp)
+    return Result(url: folder.appendingPathComponent(output, isDirectory: false), bytes: result.count)
   }
 
   // read(upToCount:) creates independent bytes, never a mapping of the source file.
   // Close the read-only descriptor before giving the interpreter its in-memory copy.
   private func readCopy(in directory: Int32, expected: Stamp) throws -> Data {
     let fd = openat(directory, url.lastPathComponent, O_RDONLY | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK)
-    guard fd >= 0 else { throw VoiceError("无法读取所选图片，请重新选择") }
+    guard fd >= 0 else { throw VoiceError("无法读取所选文件，请重新选择") }
     defer { close(fd) }
     var info = stat()
     let changed = VoiceError("原文件已变化，请重新选择")
@@ -116,10 +120,10 @@ struct ImageSource: Sendable {
     return data
   }
 
-  private func saveNewFile(_ data: Data, in directory: Int32, expected: Stamp) throws -> String {
+  private func saveNewFile(_ data: Data, suffix: String, in directory: Int32, expected: Stamp) throws -> String {
     let temporary = ".yuji-\(UUID().uuidString).tmp"
     let fd = openat(directory, temporary, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0o600)
-    guard fd >= 0 else { throw VoiceError("无法在原文件夹另存图片，请检查写入权限") }
+    guard fd >= 0 else { throw VoiceError("无法在原文件夹另存文件，请检查写入权限") }
     var published = false
     defer { if !published { unlinkat(directory, temporary, 0) } }
     let handle = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
@@ -135,12 +139,12 @@ struct ImageSource: Sendable {
     // Publish the complete file in one operation. Never replace an existing name, even a symlink.
     for index in 1...999 {
       try Task.checkCancellation()
-      let name = stem + " - 处理后" + (index == 1 ? "" : " \(index)") + ".jpg"
+      let name = stem + " - 处理后" + (index == 1 ? "" : " \(index)") + "." + suffix
       if renameatx_np(directory, temporary, directory, name, UInt32(RENAME_EXCL)) == 0 {
         published = true
         return name
       }
-      if errno != EEXIST { throw VoiceError("无法另存 JPG，请检查磁盘空间和文件夹权限") }
+      if errno != EEXIST { throw VoiceError("无法另存结果，请检查磁盘空间和文件夹权限") }
     }
     throw VoiceError("同名文件过多，请更换文件夹")
   }

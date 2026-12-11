@@ -33,16 +33,21 @@ import Foundation
     store.save(pathSkill)
     precondition(SkillStore(defaults: defaults).skills == restored)
     var photo = VoiceSkill.imageExample
-    photo.imageScript = "jpeg(150)"
+    precondition(photo.input == .pythonCopy && photo.processesCopy)
+    photo.pythonScript = "# output: jpg\ndef process(data):\n    return data"
     store.save(photo)
     let reloaded = SkillStore(defaults: defaults).skills
     precondition(reloaded == restored + [photo])
     precondition(SkillRoute.exact("图片处理", in: reloaded) == .skills([photo]))
     photo.instruction = "压缩到 80 KB"
-    precondition(photo.imageScript == nil)
-    photo.imageScript = "jpeg(80)"
+    precondition(photo.pythonScript == nil)
+    photo.pythonScript = "# output: txt\ndef process(data):\n    return data"
     photo.input = .finderPath
-    precondition(photo.imageScript == nil)
+    precondition(photo.pythonScript == nil && !photo.processesCopy)
+    photo.input = .imageCopy
+    photo.imageScript = "jpeg(80)"
+    store.save(photo)
+    precondition(SkillStore(defaults: defaults)[photo.id]?.imageScript == "jpeg(80)")
     store.delete(photo.id)
     for input in ["转为英文", "请用「转为英文」！", "帮我用转为英文", "使用转为英文技能"] {
       precondition(SkillRoute.exact(input, in: restored) == .skills([translation]), input)

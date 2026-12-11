@@ -33,6 +33,10 @@ struct SkillSettings: View {
             Label("Finder 文件路径", systemImage: "doc")
             Text("在 Finder 中选中一个文件，再按快捷键或用 \(voiceShortcut) 说出技能名称。结果会复制到剪贴板。")
               .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+          } else if skill.input == .pythonCopy {
+            Text("在 Finder 选中一个文件，按快捷键或用 \(voiceShortcut) 说出技能名。结果另存到原文件夹。")
+              .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            if let script = skill.pythonProgram { PythonPreview(script: script) }
           } else if skill.input == .imageCopy {
             Label("图片副本", systemImage: "photo.on.rectangle")
             Text("在 Finder 中选中一张图片，按快捷键或用 \(voiceShortcut) 说出技能名称。新 JPG 会保存在原文件夹。")
@@ -84,6 +88,31 @@ struct SkillSettings: View {
   }
 }
 
+private extension VoiceSkill {
+  var pythonProgram: PythonScript? {
+    guard input == .pythonCopy, let pythonScript else { return nil }
+    return try? PythonScript(pythonScript, instruction: instruction)
+  }
+}
+
+private struct PythonPreview: View {
+  let script: PythonScript
+  var body: some View {
+    VStack(alignment: .leading, spacing: 6) {
+      HStack {
+        Label("Python · 本地沙盒", systemImage: "chevron.left.forwardslash.chevron.right")
+        Spacer()
+        Text("另存为 " + script.format.rawValue.uppercased()).foregroundStyle(.secondary)
+      }.font(.callout.weight(.medium))
+      ScrollView([.vertical, .horizontal]) {
+        Text(verbatim: script.code).font(.system(.caption, design: .monospaced)).textSelection(.enabled)
+          .fixedSize().padding(8)
+      }.frame(height: 126)
+        .background(.quaternary, in: RoundedRectangle(cornerRadius: 8))
+    }
+  }
+}
+
 private struct ImageScriptPreview: View {
   let script: ImageScript
   var body: some View {
@@ -109,7 +138,7 @@ private struct SkillEditor: View {
     guard skill.input == .imageCopy, let code = skill.imageScript else { return nil }
     return try? ImageScript(code, instruction: skill.instruction)
   }
-  private var needsScript: Bool { skill.input == .imageCopy && script == nil }
+  private var needsScript: Bool { skill.processesCopy && script == nil && skill.pythonProgram == nil }
   private var duplicate: Bool {
     store.skills.contains { $0.id != skill.id && SkillRoute.normalized($0.name) == SkillRoute.normalized(name) }
   }
@@ -119,30 +148,32 @@ private struct SkillEditor: View {
       Picker("输入", selection: $skill.input) {
         Text("文字或语音").tag(VoiceSkill.Input.text)
         Text("Finder 文件路径").tag(VoiceSkill.Input.finderPath)
-        Text("图片副本").tag(VoiceSkill.Input.imageCopy)
+        Text("Python 脚本").tag(VoiceSkill.Input.pythonCopy)
+        if skill.input == .imageCopy { Text("旧版图片").tag(VoiceSkill.Input.imageCopy) }
       }.pickerStyle(.segmented).disabled(generation != nil)
       if skill.input == .finderPath {
         Text("只把选中文件的完整路径交给技能，不读取文件内容。结果会复制到剪贴板。")
           .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-      } else if skill.input == .imageCopy {
-        Text("语记的本地模型会根据指令编写脚本。运行时只处理副本，在原文件夹另存 JPG。为满足大小限制，可能等比缩小图片。")
+      } else if skill.processesCopy {
+        Text("本地模型根据指令编写 Python。脚本在沙盒中处理一份副本，结果另存到原文件夹。支持 JPG、PNG、WebP、TXT、Markdown、CSV 和 JSON 输出。")
           .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
       }
       Text("AI 指令").font(.headline)
-      TextEditor(text: $skill.instruction).font(.body).frame(minHeight: 115)
+      TextEditor(text: $skill.instruction).font(.body).frame(minHeight: skill.processesCopy ? 70 : 115)
         .border(.quaternary).accessibilityLabel("AI 指令")
         .disabled(generation != nil)
       if let script { ImageScriptPreview(script: script) }
+      if let script = skill.pythonProgram { PythonPreview(script: script) }
       if let error { Text(error).font(.callout).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true) }
       HStack {
         if duplicate { Text("已有同名技能").foregroundStyle(.red) }
         if generation != nil {
           ProgressView().controlSize(.small)
-          Text("正在生成脚本…").foregroundStyle(.secondary)
+          Text("本地模型正在编写 Python…").foregroundStyle(.secondary)
         }
         Spacer()
         Button("取消") { dismiss() }.keyboardShortcut(.cancelAction)
-        Button(needsScript ? "生成脚本" : "保存") {
+        Button(needsScript ? "生成 Python 脚本" : "保存") {
           skill.name = name
           if needsScript { generate(); return }
           save(skill)
@@ -152,7 +183,7 @@ private struct SkillEditor: View {
         .disabled(generation != nil || SkillRoute.normalized(name).isEmpty || duplicate
           || skill.instruction.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
       }
-    }.frame(width: 420).padding()
+    }.frame(width: 475).padding()
       .onChange(of: skill.instruction) { error = nil }
       .onChange(of: skill.input) { error = nil }
       .onDisappear { generation?.cancel() }
@@ -165,9 +196,12 @@ private struct SkillEditor: View {
     generation = Task {
       defer { generation = nil }
       do {
-        let result = try await writer.makeImageScript(instruction)
+        let result = try await writer.makePythonScript(instruction)
         try Task.checkCancellation()
-        if skill.instruction == instruction && skill.input == .imageCopy { skill.imageScript = result.code }
+        if skill.instruction == instruction && skill.processesCopy {
+          skill.input = .pythonCopy
+          skill.pythonScript = result.code
+        }
       } catch {
         if !Task.isCancelled { self.error = error.localizedDescription }
       }

@@ -98,3 +98,16 @@ swiftc -O -parse-as-library Sources/ModelInventory.swift Verification/LegacyUpda
 签名和公证通过后，tag 工作流只创建 GitHub Release 草稿，不更新线上 Sparkle feed。用草稿里的 DMG 和更新 ZIP 在指定的物理 MacBook Air 验证菜单栏、设置跳转、Fn 快捷键、跨应用粘贴与旧版升级。记录候选提交、macOS 版本、安装包与更新 ZIP 的 SHA-256 及每项结果。没有机器、权限或验证证据时，记为未运行，不以 Pro、虚拟机或 CI 代替。
 
 全通过后，先重新核对草稿附件摘要与 Air 验收记录一致，再发布同一个草稿；不要重新构建、覆盖附件或移动 tag。检查公开版和 latest appcast 是否指向该版本。
+
+
+### Python 文件技能
+
+开发机需有 uv。运行 ./script/install_python_runtime.sh，在当前用户的 Application Support/Yuji/ScriptRuntime 下准备专用 CPython 3.13.17 和 Pillow 13.0.0。首次安装可能联网，生成、检查和执行技能均在本机完成。运行时不导入系统或用户的第三方包。这个运行环境不随当前 DMG 自动分发。
+
+模型为每个技能编写 Python 源码。第一行注释声明输出扩展名，入口 process(data) 接收 bytes，返回 bytes 或 UTF-8 字符串。语记保留旧图片指令的解释器用于已有技能。新建图片示例默认使用 Python。
+
+脚本由独立子进程执行。macOS sandbox-exec 使用默认拒绝的权限配置，仅读取运行所需的系统路径和专用运行环境。父进程通过匿名临时文件描述符传入脚本、文件副本并收回结果，不传入原始路径或父进程环境变量。脚本没有用户目录写权限，不允许联网或派生子进程。执行限时 15 秒，CPU 上限 10 秒。父进程轮询内存用量，超过 768 MB 时终止进程，这并非硬性内存上限。输出由父进程另存，禁止覆盖已有名称。
+
+sandbox-exec 已被 Apple 标记为弃用。沙盒或运行环境不可用时停止，不回退到普通 Python。该方案用于本机测试，不能当作独立虚拟机。分发前需在支持的 macOS 版本上验证隔离策略，并解决运行环境的安装、签名和更新。
+
+可运行 ./script/check_python_skills.sh，检查越权访问、输出校验、重名、取消和原件保护。用打包后的 Yuji 执行 --check-skill-matching Verification/ImageSkill.json，可让实际本地模型根据指令编写脚本并在沙盒里测试。旧版图片指令的测试仍在 ./script/check_regressions.sh 里。

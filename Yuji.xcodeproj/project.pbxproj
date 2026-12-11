@@ -16,6 +16,7 @@
 		1CB29BE2149B4DA5BE9C4E1A /* YujiModels.json in Resources */ = {isa = PBXBuildFile; fileRef = 0DAE73B163C08380EF1443C2 /* YujiModels.json */; };
 		1D785EBC1C9EF9C1D8E7E562 /* ModelInventory.swift in Sources */ = {isa = PBXBuildFile; fileRef = 76D1D4DEF6FF930CD25C3363 /* ModelInventory.swift */; };
 		23B83F681F0353E5E802D846 /* Interface.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00FDD5B5E05A590349E9E936 /* Interface.swift */; };
+		26FE417FFAB6B152E2A663AD /* PythonSkill.swift in Sources */ = {isa = PBXBuildFile; fileRef = E2D10786253AB2677359A517 /* PythonSkill.swift */; };
 		2D80BF2E105E4F3A781F04A1 /* MLXRuntime.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4147A5F07290BDA49B7CE8AA /* MLXRuntime.swift */; };
 		2E436B28BAB86EA606800533 /* Audio.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7F49E2534695424C9DD2E53C /* Audio.swift */; };
 		2E53A0D0A6089B4D28E03476 /* Evaluation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8CBC9A9F1423D842B79BF9A5 /* Evaluation.swift */; };
@@ -97,6 +98,7 @@
 		C25746B5584146C3EE799257 /* main.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = main.swift; sourceTree = "<group>"; };
 		C4D159A595BEA0FC7CCAA4D5 /* Qwen3ASRConfig.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Qwen3ASRConfig.swift; sourceTree = "<group>"; };
 		C95E80CB217E2D7272C4236A /* Engine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Engine.swift; sourceTree = "<group>"; };
+		E2D10786253AB2677359A517 /* PythonSkill.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PythonSkill.swift; sourceTree = "<group>"; };
 		E76CCFDA19AEC8951D554B96 /* Session.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Session.swift; sourceTree = "<group>"; };
 		F2E2974DBA845784A7E3A9E8 /* ClipboardStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClipboardStore.swift; sourceTree = "<group>"; };
 		F596C070A1EA830500CB3D6F /* MenuBarIcon.svg */ = {isa = PBXFileReference; path = MenuBarIcon.svg; sourceTree = "<group>"; };
@@ -176,6 +178,7 @@
 				12AE22DF89306AAB4B849F01 /* Onboarding.swift */,
 				787892D3D275114D5876300B /* Overlay.swift */,
 				FED27649669A1E5E9412B3B1 /* Personalization.swift */,
+				E2D10786253AB2677359A517 /* PythonSkill.swift */,
 				E76CCFDA19AEC8951D554B96 /* Session.swift */,
 				054A467E5C3B984ED0CD8B80 /* Shortcut.swift */,
 				75639647BE87ADA08115CBD0 /* ShortcutSettings.swift */,
@@ -326,6 +329,7 @@
 				317E5592EC2459C6264F5869 /* Onboarding.swift in Sources */,
 				C0FCD8F6C0179CADAC2BFEAE /* Overlay.swift in Sources */,
 				AC662A0DBF8DD7D58EFBE44D /* Personalization.swift in Sources */,
+				26FE417FFAB6B152E2A663AD /* PythonSkill.swift in Sources */,
 				FE4E3A3731419123DDEF207D /* Qwen3ASR.swift in Sources */,
 				4BF5184C71405F3A0E5E146B /* Qwen3ASRConfig.swift in Sources */,
 				AFAA4E8EF17D9F771A4F3C39 /* Session.swift in Sources */,

@@ -13,7 +13,7 @@ private enum CapturePurpose {
 @MainActor private final class Capture {
   let id = UUID(), stream = AudioStream(), vocab: Vocabulary, app: String
   let purpose: CapturePurpose
-  let imageSource: ImageSource?
+  let fileSource: SkillFile?
   let origin: NSRunningApplication?
   let selection: RewriteSelection?
   let caret: EditTarget?
@@ -39,9 +39,9 @@ private enum CapturePurpose {
   ) {
     self.purpose = purpose
     if case .command(let skills, .file(let path, _)) = purpose,
-      skills.contains(where: { $0.input == .imageCopy }) {
-      imageSource = ImageSource(path: path)
-    } else { imageSource = nil }
+      skills.contains(where: { $0.processesCopy }) {
+      fileSource = SkillFile(path: path)
+    } else { fileSource = nil }
     self.origin = origin
     self.app = origin?.bundleIdentifier ?? ""
     self.vocab = vocab
@@ -323,8 +323,8 @@ private enum CapturePurpose {
       guard let skill = keys.skills[id], requireAccessibility() else { return }
       if skill.input != .text {
         let file = FinderSelection.capture(in: origin)
-        if skill.input == .imageCopy, case .file(let path, _) = file {
-          runImageSkill(skill, source: ImageSource(path: path))
+        if skill.processesCopy, case .file(let path, _) = file {
+          runCopySkill(skill, source: SkillFile(path: path))
         } else {
           runFileSkill(skill, file: file, in: origin)
         }
@@ -527,8 +527,8 @@ private enum CapturePurpose {
   }
 
   private func activate(_ skill: VoiceSkill, capture: Capture) {
-    if skill.input == .imageCopy, let source = capture.imageSource {
-      runImageSkill(skill, source: source)
+    if skill.processesCopy, let source = capture.fileSource {
+      runCopySkill(skill, source: source)
     } else if skill.input != .text, case .command(_, let file) = capture.purpose {
       runFileSkill(skill, file: file, in: capture.origin)
     } else if let selection = capture.selection {
@@ -539,12 +539,18 @@ private enum CapturePurpose {
     }
   }
 
-  private func runImageSkill(_ skill: VoiceSkill, source: ImageSource) {
+  private func runCopySkill(_ skill: VoiceSkill, source: SkillFile) {
     overlay.show(.processing(skill.name + " · 正在处理副本"))
     render {
-      guard let code = skill.imageScript else { throw VoiceError("请先编辑技能并生成图片脚本") }
-      let script = try ImageScript(code, instruction: skill.instruction)
-      let result = try await source.process(script)
+      let result: SkillFile.Result
+      if skill.input == .pythonCopy, let code = skill.pythonScript {
+        let script = try PythonScript(code, instruction: skill.instruction)
+        result = try await source.process(script)
+      } else if skill.input == .imageCopy, let code = skill.imageScript {
+        result = try await source.process(ImageScript(code, instruction: skill.instruction))
+      } else {
+        throw VoiceError("请先编辑技能并生成脚本")
+      }
       try Task.checkCancellation()
       self.working = nil
       self.scheduleIdle()

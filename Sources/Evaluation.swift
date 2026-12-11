@@ -214,7 +214,7 @@ enum SkillMatchingCheck {
       let source: String?
       let outputContains: [String]?
       let outputOmits: [String]?
-      let expectedScript: String?
+      let expectedFormat: String?
     }
     let skills: [Skill]
     let cases: [Scenario]
@@ -254,12 +254,19 @@ enum SkillMatchingCheck {
         "request": scenario.request, "transcript": request, "actual": actual,
         "expected": scenario.expected, "routing_ms": routingTime,
       ]
-      if passed, let expectedScript = scenario.expectedScript {
-        guard case .skills(let matches) = route, matches.count == 1, matches[0].input == .imageCopy
-        else { throw VoiceError("测试需要一个图片副本技能") }
-        let script = try await writer.makeImageScript(matches[0].instruction)
+      if passed, let expectedFormat = scenario.expectedFormat {
+        guard case .skills(let matches) = route, matches.count == 1, matches[0].input == .pythonCopy
+        else { throw VoiceError("测试需要一个 Python 技能") }
+        let script = try await writer.makePythonScript(matches[0].instruction)
         row["script"] = script.code
-        passed = script.code == expectedScript
+        passed = script.format.rawValue == expectedFormat
+        if let source = scenario.source {
+          let bytes = try await script.execute(on: Data(source.utf8))
+          let text = String(decoding: bytes, as: UTF8.self)
+          row["output"] = text
+          passed = passed && (scenario.outputContains ?? []).allSatisfy { text.contains($0) }
+            && (scenario.outputOmits ?? []).allSatisfy { !text.contains($0) }
+        }
       } else if passed, let source = scenario.source {
         let output: String
         switch route {
