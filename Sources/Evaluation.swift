@@ -276,8 +276,8 @@ enum SkillMatchingCheck {
         "expected": scenario.expected, "routing_ms": routingTime,
       ]
       if passed, let expectedFormat = scenario.expectedFormat {
-        guard case .skills(let matches) = route, matches.count == 1, matches[0].input == .pythonCopy
-        else { throw VoiceError("测试需要一个 Python 技能") }
+        guard case .skills(let matches) = route, matches.count == 1, matches[0].input == .file
+        else { throw VoiceError("测试需要一个文件技能") }
         let script = try await writer.makePythonScript(matches[0].instruction)
         row["script"] = script.code
         passed = script.format.rawValue == expectedFormat

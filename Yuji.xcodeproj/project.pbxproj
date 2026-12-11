@@ -39,6 +39,7 @@
 		7BEF1E2A46CE7A48C8BBA820 /* ArabicNumerals.swift in Sources */ = {isa = PBXBuildFile; fileRef = 66BEC8C3CD041234FAC5AA27 /* ArabicNumerals.swift */; };
 		8989333002C001EBC045B7C5 /* Language.swift in Sources */ = {isa = PBXBuildFile; fileRef = 024EA02D0C8212E19258A91B /* Language.swift */; };
 		89E9D3C8D4E4B9346065EB24 /* MenuBarIcon.svg in Resources */ = {isa = PBXBuildFile; fileRef = F596C070A1EA830500CB3D6F /* MenuBarIcon.svg */; };
+		999998FDDC39FB99954EA587 /* FileTaskPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = EDCB98460DFD412EA6A6BA36 /* FileTaskPanel.swift */; };
 		AC662A0DBF8DD7D58EFBE44D /* Personalization.swift in Sources */ = {isa = PBXBuildFile; fileRef = FED27649669A1E5E9412B3B1 /* Personalization.swift */; };
 		AD39A82B57AD376BEB6946D5 /* DictationRouter.swift in Sources */ = {isa = PBXBuildFile; fileRef = FDB2D9E3F671082CF9554A1E /* DictationRouter.swift */; };
 		AFAA4E8EF17D9F771A4F3C39 /* Session.swift in Sources */ = {isa = PBXBuildFile; fileRef = E76CCFDA19AEC8951D554B96 /* Session.swift */; };
@@ -100,6 +101,7 @@
 		C95E80CB217E2D7272C4236A /* Engine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Engine.swift; sourceTree = "<group>"; };
 		E2D10786253AB2677359A517 /* PythonSkill.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PythonSkill.swift; sourceTree = "<group>"; };
 		E76CCFDA19AEC8951D554B96 /* Session.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Session.swift; sourceTree = "<group>"; };
+		EDCB98460DFD412EA6A6BA36 /* FileTaskPanel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FileTaskPanel.swift; sourceTree = "<group>"; };
 		F2E2974DBA845784A7E3A9E8 /* ClipboardStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClipboardStore.swift; sourceTree = "<group>"; };
 		F596C070A1EA830500CB3D6F /* MenuBarIcon.svg */ = {isa = PBXFileReference; path = MenuBarIcon.svg; sourceTree = "<group>"; };
 		FB29F401142755B99AD7AF75 /* Spectrogram.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Spectrogram.swift; sourceTree = "<group>"; };
@@ -163,6 +165,7 @@
 				FDB2D9E3F671082CF9554A1E /* DictationRouter.swift */,
 				C95E80CB217E2D7272C4236A /* Engine.swift */,
 				8CBC9A9F1423D842B79BF9A5 /* Evaluation.swift */,
+				EDCB98460DFD412EA6A6BA36 /* FileTaskPanel.swift */,
 				4E619776FC8A2806EB4AEB63 /* Hotkeys.swift */,
 				6771E60A2073977BE473C244 /* ImageSkill.swift */,
 				00FDD5B5E05A590349E9E936 /* Interface.swift */,
@@ -315,6 +318,7 @@
 				AD39A82B57AD376BEB6946D5 /* DictationRouter.swift in Sources */,
 				3A6F8D288B64A6C68D2B1FBF /* Engine.swift in Sources */,
 				2E53A0D0A6089B4D28E03476 /* Evaluation.swift in Sources */,
+				999998FDDC39FB99954EA587 /* FileTaskPanel.swift in Sources */,
 				0CC236B27BDFC8AE356549F7 /* Hotkeys.swift in Sources */,
 				F005AB8A075E3C5C62189941 /* ImageSkill.swift in Sources */,
 				23B83F681F0353E5E802D846 /* Interface.swift in Sources */,

@@ -122,7 +122,7 @@ private func rect(_ e: AXUIElement) -> CGRect? {
 }
 
 enum FinderSelection {
-  case file(path: String, clipboardVersion: Int)
+  case file(path: String)
   case unavailable(String)
 
   // Query only the focused Finder view. A search field or a rename editor is still a text input.
@@ -130,7 +130,6 @@ enum FinderSelection {
     guard let app, app.bundleIdentifier == "com.apple.finder", AXIsProcessTrusted(),
       !IsSecureEventInputEnabled(), NSWorkspace.shared.frontmostApplication == app
     else { return nil }
-    let version = NSPasteboard.general.changeCount
     let root = AXUIElementCreateApplication(app.processIdentifier)
     AXUIElementSetMessagingTimeout(root, 0.15)
     guard let focus = elementAttr(root, kAXFocusedUIElementAttribute),
@@ -142,7 +141,7 @@ enum FinderSelection {
     guard let url = fileURL(in: items[0]), NSWorkspace.shared.frontmostApplication == app
     else { return .unavailable("无法获取文件路径，请重新选择") }
     guard !url.hasDirectoryPath else { return .unavailable("请选择文件，不能选择文件夹") }
-    return .file(path: url.path, clipboardVersion: version)
+    return .file(path: url.path)
   }
 
   // List rows expose the URL under a cell. The other views use a group with an image or text field.

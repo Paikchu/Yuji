@@ -33,7 +33,7 @@ struct PythonScript: Sendable {
       let format = Format(rawValue: String(first.dropFirst(header.count))),
       source.utf8.count <= 24_000, !source.contains("\0"),
       lines.contains(where: { $0.hasPrefix("def process(") })
-    else { throw VoiceError("未生成可用的 Python 脚本，请说明需要的输出格式") }
+    else { throw VoiceError("未能生成功能，请说明需要的输出格式") }
     self.format = format
     code = lines.joined(separator: "\n")
     byteLimit = Self.requestedBytes(in: instruction)
@@ -84,7 +84,7 @@ struct PythonScript: Sendable {
   func execute(on copy: Data) async throws -> Data {
     let data = try await PythonSandbox.run(code, input: copy)
     try Task.checkCancellation()
-    guard !data.isEmpty else { throw VoiceError("脚本没有返回内容，未保存文件") }
+    guard !data.isEmpty else { throw VoiceError("没有生成内容，未保存文件") }
     if let byteLimit, data.count >= byteLimit {
       throw VoiceError("结果未达到大小要求，未保存文件")
     }
@@ -95,13 +95,13 @@ struct PythonScript: Sendable {
         let props = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
         let w = props[kCGImagePropertyPixelWidth] as? Int, let h = props[kCGImagePropertyPixelHeight] as? Int,
         (1...16384).contains(w), (1...16384).contains(h), w * h <= 64_000_000
-      else { throw VoiceError("脚本返回的图片格式或尺寸有误，未保存文件") }
+      else { throw VoiceError("图片格式或尺寸有误，未保存文件") }
     } else {
       guard !data.contains(0), String(data: data, encoding: .utf8) != nil else {
-        throw VoiceError("脚本没有返回有效的 UTF-8 文字")
+        throw VoiceError("未能生成有效的 UTF-8 文字")
       }
       if format == .json, (try? JSONSerialization.jsonObject(with: data, options: [.fragmentsAllowed])) == nil {
-        throw VoiceError("脚本返回的 JSON 无效，未保存文件")
+        throw VoiceError("生成的 JSON 无效，未保存文件")
       }
     }
     return data
@@ -180,10 +180,10 @@ enum PythonSandbox {
     """
 
   private static func anonymousFile() throws -> FileHandle {
-    guard let file = tmpfile() else { throw VoiceError("无法准备脚本副本") }
+    guard let file = tmpfile() else { throw VoiceError("无法准备文件副本") }
     defer { fclose(file) }
     let fd = fcntl(fileno(file), F_DUPFD_CLOEXEC, 3)
-    guard fd >= 0 else { throw VoiceError("无法准备脚本副本") }
+    guard fd >= 0 else { throw VoiceError("无法准备文件副本") }
     return FileHandle(fileDescriptor: fd, closeOnDealloc: true)
   }
 
@@ -193,7 +193,7 @@ enum PythonSandbox {
       throw VoiceError("系统沙盒不可用，已停止运行")
     }
     guard available else {
-      throw VoiceError("内置 Python 环境不完整，请重新安装语记")
+      throw VoiceError("内置文件处理组件不完整，请重新安装语记")
     }
     let request = try anonymousFile()
     let response = try anonymousFile()
@@ -222,12 +222,12 @@ enum PythonSandbox {
     let deadline = ContinuousClock.now + .seconds(15)
     while child.isRunning {
       try Task.checkCancellation()
-      guard ContinuousClock.now < deadline else { throw VoiceError("脚本运行超时，已停止") }
+      guard ContinuousClock.now < deadline else { throw VoiceError("处理超时，已停止") }
       var usage = proc_taskinfo()
       let count = Int32(MemoryLayout<proc_taskinfo>.size)
       if proc_pidinfo(child.processIdentifier, PROC_PIDTASKINFO, 0, &usage, count) == count,
         usage.pti_resident_size > 768_000_000 {
-        throw VoiceError("脚本使用的内存过多，已停止")
+        throw VoiceError("处理时内存占用过高，已停止")
       }
       try await Task.sleep(for: .milliseconds(25))
     }
@@ -235,22 +235,22 @@ enum PythonSandbox {
     guard child.terminationReason == .exit, child.terminationStatus == 0 else {
       switch child.terminationStatus {
       case 70: throw VoiceError("沙盒检查失败，已停止运行")
-      case 71: throw VoiceError("Python 语法有误，请重新生成")
-      case 72: throw VoiceError("脚本应返回 32 MB 以内的文件内容")
-      default: throw VoiceError("脚本未能在沙盒内完成，未保存文件")
+      case 71: throw VoiceError("功能有误，请重新生成")
+      case 72: throw VoiceError("请将输出文件控制在 32 MB 以内")
+      default: throw VoiceError("文件处理失败，未保存文件")
       }
     }
     try response.seek(toOffset: 0)
     let result = try response.read(upToCount: outputLimit + 1) ?? Data()
     guard result.count <= outputLimit, input != nil || result == Data("OK".utf8) else {
-      throw VoiceError("脚本检查未通过")
+      throw VoiceError("功能验证未通过")
     }
     return result
   }
 }
 
 extension SkillFile {
-  func process(_ script: PythonScript) async throws -> Result {
-    try await export(suffix: script.format.rawValue) { try await script.execute(on: $0) }
+  func process(_ script: PythonScript, progress: Progress = { _ in }) async throws -> Result {
+    try await export(suffix: script.format.rawValue, progress: progress) { try await script.execute(on: $0) }
   }
 }

@@ -40,15 +40,15 @@ let now = { ProcessInfo.processInfo.systemUptime }
       if workspace.frontmostApplication?.bundleIdentifier == "com.apple.finder" { previous?.activate() }
     }
     let locked = try select([first]) {
-      if case .file(let path, _) = $0 { return path == (first as NSURL).fileReferenceURL()?.path }
+      if case .file(let path) = $0 { return path == (first as NSURL).fileReferenceURL()?.path }
       return false
     }
     _ = try select([second]) {
-      if case .file(let path, _) = $0 { return path == (second as NSURL).fileReferenceURL()?.path }
+      if case .file(let path) = $0 { return path == (second as NSURL).fileReferenceURL()?.path }
       return false
     }
-    guard case .file(let path, let originalVersion) = locked,
-      path == (first as NSURL).fileReferenceURL()?.path, version == originalVersion
+    guard case .file(let path) = locked,
+      path == (first as NSURL).fileReferenceURL()?.path, NSPasteboard.general.changeCount == version
     else { throw VoiceError("The first input changed after selecting the second file") }
     _ = try select([first, second]) {
       if case .unavailable(let message) = $0 { return message.contains("只选中一个") }

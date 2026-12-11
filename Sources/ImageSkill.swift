@@ -84,13 +84,17 @@ struct SkillFile: Sendable {
     let bytes: Int
   }
 
+  enum Stage: Int, CaseIterable, Sendable { case copying = 1, processing, saving }
+  typealias Progress = @MainActor @Sendable (Stage) -> Void
+
   // A nonisolated async function keeps the copy and image codecs off the UI actor.
-  func process(_ script: ImageScript) async throws -> Result {
-    try await export(suffix: "jpg") { try script.execute(on: $0) }
+  func process(_ script: ImageScript, progress: Progress = { _ in }) async throws -> Result {
+    try await export(suffix: "jpg", progress: progress) { try script.execute(on: $0) }
   }
 
-  func export(suffix: String, transform: (Data) async throws -> Data) async throws -> Result {
+  func export(suffix: String, progress: Progress, transform: (Data) async throws -> Data) async throws -> Result {
     try Task.checkCancellation()
+    await progress(.copying)
     guard let stamp else { throw VoiceError("请选择普通文件，不支持链接或文件夹") }
     guard stamp.size > 0, stamp.size <= 100_000_000 else { throw VoiceError("请选择 100 MB 以内的非空文件") }
     let folder = url.deletingLastPathComponent()
@@ -99,7 +103,10 @@ struct SkillFile: Sendable {
     defer { close(directory) }
     let copy = try readCopy(in: directory, expected: stamp)
     try Task.checkCancellation()
+    await progress(.processing)
     let result = try await transform(copy)
+    try Task.checkCancellation()
+    await progress(.saving)
     try Task.checkCancellation()
     let output = try saveNewFile(result, suffix: suffix, in: directory, expected: stamp)
     return Result(url: folder.appendingPathComponent(output, isDirectory: false), bytes: result.count)

@@ -25,7 +25,10 @@ struct VoiceError: LocalizedError {
       """
     let script = try PythonScript(code, instruction: "转大写并去重")
     try await script.checkSyntax()
-    let result = try await file.process(script)
+    var stages: [SkillFile.Stage] = []
+    let result = try await file.process(script) { stage in stages.append(stage) }
+    precondition(stages == [.copying, .processing, .saving])
+    print("PASS file task progress tracks copy, processing and save")
     let text = try String(contentsOf: result.url, encoding: .utf8)
     precondition(text == "ALICE\nBOB" && result.url.lastPathComponent == "姓名 #1 - 处理后.txt")
     let again = try await file.process(script)

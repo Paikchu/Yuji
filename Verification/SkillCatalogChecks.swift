@@ -2,7 +2,7 @@ import Foundation
 
 // Run with: swiftc Sources/{Shortcut,VoiceSkills}.swift Verification/SkillCatalogChecks.swift -o /tmp/yuji-skill-check && /tmp/yuji-skill-check
 @main struct SkillCatalogChecks {
-  @MainActor static func main() throws {
+  @MainActor static func main() async throws {
     let legacy = Data("""
       [{"id":"11111111-1111-1111-1111-111111111111",
         "name":"旧技能","instruction":"legacy instructions","phrases":["不再匹配的别名"],
@@ -25,30 +25,52 @@ import Foundation
     store.save(mixedCase)
     let restored = SkillStore(defaults: defaults).skills
     precondition(restored == [old, translation, mixedCase])
-    var pathSkill = old
-    pathSkill.input = .finderPath
-    store.save(pathSkill)
-    precondition(SkillStore(defaults: defaults).skills == [pathSkill, translation, mixedCase])
-    pathSkill.input = .text
-    store.save(pathSkill)
-    precondition(SkillStore(defaults: defaults).skills == restored)
-    var photo = VoiceSkill.imageExample
-    precondition(photo.input == .pythonCopy && photo.processesCopy)
-    photo.pythonScript = "# output: jpg\ndef process(data):\n    return data"
-    store.save(photo)
-    let reloaded = SkillStore(defaults: defaults).skills
-    precondition(reloaded == restored + [photo])
-    precondition(SkillRoute.exact("图片处理", in: reloaded) == .skills([photo]))
+    for previous in ["finderPath", "pythonCopy", "imageCopy"] {
+      var json = try JSONSerialization.jsonObject(with: legacy) as! [[String: Any]]
+      json[0]["savedInput"] = previous
+      if previous == "pythonCopy" { json[0]["pythonScript"] = "existing" }
+      if previous == "imageCopy" { json[0]["imageScript"] = "jpeg(80)" }
+      let migrated = try JSONDecoder().decode([VoiceSkill].self, from: JSONSerialization.data(withJSONObject: json))[0]
+      precondition(migrated.input == .file && migrated.needsGeneration == (previous == "finderPath"))
+      precondition(migrated.shortcut == old.shortcut)
+    }
+
+    var photo = VoiceSkill(name: "图片处理", instruction: "压缩到 150 KB")
+    photo.input = .file
+    let code = "# output: jpg\ndef process(data):\n    return data"
+    func waitForBuild() async throws {
+      for _ in 0..<200 {
+        if store.preparations[photo.id]?.failed != false { return }
+        try await Task.sleep(for: .milliseconds(5))
+      }
+      fatalError("Skill build did not finish")
+    }
+    store.prepare(photo) { _ in code }
+    precondition(store[photo.id] == nil && store.editorSkills.last == photo)
+    try await waitForBuild()
+    let ready = SkillStore(defaults: defaults)[photo.id]!
+    precondition(ready.input == .file && ready.pythonScript == code && !ready.needsGeneration)
+    precondition(SkillRoute.exact("图片处理", in: store.skills) == .skills([ready]))
+    photo = ready
     photo.instruction = "压缩到 80 KB"
-    precondition(photo.pythonScript == nil)
-    photo.pythonScript = "# output: txt\ndef process(data):\n    return data"
-    photo.input = .finderPath
-    precondition(photo.pythonScript == nil && !photo.processesCopy)
-    photo.input = .imageCopy
-    photo.imageScript = "jpeg(80)"
-    store.save(photo)
-    precondition(SkillStore(defaults: defaults)[photo.id]?.imageScript == "jpeg(80)")
+    precondition(photo.needsGeneration)
+    store.prepare(photo) { _ in throw CocoaError(.fileReadUnknown) }
+    try await waitForBuild()
+    precondition(store.preparations[photo.id]?.failed == true && store[photo.id] == ready)
+    store.prepare(photo) { _ in
+      try? await Task.sleep(for: .milliseconds(60))
+      return "stale"
+    }
+    await Task.yield()
+    store.prepare(photo) { _ in "new" }
+    try await waitForBuild()
+    try await Task.sleep(for: .milliseconds(90))
+    precondition(store[photo.id]?.pythonScript == "new")
+    store.prepare(photo) { _ in "cancelled" }
     store.delete(photo.id)
+    await Task.yield()
+    precondition(store[photo.id] == nil && store.preparations.isEmpty)
+    print("PASS background auto-save, retry, cancellation, legacy file inputs and no early activation")
     for input in ["转为英文", "请用「转为英文」！", "帮我用转为英文", "使用转为英文技能"] {
       precondition(SkillRoute.exact(input, in: restored) == .skills([translation]), input)
     }

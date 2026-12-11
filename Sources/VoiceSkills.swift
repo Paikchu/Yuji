@@ -2,7 +2,7 @@ import Foundation
 import Combine
 
 struct VoiceSkill: Codable, Equatable, Identifiable {
-  enum Input: String, Codable { case text, finderPath, imageCopy, pythonCopy }
+  enum Input: String, Codable { case text, file }
 
   var id = UUID()
   var name = ""
@@ -16,18 +16,29 @@ struct VoiceSkill: Codable, Equatable, Identifiable {
   }
   var imageScript: String?
   var pythonScript: String?
-  var processesCopy: Bool { input == .imageCopy || input == .pythonCopy }
   var shortcut: Shortcut?
-  // Older catalogs have no input setting. Keep their text and dictation behavior.
-  private var savedInput: Input?
+  // Earlier versions stored three file modes. Never give a former path-only skill
+  // access to contents until the user explicitly generates its file operation.
+  private var savedInput: String?
   var input: Input {
-    get { savedInput ?? .text }
+    get {
+      switch savedInput {
+      case "finderPath", "imageCopy", "pythonCopy", "file": .file
+      default: .text
+      }
+    }
     set {
-      if newValue != .imageCopy { imageScript = nil }
-      if newValue != .pythonCopy { pythonScript = nil }
-      savedInput = newValue == .text ? nil : newValue
+      if newValue == .text {
+        imageScript = nil
+        pythonScript = nil
+        savedInput = nil
+      } else {
+        savedInput = imageScript == nil ? "pythonCopy" : "imageCopy"
+      }
     }
   }
+  var needsGeneration: Bool { input == .file && pythonScript == nil && imageScript == nil }
+
   // Preserve existing data and downgrade compatibility; never expose or route on it.
   private var phrases: [String]? = []
 
@@ -35,16 +46,16 @@ struct VoiceSkill: Codable, Equatable, Identifiable {
     self.name = name
     self.instruction = instruction
   }
-
-  static var imageExample: Self {
-    var skill = Self(name: "图片处理", instruction: "将图片压缩到 150 KB 以下，格式转为 JPG。")
-    skill.input = .pythonCopy
-    return skill
-  }
 }
 
 @MainActor final class SkillStore: ObservableObject {
   @Published private(set) var skills: [VoiceSkill]
+  struct Preparation {
+    let draft: VoiceSkill
+    var failed = false
+  }
+  @Published private(set) var preparations: [UUID: Preparation] = [:]
+  private var jobs: [UUID: Task<Void, Never>] = [:]
   private let defaults: UserDefaults
   private let key = "voiceSkills"
 
@@ -57,6 +68,42 @@ struct VoiceSkill: Codable, Equatable, Identifiable {
 
   subscript(id: UUID) -> VoiceSkill? { skills.first { $0.id == id } }
 
+  // Unfinished drafts stay out of the active shortcut and voice catalogs.
+  var editorSkills: [VoiceSkill] {
+    skills.map { preparations[$0.id]?.draft ?? $0 } +
+      preparations.values.compactMap { self[$0.draft.id] == nil ? $0.draft : nil }
+  }
+
+  func prepare(_ draft: VoiceSkill, using generate: @escaping (String) async throws -> String) {
+    let id = draft.id
+    discardPreparation(id)
+    preparations[id] = Preparation(draft: draft)
+    jobs[id] = Task { [weak self] in
+      do {
+        try Task.checkCancellation()
+        let code = try await generate(draft.instruction)
+        guard let self, !Task.isCancelled else { return }
+        var ready = draft
+        ready.input = .file
+        ready.pythonScript = code
+        ready.imageScript = nil
+        if let current = self[id] { ready.shortcut = current.shortcut }
+        self.save(ready)
+        self.jobs[id] = nil
+        self.preparations[id] = nil
+      } catch {
+        guard let self, !Task.isCancelled else { return }
+        self.jobs[id] = nil
+        self.preparations[id]?.failed = true
+      }
+    }
+  }
+
+  func discardPreparation(_ id: UUID) {
+    jobs.removeValue(forKey: id)?.cancel()
+    preparations[id] = nil
+  }
+
   func save(_ skill: VoiceSkill) {
     var next = skills
     if let index = next.firstIndex(where: { $0.id == skill.id }) {
@@ -67,7 +114,10 @@ struct VoiceSkill: Codable, Equatable, Identifiable {
     update(next)
   }
 
-  func delete(_ id: UUID) { update(skills.filter { $0.id != id }) }
+  func delete(_ id: UUID) {
+    discardPreparation(id)
+    update(skills.filter { $0.id != id })
+  }
 
   private func update(_ next: [VoiceSkill]) {
     defaults.set(try! JSONEncoder().encode(next), forKey: key)
