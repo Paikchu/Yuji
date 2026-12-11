@@ -36,7 +36,19 @@ COMMANDS = [
     ("skillNoHints", "转为英文", "周五见。", "转为英文", "周五见。"),
     ("selectionFirst", "请帮我把这段文字译成英语", "周五见。", "转为英文", "周五见。"),
 ]
+# Keep these sentences byte-for-byte, including aspect, uncertainty and intentional repetition.
+UNCHANGED = {
+    "negative": "请不要迟到。",
+    "recipient": "张三把合同发给李四。",
+    "shortSentences": "请不要迟到。张三把合同发给李四。",
+    "emphasis": "这个事情非常非常重要。",
+    "uncertainty": "我觉得这个事情吧，可能还得再考虑一下。",
+    "literalTask": "帮我分析一下苹果公司的商业模式。",
+}
 DICTATIONS = [
+    *((tag, raw, None, None, None) for tag, raw in UNCHANGED.items()),
+    ("falseStart", "我觉得，我觉得这个方案还不错。", None, None, None),
+    ("bareHour", "我们明天下午三点开会，不对，四点。", None, None, None),
     ("literalSkillName", "转为英文", "周五见。", None, None),
     ("literalRequest", "帮我把明天见翻成英语。", "周五见。", None, None),
     ("literalEdit", "删掉第二句。", "不要动这段文字。", None, None),
@@ -82,6 +94,12 @@ def main():
         ok = (result["tag"] == tag and result["raw"] == raw and result.get("skill") == skill
               and result["dictation_route"] == route and result.get("material") == material
               and bool(text.strip()) == (route not in ("awaiting_material", "needs_selection")))
+        if tag in UNCHANGED:
+            ok &= text == raw
+        if tag == "falseStart":
+            ok &= text == "我觉得这个方案还不错。"
+        if tag == "bareHour":
+            ok &= text == "我们明天下午4点开会。"
         if tag.startswith("literal"):
             ok &= text.strip("。！？.!? ") == raw.strip("。！？.!? ")
         if tag in ("notACommand", "unrelated"):

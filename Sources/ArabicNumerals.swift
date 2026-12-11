@@ -117,6 +117,7 @@ enum ArabicNumerals {
       }
       return replacing(m, groups)
     }
+    var previousClockEnd: Int?
     process(clock) { m in
       guard let raw = group(m, "hour"), let hour = converted(raw), (0...23).contains(Int(hour) ?? -1) else { return nil }
       var groups = [("hour", hour)]
@@ -128,10 +129,19 @@ enum ArabicNumerals {
         let prefix = original.substring(to: m.range.location)
         let suffix = original.substring(from: NSMaxRange(m.range))
         let hasTimeUnit = ["钟", "分"].contains { original.substring(with: m.range).hasSuffix($0) }
-        guard hasTimeUnit || prefix.range(of: #"(?:从|在|到|约|定于|时间是|改成|改为)$"#, options: .regularExpression) != nil
+        // A bare replacement hour inherits its time context from the preceding clock.
+        // Normalize both so the fidelity check can verify the final value.
+        let restatedHour = previousClockEnd.map { end in
+          let gap = original.substring(with: NSRange(location: end, length: m.range.location - end))
+          return gap.range(of: #"^[^，,。！？.!?\n]*[，,。]\s*(?:不对|(?:我)?说错了)[，,]?\s*$"#,
+            options: .regularExpression) != nil
+            && suffix.range(of: #"^\s*(?:[，,。！？.!?]|$)"#, options: .regularExpression) != nil
+        } ?? false
+        guard hasTimeUnit || restatedHour || prefix.range(of: #"(?:从|在|到|约|定于|时间是|改成|改为)$"#, options: .regularExpression) != nil
           || suffix.range(of: #"^(?:开会|见面|集合|出发|到达|截止|交付|开始|结束)"#, options: .regularExpression) != nil
         else { return nil }
       }
+      previousClockEnd = NSMaxRange(m.range)
       return replacing(m, groups)
     }
     process(labeledValue) { m in

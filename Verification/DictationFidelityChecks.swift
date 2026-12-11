@@ -51,6 +51,7 @@ struct DictationFidelityChecks {
         "Call Plaid after lunch."),
     ]
     let keep = [
+      ("我们明天下午3点开会，不对，4点。", "我们明天下午5点开会。"),
       ("今天发给王总，明早确认。", "今天发给李总，明早确认。"),
       ("出发前记得带上 5 公斤的行李。", "出发前记得带上 5 公里的行李。"),
       ("这块布怎么固定？用 velcro。", "这块布用 velcro 固定。"),
