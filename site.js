@@ -74,7 +74,7 @@ function createRibbons(canvas) {
     }
   }
   resize();
-  new ResizeObserver(resize).observe(canvas);
+  new ResizeObserver(resize).observe(canvas.parentElement);
   return draw;
 }
 
@@ -162,7 +162,6 @@ function createVoiceMeter(canvas) {
 
 function createVoiceDemo(motion) {
   const show = document.querySelector(".voice-show");
-  const player = show.querySelector(".play-control");
   const choices = show.querySelector(".modes");
   const modes = [...choices.querySelectorAll("button")];
   const examples = [...show.querySelectorAll(".example")];
@@ -176,7 +175,6 @@ function createVoiceDemo(motion) {
   let last;
   let frame;
   let inView = false;
-  let paused = false;
   let completed = false;
   let automatic = true;
 
@@ -208,20 +206,14 @@ function createVoiceDemo(motion) {
   function sync() {
     cancelAnimationFrame(frame);
     last = undefined;
-    if (completed && document.activeElement === player) {
-      modes[mode].focus({ preventScroll: true });
-    }
-    player.hidden = motion.matches || completed;
-    const running = !paused && !completed && !motion.matches && inView && !document.hidden;
+    const running = !completed && !motion.matches && inView && !document.hidden;
     show.toggleAttribute("data-running", running);
     show.toggleAttribute("data-complete", completed);
-    player.setAttribute("aria-label", paused ? "继续演示" : "暂停演示");
-    player.querySelector("use").setAttribute("href", paused ? "#i-play" : "#i-pause");
     paint();
     if (running) frame = requestAnimationFrame(tick);
   }
 
-  // The visible progress line is also the playback clock, including pause and slow motion.
+  // The progress line controls the sequence, including time spent offscreen.
   choices.addEventListener("animationend", event => {
     if (event.animationName !== "sample-progress" || event.target !== modes[mode]) return;
     if (automatic && mode < modes.length - 1) {
@@ -254,13 +246,11 @@ function createVoiceDemo(motion) {
       automatic = false;
       select(index);
       completed = false;
-      paused = false;
       sync();
     });
   });
   function endInput(cancel) {
     automatic = false;
-    paused = false;
     completed = true;
     cancelled.hidden = !cancel;
     sync();
@@ -268,10 +258,6 @@ function createVoiceDemo(motion) {
 
   recorder.querySelector(".cancel-input").addEventListener("click", () => endInput(true));
   recorder.querySelector(".finish-input").addEventListener("click", () => endInput(false));
-  player.addEventListener("click", () => {
-    paused = !paused;
-    sync();
-  });
   choices.hidden = false;
   select(0);
   sync();
@@ -282,7 +268,6 @@ function createVoiceDemo(motion) {
   motion.addEventListener("change", () => {
     // Restoring motion recreates the CSS timelines at the beginning of the example.
     cancelled.hidden = true;
-    paused = false;
     completed = false;
     sync();
   });
@@ -291,6 +276,8 @@ function createVoiceDemo(motion) {
 
 (() => {
   if (!("IntersectionObserver" in window) || !("ResizeObserver" in window)) return;
+  // Without the layout rules the canvas would size itself from its own pixel buffer.
+  if (getComputedStyle(document.querySelector(".ribbons")).position !== "absolute") return;
 
   const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
   const chapters = [...document.querySelectorAll(".chapter")];

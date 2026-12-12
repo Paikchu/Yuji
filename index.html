@@ -10,9 +10,15 @@
       content="在 Mac 上离线听写、翻译和改写。语记把你说的话写到光标处，还支持个人词典、自定义技能和剪贴板历史。"
     />
     <link rel="canonical" href="https://podstrat.github.io/Yuji/" />
-    <link rel="icon" href="assets/icon.svg?v=1.0.23" type="image/svg+xml" />
-    <link rel="stylesheet" href="site.css" />
-    <script defer src="site.js"></script>
+    <!-- Keep text and downloads usable while the full layout is unavailable. -->
+    <style>
+      .symbols, .voice-show, .scene, .step-list { display: none; }
+      .icon { width: 1em; height: 1em; fill: none; stroke: currentColor; }
+    </style>
+    <!-- Asset URLs use the first 12 hex digits of each file's SHA-256. -->
+    <link rel="icon" href="assets/icon.svg?v=4ad1e46e4196" type="image/svg+xml" />
+    <link rel="stylesheet" href="site.css?v=3ad38b7d8185" />
+    <script defer src="site.js?v=969cdcd616db"></script>
   </head>
   <body id="top">
     <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -64,8 +70,6 @@
         <rect x="2" y="5" width="20" height="14" rx="3" />
         <path d="M6 10h1m4 0h1m4 0h1M7 14h10" />
       </symbol>
-      <symbol viewBox="0 0 24 24" id="i-pause"><path d="M8 6v12m8-12v12" stroke-width="3.5"/></symbol>
-      <symbol viewBox="0 0 24 24" id="i-play"><path fill="currentColor" d="M7 5v14l11-7Z"/></symbol>
       <symbol viewBox="0 0 24 24" id="i-offline">
         <path d="m3 3 18 18M2 9a16 16 0 0 1 5-3m4-1a16 16 0 0 1 11 4M5 13a11 11 0 0 1 5-2m6 0 3 2M9 17a5 5 0 0 1 6 0M12 20h.01"/>
       </symbol>
@@ -74,7 +78,7 @@
     <div class="mast">
       <header class="wrap topbar">
         <a class="brand" href="#top" aria-label="语记 Yuji，回到顶部"
-          ><img src="assets/icon.svg?v=1.0.23#svg-bg" width="35" height="35" alt="" /><strong>语记</strong
+          ><img src="assets/icon.svg?v=4ad1e46e4196#svg-bg" width="35" height="35" alt="" /><strong>语记</strong
           ><span>Yuji</span></a
         >
         <nav aria-label="主导航">
@@ -159,17 +163,12 @@
             </div>
             <p class="cancelled" role="status" hidden>已取消本次输入</p>
           </div>
-          <div class="demo-toolbar">
-            <div class="modes" role="group" aria-label="切换演示" hidden>
-              <button type="button" aria-pressed="true">听写</button>
-              <button type="button" aria-pressed="false">翻译</button>
-              <button type="button" aria-pressed="false">改写</button>
-              <button type="button" aria-pressed="false">技能</button>
-              <button type="button" aria-pressed="false">剪贴板</button>
-            </div>
-            <button type="button" class="play-control" aria-label="暂停演示" hidden>
-              <svg class="icon" aria-hidden="true"><use href="#i-pause"/></svg>
-            </button>
+          <div class="modes" role="group" aria-label="切换演示" hidden>
+            <button type="button" aria-pressed="true">听写</button>
+            <button type="button" aria-pressed="false">翻译</button>
+            <button type="button" aria-pressed="false">改写</button>
+            <button type="button" aria-pressed="false">技能</button>
+            <button type="button" aria-pressed="false">剪贴板</button>
           </div>
         </div>
       </section>
@@ -805,7 +804,7 @@
     <footer>
       <div class="wrap footer-inner">
         <a class="brand" href="#top" aria-label="语记 Yuji，回到顶部"
-          ><img src="assets/icon.svg?v=1.0.23#svg-bg" width="35" height="35" alt="" /><strong>语记</strong
+          ><img src="assets/icon.svg?v=4ad1e46e4196#svg-bg" width="35" height="35" alt="" /><strong>语记</strong
           ><span>Yuji</span></a
         >
         <div>
