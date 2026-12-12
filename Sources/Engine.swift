@@ -104,12 +104,19 @@ private final class WriterSystemPrefixes: @unchecked Sendable {
       seeds.removeAll()
     }
     func input(_ user: String) async throws -> LMInput {
-      try await context.processor.prepare(input: UserInput(chat: [.system(instructions), .user(user)]))
+      try await context.processor.prepare(
+        input: UserInput(
+          chat: [.system(instructions), .user(user)],
+          additionalContext: Writer.chatContext))
     }
     var cache = context.model.newCache(parameters: parameters)
-    guard context.model is Qwen3Model, cache.allSatisfy({ $0 is KVCacheSimple }) else {
-      return try await ChatSession(context, instructions: instructions, generateParameters: parameters)
-        .respond(to: text)
+    guard context.model is Qwen3Model || context.model is Qwen3MoEModel || context.model is Qwen2Model,
+      cache.allSatisfy({ $0 is KVCacheSimple })
+    else {
+      return try await ChatSession(
+        context, instructions: instructions, generateParameters: parameters,
+        additionalContext: Writer.chatContext
+      ).respond(to: text)
     }
     let full = try await input(text)
     if seeds[instructions] == nil {
@@ -176,12 +183,24 @@ actor Writer {
     GPU.clearCache()
   }
 
+  static let chatContext: [String: any Sendable] = ["enable_thinking": false]
+
+  private static let thinkingBlock = try! NSRegularExpression(
+    pattern: #"\A\s*<think>[\s\S]*?</think>\s*"#)
+
+  static func cleanOutput(_ raw: String) -> String {
+    let range = NSRange(raw.startIndex..., in: raw)
+    let stripped = thinkingBlock.stringByReplacingMatches(
+      in: raw, range: range, withTemplate: "")
+    return stripped.trimmingCharacters(in: .whitespacesAndNewlines)
+  }
+
   private func complete(
     _ text: String, _ instructions: String, maxTokens: Int? = nil, fixedSystemPrompt: Bool = false
   ) async throws -> String {
     try await MLXExecutor.shared.run {
       let model = try await self.container()
-      let parameters = GenerateParameters(maxTokens: maxTokens ?? min(8192, max(128, text.utf8.count * 2)), temperature: 0)
+      let parameters = GenerateParameters(maxTokens: maxTokens ?? min(8192, max(512, text.utf8.count * 2)), temperature: 0)
       let response: String
       if fixedSystemPrompt {
         let store = await self.fixedSystemPrefixes
@@ -190,10 +209,12 @@ actor Writer {
             context: context, parameters: parameters)
         }
       } else {
-        response = try await ChatSession(model, instructions: instructions, generateParameters: parameters)
-          .respond(to: text)
+        response = try await ChatSession(
+          model, instructions: instructions, generateParameters: parameters,
+          additionalContext: Self.chatContext
+        ).respond(to: text)
       }
-      let output = response.trimmingCharacters(in: .whitespacesAndNewlines)
+      let output = Self.cleanOutput(response)
       try Task.checkCancellation()
       guard !output.isEmpty else { throw VoiceError("没有生成文字，请重试。") }
       return output
@@ -360,7 +381,7 @@ actor Writer {
     }
     var feedback = ""
     for attempt in 0...1 {
-      let code = try await complete(request + feedback, prompt, maxTokens: 1600)
+      let code = try await complete(request + feedback, prompt, maxTokens: 2400)
       try Task.checkCancellation()
       do {
         let script = try PythonScript(code, instruction: instruction)
@@ -386,7 +407,7 @@ actor Writer {
 
       Saved skill:
       \(skill.instruction)
-      """, maxTokens: min(8192, max(512, (source.utf8.count + skill.instruction.utf8.count) * 2)))
+      """, maxTokens: min(8192, max(2048, (source.utf8.count + skill.instruction.utf8.count) * 2)))
     let text = SkillOutput.text(draft, source: source, instruction: skill.instruction)
     guard !text.isEmpty else { throw VoiceError("没有生成文字，请重试。") }
     return text

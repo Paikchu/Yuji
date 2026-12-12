@@ -449,13 +449,225 @@ enum PipelineCheck {
       for: .speech, in: [m17b, m06b], physicalBytes: 16 * 1024 * 1024 * 1024)
     try check(rec16?.id == m06b.id, "16 GiB should recommend 0.6B")
 
+    let catalog = try ModelLibrary.defaults()
+    for entry in catalog { try entry.validate() }
+    try check(Set(catalog.map(\.id)).count == catalog.count, "Bundled ModelCatalog has duplicate IDs")
+    let speechPresets = catalog.filter { $0.role == .speech }
+    let writerPresets = catalog.filter { $0.role == .writer }
+    try check(speechPresets.count == 2, "Expected 2 unchanged Speech presets")
+    try check(writerPresets.count >= 10, "Expected expanded Writer download presets")
+    try check(writerPresets.contains { $0.category == "code" }, "Expected code-focused Writer presets")
+    try check(writerPresets.contains { $0.category == "analysis" }, "Expected analysis-focused Writer presets")
+    let memTiers = Set(writerPresets.compactMap(\.recommendedMemoryGB))
+    try check(memTiers.isSuperset(of: [16, 24, 32, 48, 64]), "Expected Writer presets covering 16-64 GB tiers")
+
+    let recWriter = ModelLibrary.recommendedDefault(for: .writer, in: catalog, physicalBytes: 64 * 1024 * 1024 * 1024)
+    try check(recWriter?.id == m4b.id, "Default initial Writer should remain Qwen3-4B-Instruct-2507-4bit")
+
+    var renamedM4b = m4b
+    renamedM4b.name = "My Custom 4B Label"
+    var backfillIDs = Set<String>()
+    let backfilled = ModelLibrary.mergeCatalog(existing: [m06b, renamedM4b], builtIn: catalog, mergedIDs: &backfillIDs)
+    try check(backfilled.changed, "Expected mergeCatalog to backfill metadata and add new presets")
+    let preserved = backfilled.entries.first { $0.id == m4b.id }
+    try check(preserved?.name == "My Custom 4B Label", "Expected user-customized name to be preserved")
+    try check(preserved?.downloadBytes != nil && preserved?.recommendedMemoryGB == 16, "Expected metadata backfill")
+
+    let gib = 1024 * 1024 * 1024
+    if let m14b = writerPresets.first(where: { $0.repository == "mlx-community/Qwen3-14B-4bit" }),
+       let m30b = writerPresets.first(where: { $0.repository == "mlx-community/Qwen3-30B-A3B-Instruct-2507-4bit" }),
+       let m30b8 = writerPresets.first(where: { $0.repository == "mlx-community/Qwen3-Coder-30B-A3B-Instruct-8bit" })
+    {
+      try check(ModelLibrary.memoryFit(for: m14b, physicalBytes: 24 * gib) == .recommended, "14B should be recommended on 24 GB")
+      try check(ModelLibrary.memoryFit(for: m30b, physicalBytes: 24 * gib) == .tight, "30B 4bit should be tight on 24 GB")
+      try check(ModelLibrary.memoryFit(for: m30b, physicalBytes: 32 * gib) == .recommended, "30B 4bit should be recommended on 32 GB")
+      try check(ModelLibrary.memoryFit(for: m30b8, physicalBytes: 64 * gib) == .recommended, "30B 8bit should be recommended on 64 GB")
+    } else {
+      throw VoiceError("PipelineCheck failed: missing expected Writer presets in ModelCatalog")
+    }
+
+    let tmpDir = FileManager.default.temporaryDirectory.appendingPathComponent("yuji-cfg-\(UUID().uuidString)")
+    try FileManager.default.createDirectory(at: tmpDir, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: tmpDir) }
+    for accepted in ["qwen3", "qwen3_moe", "qwen2", "llama", "gemma3_text"] {
+      try Data("{\"model_type\":\"\(accepted)\"}".utf8).write(to: tmpDir.appendingPathComponent("config.json"))
+      try ModelRole.writer.checkConfig(in: tmpDir)
+    }
+    for rejected in [
+      "{\"model_type\":\"qwen3_asr\"}",
+      "{\"model_type\":\"qwen3_vl\"}",
+      "{\"model_type\":\"gemma3\",\"vision_config\":{}}",
+    ] {
+      try Data(rejected.utf8).write(to: tmpDir.appendingPathComponent("config.json"))
+      var failed = false
+      do { try ModelRole.writer.checkConfig(in: tmpDir) } catch { failed = true }
+      try check(failed, "Expected Writer checkConfig to reject \(rejected)")
+    }
+
+    try check(Writer.cleanOutput("<think>\nstep 1\n</think>\n\nOK") == "OK", "Expected leading think block stripped")
+    try check(Writer.cleanOutput("<think>\n\n</think>\n\n结果") == "结果", "Expected empty think block stripped")
+    try check(Writer.cleanOutput("保留中间的 <think> 标签") == "保留中间的 <think> 标签", "Expected mid-text tag preserved")
+
+    let profile24 = MemoryProfile.current(physicalBytes: 24 * gib)
+    let profile64 = MemoryProfile.current(physicalBytes: 64 * gib)
+    try check(profile24.shouldEagerWarmWriter(modelBytes: 8_300_000_000), "8.3 GB Writer should eager-warm on 24 GB")
+    try check(!profile24.shouldEagerWarmWriter(modelBytes: 17_200_000_000), "17.2 GB Writer should lazy-load on 24 GB")
+    try check(profile64.cacheLimitBytes >= 256 * 1024 * 1024, "64 GB profile should expand MLX cache limit")
+
+    try checkModelDeletionAndCleanup(large: m17b, small: m06b, writer: m4b)
+
     let result = [
       "pipelineChecks": true,
+      "writerPresets": writerPresets.count,
       "memoryProfileMB": MemoryProfile.shared.cacheLimitBytes / (1024 * 1024),
       "eagerWarmWriter": MemoryProfile.shared.eagerWarmWriter,
     ] as [String: Any]
     let data = try JSONSerialization.data(withJSONObject: result, options: [.sortedKeys])
     FileHandle.standardOutput.write(data + Data([10]))
+  }
+
+  private static func checkModelDeletionAndCleanup(
+    large: LibraryModel, small: LibraryModel, writer: LibraryModel
+  ) throws {
+    let fm = FileManager.default
+    let work = fm.temporaryDirectory.appendingPathComponent("yuji-cleanup-\(UUID().uuidString)")
+    defer { try? fm.removeItem(at: work) }
+    let library = work.appendingPathComponent("Models", isDirectory: true)
+    let downloads = library.appendingPathComponent(".downloads", isDirectory: true)
+    let sets = work.appendingPathComponent("ModelSets", isDirectory: true)
+    let currentSet = sets.appendingPathComponent(String(repeating: "a", count: 64), isDirectory: true)
+    let bundled = work.appendingPathComponent("FakeApp/Resources/Models", isDirectory: true)
+    let originalImport = work.appendingPathComponent("UserImports/Writer", isDirectory: true)
+    let selectionFile = work.appendingPathComponent("selected-models.json")
+    let catalogFile = work.appendingPathComponent("models.json")
+
+    let customWriter = LibraryModel(
+      name: "Custom-14B", role: .writer, repository: "fixture/custom-14b",
+      revision: String(repeating: "b", count: 40))
+    let importedWriter = LibraryModel(name: "Imported-Writer", role: .writer, folder: originalImport.path)
+    let defaults = [large, small, writer]
+    let entries = [large, small, writer, customWriter, importedWriter]
+
+    try fm.createDirectory(at: downloads, withIntermediateDirectories: true)
+    try fm.createDirectory(at: originalImport, withIntermediateDirectories: true)
+    try Data("orig".utf8).write(to: originalImport.appendingPathComponent("model.safetensors"))
+    let catalogEncoder = JSONEncoder()
+    try catalogEncoder.encode(entries).write(to: catalogFile)
+
+    // 1. Hard-linked legacy cache reclamation: unique blob must be freed, shared blob preserved.
+    let sharedBlob = downloads.appendingPathComponent(String(repeating: "1", count: 64))
+    let uniqueBlob = downloads.appendingPathComponent(String(repeating: "2", count: 64))
+    let orphanPart = downloads.appendingPathComponent(String(repeating: "3", count: 64) + ".part")
+    try Data(repeating: 65, count: 4096).write(to: sharedBlob)
+    try Data(repeating: 66, count: 8192).write(to: uniqueBlob)
+    try Data(repeating: 67, count: 2048).write(to: orphanPart)
+
+    let customDir = library.appendingPathComponent(customWriter.id, isDirectory: true)
+    let largeDir = library.appendingPathComponent(large.id, isDirectory: true)
+    let importedDir = library.appendingPathComponent(importedWriter.id, isDirectory: true)
+    for dir in [customDir, largeDir, importedDir] {
+      try fm.createDirectory(at: dir, withIntermediateDirectories: true)
+      try Data("{}".utf8).write(to: dir.appendingPathComponent("config.json"))
+    }
+    try fm.linkItem(at: sharedBlob, to: customDir.appendingPathComponent("tokenizer.json"))
+    try fm.linkItem(at: sharedBlob, to: largeDir.appendingPathComponent("tokenizer.json"))
+    try fm.linkItem(at: uniqueBlob, to: customDir.appendingPathComponent("model.safetensors"))
+    try Data(repeating: 68, count: 1024).write(to: largeDir.appendingPathComponent("model.safetensors"))
+    try Data("{}".utf8).write(to: importedDir.appendingPathComponent("tokenizer.json"))
+    try Data(repeating: 69, count: 1024).write(to: importedDir.appendingPathComponent("model.safetensors"))
+
+    // Seed legacy ModelSets (both Speech and Writer) and a stale .install-* staging folder.
+    for role in ["Speech", "Writer"] {
+      let dir = currentSet.appendingPathComponent(role, isDirectory: true)
+      try fm.createDirectory(at: dir, withIntermediateDirectories: true)
+      for file in ["config.json", "tokenizer.json", "model.safetensors"] {
+        try Data("legacy".utf8).write(to: dir.appendingPathComponent(file))
+      }
+    }
+    let staleStage = library.appendingPathComponent(".install-stale", isDirectory: true)
+    try fm.createDirectory(at: staleStage, withIntermediateDirectories: true)
+    try Data(repeating: 70, count: 1024).write(to: staleStage.appendingPathComponent("temp.safetensors"))
+    try fm.createDirectory(at: bundled.appendingPathComponent("Writer"), withIntermediateDirectories: true)
+    for file in ["config.json", "tokenizer.json", "model.safetensors"] {
+      try Data("bundled".utf8).write(to: bundled.appendingPathComponent("Writer/\(file)"))
+    }
+
+    try JSONEncoder().encode(["Speech": large.id, "Writer": customWriter.id]).write(to: selectionFile)
+
+    let beforeLocals = ModelLibrary.localModels(
+      entries: entries, defaults: defaults, selected: [.speech: large.id, .writer: customWriter.id],
+      library: library, sets: sets, activeSet: currentSet)
+    guard let customLocal = beforeLocals.first(where: { $0.id == customWriter.id }) else {
+      throw VoiceError("Expected custom model in localModels")
+    }
+    try check(customLocal.canRemove && customLocal.isCustomCatalogEntry, "Expected custom model removable with catalog option")
+
+    let freedCustom = try ModelLibrary.removeLocal(
+      customLocal, deleteFromCatalog: true,
+      library: library, sets: sets, selectionFile: selectionFile, catalogFile: catalogFile)
+    try check(freedCustom >= 8192, "Expected custom removal to report freed bytes")
+    try check(!fm.fileExists(atPath: customDir.path), "Expected custom model folder removed")
+    try check(!fm.fileExists(atPath: uniqueBlob.path), "Expected unreferenced hard-linked .downloads blob deleted")
+    try check(fm.fileExists(atPath: sharedBlob.path), "Expected still-shared .downloads blob preserved")
+    try check(fm.fileExists(atPath: largeDir.appendingPathComponent("tokenizer.json").path), "Expected sibling model intact")
+    let updatedCatalog = try JSONDecoder().decode([LibraryModel].self, from: Data(contentsOf: catalogFile))
+    try check(!updatedCatalog.contains { $0.id == customWriter.id }, "Expected custom entry removed from catalog")
+    let updatedSelection = try JSONDecoder().decode([String: String].self, from: Data(contentsOf: selectionFile))
+    try check(updatedSelection == ["Speech": large.id], "Expected removed Writer selection cleared")
+
+    // 2. Removing legacy ModelSets role folders frees each role and prunes empty parent set.
+    let legacyWriter = LocalModel(
+      id: writer.id, name: writer.name, directory: currentSet.appendingPathComponent("Writer"),
+      activeRole: .writer, roleHint: .writer, storage: .legacySet, removableModel: nil)
+    try check(legacyWriter.canRemove, "Legacy ModelSets copy must be removable")
+    _ = try ModelLibrary.removeLocal(
+      legacyWriter, library: library, sets: sets, selectionFile: selectionFile, catalogFile: catalogFile)
+    try check(!fm.fileExists(atPath: currentSet.appendingPathComponent("Writer").path), "Expected legacy Writer deleted")
+    try check(fm.fileExists(atPath: currentSet.appendingPathComponent("Speech").path), "Expected legacy Speech preserved")
+
+    let legacySpeech = LocalModel(
+      id: small.id, name: small.name, directory: currentSet.appendingPathComponent("Speech"),
+      activeRole: nil, roleHint: .speech, storage: .legacySet, removableModel: nil)
+    _ = try ModelLibrary.removeLocal(
+      legacySpeech, library: library, sets: sets, selectionFile: selectionFile, catalogFile: catalogFile)
+    try check(!fm.fileExists(atPath: currentSet.path), "Expected empty legacy set directory pruned")
+
+    // 3. Bundled read-only model must refuse deletion.
+    let bundledLocal = LocalModel(
+      id: "bundled", name: "Bundled", directory: bundled.appendingPathComponent("Writer"),
+      activeRole: nil, roleHint: .writer, storage: .bundled, removableModel: nil)
+    try check(!bundledLocal.canRemove, "Bundled model must not be removable")
+    var rejectedBundled = false
+    do {
+      _ = try ModelLibrary.removeLocal(
+        bundledLocal, library: library, sets: sets, selectionFile: selectionFile, catalogFile: catalogFile)
+    } catch { rejectedBundled = true }
+    try check(rejectedBundled, "Removing bundled model must throw")
+
+    // 4. Storage summary + cleanupUnusedCache cleans .part, stale staging, and unlinks .downloads safely.
+    let summary = ModelLibrary.storageSummary(
+      entries: updatedCatalog, defaults: defaults, selected: [.speech: large.id],
+      library: library, sets: sets, activeSet: currentSet)
+    try check(summary.canCleanCache && summary.reclaimableCacheBytes >= 2048 + 1024, "Expected reclaimable cache detected")
+    let cleaned = try ModelLibrary.cleanupUnusedCache(
+      entries: updatedCatalog, defaults: defaults, selected: [.speech: large.id],
+      library: library, sets: sets, activeSet: currentSet)
+    try check(cleaned >= 2048 + 1024, "Expected unused cache cleanup to reclaim bytes")
+    try check(!fm.fileExists(atPath: orphanPart.path), "Expected .part file deleted")
+    try check(!fm.fileExists(atPath: staleStage.path), "Expected stale staging directory deleted")
+    try check(fm.fileExists(atPath: largeDir.appendingPathComponent("tokenizer.json").path), "Installed model must survive cache cleanup")
+
+    // 5. clearDownloadedModels deletes remaining downloaded models and preserves imported models + source + catalog.
+    try JSONEncoder().encode(["Speech": large.id, "Writer": importedWriter.id]).write(to: selectionFile)
+    let clearedBytes = try ModelLibrary.clearDownloadedModels(
+      updatedCatalog, library: library, sets: sets, selectionFile: selectionFile)
+    try check(clearedBytes > 0, "Expected clearDownloadedModels to report freed bytes")
+    try check(!fm.fileExists(atPath: largeDir.path), "Expected downloaded Speech model cleared")
+    try check(fm.fileExists(atPath: importedDir.appendingPathComponent("model.safetensors").path), "Expected imported copy preserved")
+    try check(fm.fileExists(atPath: originalImport.appendingPathComponent("model.safetensors").path), "Expected external import source untouched")
+    try check(fm.fileExists(atPath: bundled.appendingPathComponent("Writer/model.safetensors").path), "Expected bundled fixture untouched")
+    let finalSelection = try JSONDecoder().decode([String: String].self, from: Data(contentsOf: selectionFile))
+    try check(finalSelection == ["Writer": importedWriter.id], "Expected imported selection preserved while cleared Speech removed")
   }
 
   private static func checkLocalModels(large: LibraryModel, small: LibraryModel, writer: LibraryModel) throws {

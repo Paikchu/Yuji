@@ -255,6 +255,22 @@ private enum CapturePurpose {
     NSWorkspace.shared.open(
       URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")!)
   }
+  func prepareForModelRemoval(role: ModelRole? = nil) async {
+    let pending = warmTask
+    warmTask = nil
+    pending?.cancel()
+    await pending?.value
+    if role == nil || role == .speech {
+      await speech.releaseModels()
+    }
+    if role == nil || role == .writer {
+      await writer.releaseModels()
+    }
+  }
+  private var shouldEagerWarmWriter: Bool {
+    MemoryProfile.shared.shouldEagerWarmWriter(
+      modelBytes: ModelLibrary.installedBytes(in: ModelLibrary.directory(.writer)))
+  }
   func modelsDidChange() {
     warm()
     if !permissionsReady { ui.settings(.permissions) }
@@ -262,9 +278,10 @@ private enum CapturePurpose {
   private func warm() {
     guard ModelLibrary.ready else { return }
     warmTask?.cancel()
+    let warmWriter = shouldEagerWarmWriter
     warmTask = Task {
       try? await speech.warm()
-      if !Task.isCancelled && MemoryProfile.shared.eagerWarmWriter {
+      if !Task.isCancelled && warmWriter {
         try? await writer.warm()
       }
       if !Task.isCancelled { scheduleIdle() }
@@ -437,9 +454,10 @@ private enum CapturePurpose {
       s.recognitionContext = EditTarget.capture(in: origin)?.precedingText ?? ""
     }
     warmTask?.cancel()
+    let warmWriter = shouldEagerWarmWriter
     warmTask = Task {
       try? await speech.warm()
-      if !Task.isCancelled && MemoryProfile.shared.eagerWarmWriter {
+      if !Task.isCancelled && warmWriter {
         try? await writer.warm()
       }
     }

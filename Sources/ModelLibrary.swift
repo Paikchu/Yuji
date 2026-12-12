@@ -1,10 +1,24 @@
 import CryptoKit
+import Darwin
 import Foundation
 
 enum ModelRole: String, Codable, CaseIterable {
   case speech = "Speech"
   case writer = "Writer"
   var title: String { self == .speech ? "语音识别" : "文字整理与翻译" }
+
+  // Matches LLMTypeRegistry.shared in mlx-swift-lm 2.29.3.
+  static let supportedWriterModelTypes: Set<String> = [
+    "qwen3", "qwen3_moe", "qwen2",
+    "llama", "mistral", "mistral3",
+    "gemma", "gemma2", "gemma3", "gemma3_text", "gemma3n",
+    "glm4", "deepseek_v3", "phi", "phi3", "phimoe",
+    "internlm2", "cohere", "granite", "granitemoehybrid",
+    "starcoder2", "smollm3", "olmo2", "olmo3", "olmoe",
+    "mimo", "ernie4_5", "lfm2", "lfm2_moe", "baichuan_m1",
+    "exaone4", "gpt_oss", "falcon_h1", "acereason", "bitnet",
+    "openelm", "jamba_3b", "bailing_moe", "afmoe", "nanochat", "lille-130m",
+  ]
 
   func checkConfig(in folder: URL) throws {
     let data = try Data(contentsOf: folder.appendingPathComponent("config.json"))
@@ -16,25 +30,44 @@ enum ModelRole: String, Codable, CaseIterable {
         !(try JSONDecoder().decode(Qwen3ASRConfig.self, from: data)).isForcedAligner
       else { throw VoiceError("语音识别需要 MLX Qwen3-ASR 模型。") }
     case .writer:
-      guard type == "qwen3" else { throw VoiceError("文字整理与翻译需要 MLX Qwen3 指令模型。") }
+      guard Self.supportedWriterModelTypes.contains(type), config?["vision_config"] == nil else {
+        let label = type.isEmpty ? "未知架构" : type
+        throw VoiceError("文字整理与翻译暂不支持该模型架构（\(label)）。请使用 MLX 文本指令模型（如 Qwen3、Qwen3-MoE、Qwen2.5 等）。")
+      }
     }
   }
+}
+
+enum ModelMemoryFit: Equatable {
+  case recommended
+  case compatible
+  case tight
+  case unknown
 }
 
 struct LibraryModel: Codable, Hashable, Identifiable {
   var name: String
   let role: ModelRole
-  var repository: String?
-  var revision: String?
-  var folder: String?
+  var repository: String? = nil
+  var revision: String? = nil
+  var folder: String? = nil
+  var category: String? = nil
+  var summary: String? = nil
+  var downloadBytes: Int64? = nil
+  var recommendedMemoryGB: Int? = nil
+  var tags: [String]? = nil
 
-  // Labels are editable without invalidating the downloaded files.
+  // Labels and display metadata are editable without invalidating the downloaded files.
   var id: String {
     let source = [role.rawValue, repository ?? "", revision ?? "", folder ?? ""].joined(
       separator: "\n")
     return SHA256.hash(data: Data(source.utf8)).map { String(format: "%02x", $0) }.joined()
   }
   var location: URL { ModelLibrary.root.appendingPathComponent(id) }
+  var estimatedDownloadText: String? {
+    guard let downloadBytes, downloadBytes > 0 else { return nil }
+    return ByteCountFormatter.string(fromByteCount: downloadBytes, countStyle: .file)
+  }
   func validate() throws {
     guard !name.isEmpty else { throw VoiceError("请为模型填写名称。") }
     if let folder, folder.hasPrefix("/"), repository == nil, revision == nil { return }
@@ -47,35 +80,56 @@ struct LibraryModel: Codable, Hashable, Identifiable {
   }
 }
 
+enum LocalModelStorage: Equatable {
+  case library
+  case legacySet
+  case bundled
+}
+
 struct LocalModel: Identifiable {
   let id: String
   let name: String
   let directory: URL
   let activeRole: ModelRole?
+  let roleHint: ModelRole?
+  let storage: LocalModelStorage
+  let bytes: Int64
   let sizeText: String
-  // Only ordinary library copies can be removed with ModelLibrary.remove.
+  // Only ordinary catalog-backed library copies in Models/<id> set removableModel.
   let removableModel: LibraryModel?
+  let isCustomCatalogEntry: Bool
   var isActive: Bool { activeRole != nil }
+  var canRemove: Bool { storage != .bundled }
 
-  init(id: String, name: String, directory: URL, activeRole: ModelRole?, removableModel: LibraryModel?) {
+  init(
+    id: String, name: String, directory: URL, activeRole: ModelRole?,
+    roleHint: ModelRole? = nil, storage: LocalModelStorage = .library,
+    removableModel: LibraryModel?, isCustomCatalogEntry: Bool = false
+  ) {
     self.id = id
     self.name = name
     self.directory = directory
     self.activeRole = activeRole
+    self.roleHint = roleHint ?? activeRole ?? removableModel?.role
+    self.storage = storage
     self.removableModel = removableModel
-    sizeText = Self.sizeText(at: directory)
+    self.isCustomCatalogEntry = isCustomCatalogEntry
+    let total = ModelLibrary.installedBytes(in: directory)
+    self.bytes = total
+    self.sizeText = total > 0
+      ? ByteCountFormatter.string(fromByteCount: total, countStyle: .file)
+      : "大小未知"
   }
+}
 
-  private static func sizeText(at directory: URL) -> String {
-    guard let files = FileManager.default.enumerator(
-      at: directory, includingPropertiesForKeys: [.fileSizeKey])
-    else { return "大小未知" }
-    var total: Int64 = 0
-    for case let url as URL in files {
-      total += Int64((try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0)
-    }
-    return ByteCountFormatter.string(fromByteCount: total, countStyle: .file)
-  }
+struct ModelStorageSummary: Equatable {
+  let installedBytes: Int64
+  let reclaimableCacheBytes: Int64
+  let hasStaleCacheEntries: Bool
+  let hasDownloadedModels: Bool
+
+  var totalManagedBytes: Int64 { installedBytes + reclaimableCacheBytes }
+  var canCleanCache: Bool { reclaimableCacheBytes > 0 || hasStaleCacheEntries }
 }
 
 enum ModelLibrary {
@@ -84,6 +138,75 @@ enum ModelLibrary {
   static let selection = root.deletingLastPathComponent().appendingPathComponent(
     "selected-models.json")
   private static let mergedCatalogKey = "mergedCatalogModelIDs"
+
+  private struct FileIdentity: Hashable {
+    let device: dev_t
+    let inode: ino_t
+  }
+
+  private struct FileStatInfo {
+    let identity: FileIdentity
+    let linkCount: Int
+    let bytes: Int64
+    let isRegularFile: Bool
+  }
+
+  private static func fileStat(_ url: URL) -> FileStatInfo? {
+    var st = stat()
+    guard lstat(url.path, &st) == 0 else { return nil }
+    return FileStatInfo(
+      identity: FileIdentity(device: st.st_dev, inode: st.st_ino),
+      linkCount: Int(st.st_nlink),
+      bytes: Int64(st.st_size),
+      isRegularFile: (st.st_mode & S_IFMT) == S_IFREG)
+  }
+
+  private static func managedFolderExists(_ url: URL) throws -> Bool {
+    do {
+      let keys: Set<URLResourceKey> = [.isDirectoryKey, .isSymbolicLinkKey]
+      let values = try url.resourceValues(forKeys: keys)
+      guard values.isDirectory == true, values.isSymbolicLink != true else {
+        throw VoiceError("模型目录不是应用管理的普通文件夹。")
+      }
+      return true
+    } catch let error as CocoaError where [.fileReadNoSuchFile, .fileNoSuchFile].contains(error.code) {
+      return false
+    }
+  }
+
+  private static func isStrictlyInside(_ child: URL, root parent: URL) -> Bool {
+    let childPath = child.standardizedFileURL.path
+    let parentPath = parent.standardizedFileURL.path
+    return childPath.hasPrefix(parentPath + "/")
+  }
+
+  private static func collectFileStats(in folder: URL) -> [FileStatInfo] {
+    guard let files = FileManager.default.enumerator(
+      at: folder, includingPropertiesForKeys: nil)
+    else { return [] }
+    var stats: [FileStatInfo] = []
+    for case let url as URL in files {
+      if let info = fileStat(url), info.isRegularFile {
+        stats.append(info)
+      }
+    }
+    return stats
+  }
+
+  private static func uniqueRegularBytes(in folders: [URL]) -> Int64 {
+    var seen = Set<FileIdentity>()
+    var total: Int64 = 0
+    for folder in folders {
+      for info in collectFileStats(in: folder) where seen.insert(info.identity).inserted {
+        total += info.bytes
+      }
+    }
+    return total
+  }
+
+  static func installedBytes(in folder: URL) -> Int64 {
+    uniqueRegularBytes(in: [folder])
+  }
 
   static func defaults() throws -> [LibraryModel] {
     try JSONDecoder().decode([LibraryModel].self, from: Data(contentsOf: resource("ModelCatalog")))
@@ -99,11 +222,38 @@ enum ModelLibrary {
     physicalBytes: Int = MemoryProfile.shared.physicalBytes
   ) -> LibraryModel? {
     let group = list.filter { $0.role == role }
-    guard role == .speech else { return group.first }
+    if role == .writer {
+      return group.first {
+        $0.repository?.contains("Qwen3-4B-Instruct-2507") == true
+          || $0.name.contains("Qwen3-4B-Instruct-2507")
+      } ?? group.first
+    }
     let preferLarge = physicalBytes <= 0 || physicalBytes > 16 * 1024 * 1024 * 1024
     let keyword = preferLarge ? "Qwen3-ASR-1.7B" : "Qwen3-ASR-0.6B"
     return group.first { $0.repository?.contains(keyword) == true || $0.name.contains(keyword) }
       ?? group.first
+  }
+
+  static func memoryFit(
+    for model: LibraryModel,
+    physicalBytes: Int = MemoryProfile.shared.physicalBytes
+  ) -> ModelMemoryFit {
+    guard physicalBytes > 0, let required = model.recommendedMemoryGB, required > 0 else {
+      return .unknown
+    }
+    let physicalGB = MemoryProfile.gigabytes(from: physicalBytes)
+    guard physicalGB >= required else { return .tight }
+    guard model.role == .writer else { return .compatible }
+    let matchesTopTier: Bool
+    switch physicalGB {
+    case 64...: matchesTopTier = required >= 64
+    case 48..<64: matchesTopTier = required == 48
+    case 36..<48: matchesTopTier = required == 32 || required == 36
+    case 32..<36: matchesTopTier = required == 32
+    case 24..<32: matchesTopTier = required == 24
+    default: matchesTopTier = required <= 16
+    }
+    return matchesTopTier ? .recommended : .compatible
   }
 
   static func legacyDefaultID(for role: ModelRole, in defaults: [LibraryModel]) -> String? {
@@ -129,40 +279,45 @@ enum ModelLibrary {
     return defaults.first { $0.role == role }?.id
   }
 
+  private static func hexDirectories(in root: URL) -> [URL] {
+    let children = (try? FileManager.default.contentsOfDirectory(
+      at: root, includingPropertiesForKeys: [.isDirectoryKey, .isSymbolicLinkKey],
+      options: .skipsHiddenFiles)) ?? []
+    return children.filter { url in
+      guard url.lastPathComponent.range(of: #"^[a-f0-9]{64}$"#, options: .regularExpression) != nil,
+        let info = try? url.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey])
+      else { return false }
+      return info.isDirectory == true && info.isSymbolicLink != true
+    }
+  }
+
   static func localModels(
     entries: [LibraryModel], defaults: [LibraryModel], selected: [ModelRole: String],
     library: URL = root, sets: URL = ModelLocation.root, activeSet: URL = ModelLocation.active()
   ) -> [LocalModel] {
     let catalog = Dictionary(
       (entries + defaults).map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+    let defaultIDs = Set(defaults.map(\.id))
     var models: [String: LocalModel] = [:]
 
-    func directories(in root: URL) -> [URL] {
-      let children = (try? FileManager.default.contentsOfDirectory(
-        at: root, includingPropertiesForKeys: [.isDirectoryKey, .isSymbolicLinkKey],
-        options: .skipsHiddenFiles)) ?? []
-      return children.filter { url in
-        guard url.lastPathComponent.range(of: #"^[a-f0-9]{64}$"#, options: .regularExpression) != nil,
-          let info = try? url.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey])
-        else { return false }
-        return info.isDirectory == true && info.isSymbolicLink != true
-      }
-    }
-
-    for folder in directories(in: library) where installed(folder) {
+    for folder in hexDirectories(in: library) where installed(folder) {
       let id = folder.lastPathComponent
       let model = catalog[id]
+      let catalogEntry = entries.first { $0.id == id }
       models[id] = LocalModel(
         id: id, name: model?.name ?? "本地模型 · \(id.prefix(8))", directory: folder,
         activeRole: selected.first { $0.value == id }?.key,
-        removableModel: entries.first { $0.id == id })
+        roleHint: model?.role, storage: .library,
+        removableModel: catalogEntry,
+        isCustomCatalogEntry: catalogEntry != nil && !defaultIDs.contains(id))
     }
 
     // A role can be overridden independently. The other set members still exist on disk.
     let current = activeSet.standardizedFileURL.path
-    let otherSets = directories(in: sets).filter { $0.standardizedFileURL.path != current }
+    let otherSets = hexDirectories(in: sets).filter { $0.standardizedFileURL.path != current }
     for set in [activeSet] + otherSets {
       let isCurrent = set.standardizedFileURL.path == current
+      let storage: LocalModelStorage = isStrictlyInside(set, root: sets) ? .legacySet : .bundled
       for role in ModelRole.allCases {
         let folder = set.appendingPathComponent(role.rawValue, isDirectory: true)
         guard installed(folder) else { continue }
@@ -173,7 +328,8 @@ enum ModelLibrary {
         if models[id] != nil && !active { continue }
         models[id] = LocalModel(
           id: id, name: catalog[id]?.name ?? "旧版\(role.title)模型 · \(set.lastPathComponent.prefix(8))",
-          directory: folder, activeRole: active ? role : nil, removableModel: nil)
+          directory: folder, activeRole: active ? role : nil,
+          roleHint: role, storage: storage, removableModel: nil, isCustomCatalogEntry: false)
       }
     }
     return models.values.sorted {
@@ -192,7 +348,22 @@ enum ModelLibrary {
     var result = existing
     var changed = false
     for model in builtIn {
-      if !result.contains(where: { $0.id == model.id }) && !mergedIDs.contains(model.id) {
+      if let index = result.firstIndex(where: { $0.id == model.id }) {
+        var entry = result[index]
+        var updated = false
+        if entry.category == nil, let value = model.category { entry.category = value; updated = true }
+        if entry.summary == nil, let value = model.summary { entry.summary = value; updated = true }
+        if entry.downloadBytes == nil, let value = model.downloadBytes { entry.downloadBytes = value; updated = true }
+        if entry.recommendedMemoryGB == nil, let value = model.recommendedMemoryGB {
+          entry.recommendedMemoryGB = value
+          updated = true
+        }
+        if entry.tags == nil, let value = model.tags { entry.tags = value; updated = true }
+        if updated {
+          result[index] = entry
+          changed = true
+        }
+      } else if !mergedIDs.contains(model.id) {
         result.append(model)
         changed = true
       }
@@ -201,10 +372,10 @@ enum ModelLibrary {
     return (result, changed)
   }
 
-  private static func writeCatalog(_ entries: [LibraryModel]) throws {
+  private static func writeCatalog(_ entries: [LibraryModel], to file: URL = catalog) throws {
     let encoder = JSONEncoder()
     encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
-    try encoder.encode(entries).write(to: catalog, options: .atomic)
+    try encoder.encode(entries).write(to: file, options: .atomic)
   }
 
   static func entries() throws -> [LibraryModel] {
@@ -239,28 +410,282 @@ enum ModelLibrary {
     try writeCatalog(all)
   }
 
-  static func selectedID(_ role: ModelRole) -> String? {
-    guard let data = try? Data(contentsOf: selection),
+  static func selectedID(_ role: ModelRole, from file: URL = selection) -> String? {
+    guard let data = try? Data(contentsOf: file),
       let ids = try? JSONDecoder().decode([String: String].self, from: data)
     else { return nil }
     return ids[role.rawValue]
   }
-  static func select(_ models: [LibraryModel]) throws {
+  static func select(_ models: [LibraryModel], to file: URL = selection) throws {
     let ids = Dictionary(uniqueKeysWithValues: models.map { ($0.role.rawValue, $0.id) })
-    try JSONEncoder().encode(ids).write(to: selection, options: .atomic)
+    try JSONEncoder().encode(ids).write(to: file, options: .atomic)
   }
-  static func remove(_ model: LibraryModel) throws {
-    let folder = model.location
-    if FileManager.default.fileExists(atPath: folder.path) {
-      try FileManager.default.removeItem(at: folder)
-    }
-    guard let data = try? Data(contentsOf: selection),
-      var ids = try? JSONDecoder().decode([String: String].self, from: data),
-      ids[model.role.rawValue] == model.id
+
+  private static func pruneDownloadBlobs(matching inodes: Set<FileIdentity>, library: URL) {
+    guard !inodes.isEmpty else { return }
+    let fm = FileManager.default
+    let downloads = library.appendingPathComponent(".downloads", isDirectory: true)
+    guard (try? managedFolderExists(downloads)) == true,
+      let items = try? fm.contentsOfDirectory(at: downloads, includingPropertiesForKeys: nil)
     else { return }
-    ids.removeValue(forKey: model.role.rawValue)
-    try JSONEncoder().encode(ids).write(to: selection, options: .atomic)
+    for item in items where !item.lastPathComponent.hasSuffix(".part") {
+      guard let info = fileStat(item), info.isRegularFile,
+        inodes.contains(info.identity), info.linkCount <= 1
+      else { continue }
+      try? fm.removeItem(at: item)
+    }
+    if let remaining = try? fm.contentsOfDirectory(atPath: downloads.path), remaining.isEmpty {
+      try? fm.removeItem(at: downloads)
+    }
   }
+
+  private static func pruneEmptyLegacySet(_ setFolder: URL, under sets: URL) {
+    let fm = FileManager.default
+    guard isStrictlyInside(setFolder, root: sets),
+      (try? managedFolderExists(setFolder)) == true,
+      let items = try? fm.contentsOfDirectory(atPath: setFolder.path)
+    else { return }
+    let visible = items.filter { $0 != ".DS_Store" }
+    if visible.isEmpty {
+      try? fm.removeItem(at: setFolder)
+    }
+  }
+
+  private static func removeSelectionEntries(
+    matchingIDs idsToClear: Set<String>, from selectionFile: URL
+  ) throws {
+    guard !idsToClear.isEmpty,
+      let data = try? Data(contentsOf: selectionFile),
+      var ids = try? JSONDecoder().decode([String: String].self, from: data)
+    else { return }
+    let before = ids
+    for (role, id) in ids where idsToClear.contains(id) {
+      ids.removeValue(forKey: role)
+    }
+    if ids != before {
+      try JSONEncoder().encode(ids).write(to: selectionFile, options: .atomic)
+    }
+  }
+
+  static func remove(_ model: LibraryModel) throws {
+    let local = LocalModel(
+      id: model.id, name: model.name, directory: model.location,
+      activeRole: selectedID(model.role) == model.id ? model.role : nil,
+      roleHint: model.role, storage: .library, removableModel: model)
+    _ = try removeLocal(local)
+  }
+
+  @discardableResult
+  static func removeLocal(
+    _ local: LocalModel, deleteFromCatalog: Bool = false,
+    library: URL = root, sets: URL = ModelLocation.root,
+    selectionFile: URL = selection, catalogFile: URL = catalog
+  ) throws -> Int64 {
+    guard local.canRemove else {
+      throw VoiceError("应用内置模型无法直接移除。")
+    }
+    let container = local.storage == .library ? library : sets
+    guard isStrictlyInside(local.directory, root: container) else {
+      throw VoiceError("只能移除应用模型目录内的模型。")
+    }
+    let fm = FileManager.default
+    var removedInodes = Set<FileIdentity>()
+    var freedBytes: Int64 = 0
+    if try managedFolderExists(local.directory) {
+      let stats = collectFileStats(in: local.directory)
+      for info in stats {
+        if removedInodes.insert(info.identity).inserted {
+          freedBytes += info.bytes
+        }
+      }
+      try fm.removeItem(at: local.directory)
+    }
+    if local.storage == .library {
+      pruneDownloadBlobs(matching: removedInodes, library: library)
+    } else if local.storage == .legacySet {
+      pruneEmptyLegacySet(local.directory.deletingLastPathComponent(), under: sets)
+    }
+    try removeSelectionEntries(matchingIDs: [local.id], from: selectionFile)
+    if deleteFromCatalog, fm.fileExists(atPath: catalogFile.path),
+      let data = try? Data(contentsOf: catalogFile),
+      var entries = try? JSONDecoder().decode([LibraryModel].self, from: data)
+    {
+      let beforeCount = entries.count
+      entries.removeAll { $0.id == local.id }
+      if entries.count != beforeCount {
+        try writeCatalog(entries, to: catalogFile)
+      }
+    }
+    return freedBytes
+  }
+
+  static func storageSummary(
+    entries: [LibraryModel], defaults: [LibraryModel], selected: [ModelRole: String],
+    library: URL = root, sets: URL = ModelLocation.root, activeSet: URL = ModelLocation.active()
+  ) -> ModelStorageSummary {
+    let locals = localModels(
+      entries: entries, defaults: defaults, selected: selected,
+      library: library, sets: sets, activeSet: activeSet)
+    let managedLocals = locals.filter { $0.storage != .bundled }
+    let installedDirs = managedLocals.map(\.directory)
+    let installedBytes = uniqueRegularBytes(in: installedDirs)
+    let installedPaths = Set(installedDirs.map { $0.standardizedFileURL.path })
+
+    let fm = FileManager.default
+    var reclaimableBytes: Int64 = 0
+    var hasStaleCacheEntries = false
+
+    if (try? managedFolderExists(library)) == true {
+      let downloads = library.appendingPathComponent(".downloads", isDirectory: true)
+      if (try? managedFolderExists(downloads)) == true,
+        let items = try? fm.contentsOfDirectory(at: downloads, includingPropertiesForKeys: nil)
+      {
+        for item in items {
+          guard let info = fileStat(item), info.isRegularFile else { continue }
+          hasStaleCacheEntries = true
+          if item.lastPathComponent.hasSuffix(".part") || info.linkCount <= 1 {
+            reclaimableBytes += info.bytes
+          }
+        }
+      }
+      if let children = try? fm.contentsOfDirectory(at: library, includingPropertiesForKeys: nil) {
+        for child in children {
+          let name = child.lastPathComponent
+          if name.hasPrefix(".install-") {
+            hasStaleCacheEntries = true
+            reclaimableBytes += uniqueRegularBytes(in: [child])
+          } else if name.range(of: #"^[a-f0-9]{64}$"#, options: .regularExpression) != nil,
+            !installed(child)
+          {
+            hasStaleCacheEntries = true
+            reclaimableBytes += uniqueRegularBytes(in: [child])
+          }
+        }
+      }
+    }
+
+    if (try? managedFolderExists(sets)) == true {
+      for set in hexDirectories(in: sets) {
+        for role in ModelRole.allCases {
+          let folder = set.appendingPathComponent(role.rawValue, isDirectory: true)
+          guard fm.fileExists(atPath: folder.path),
+            !installedPaths.contains(folder.standardizedFileURL.path)
+          else { continue }
+          hasStaleCacheEntries = true
+          reclaimableBytes += uniqueRegularBytes(in: [folder])
+        }
+      }
+    }
+
+    let importedIDs = Set(entries.filter { $0.folder != nil && $0.repository == nil }.map(\.id))
+    let hasDownloadedModels =
+      managedLocals.contains { $0.storage == .legacySet || !importedIDs.contains($0.id) }
+      || reclaimableBytes > 0
+      || hasStaleCacheEntries
+
+    return ModelStorageSummary(
+      installedBytes: installedBytes,
+      reclaimableCacheBytes: reclaimableBytes,
+      hasStaleCacheEntries: hasStaleCacheEntries,
+      hasDownloadedModels: hasDownloadedModels)
+  }
+
+  @discardableResult
+  static func cleanupUnusedCache(
+    entries: [LibraryModel] = [], defaults: [LibraryModel] = [], selected: [ModelRole: String] = [:],
+    library: URL = root, sets: URL = ModelLocation.root, activeSet: URL = ModelLocation.active()
+  ) throws -> Int64 {
+    let fm = FileManager.default
+    let locals = localModels(
+      entries: entries, defaults: defaults, selected: selected,
+      library: library, sets: sets, activeSet: activeSet)
+    let keptPaths = Set(locals.map { $0.directory.standardizedFileURL.path })
+    var freedBytes: Int64 = 0
+
+    if try managedFolderExists(library) {
+      let downloads = library.appendingPathComponent(".downloads", isDirectory: true)
+      if try managedFolderExists(downloads) {
+        let items = try fm.contentsOfDirectory(at: downloads, includingPropertiesForKeys: nil)
+        for item in items {
+          if let info = fileStat(item), info.isRegularFile,
+            item.lastPathComponent.hasSuffix(".part") || info.linkCount <= 1
+          {
+            freedBytes += info.bytes
+          }
+          try fm.removeItem(at: item)
+        }
+        try? fm.removeItem(at: downloads)
+      }
+      let children = try fm.contentsOfDirectory(at: library, includingPropertiesForKeys: nil)
+      for child in children {
+        let name = child.lastPathComponent
+        if name.hasPrefix(".install-") {
+          freedBytes += uniqueRegularBytes(in: [child])
+          try fm.removeItem(at: child)
+        } else if name.range(of: #"^[a-f0-9]{64}$"#, options: .regularExpression) != nil,
+          !installed(child)
+        {
+          freedBytes += uniqueRegularBytes(in: [child])
+          try fm.removeItem(at: child)
+        }
+      }
+    }
+
+    if try managedFolderExists(sets) {
+      for set in hexDirectories(in: sets) {
+        for role in ModelRole.allCases {
+          let folder = set.appendingPathComponent(role.rawValue, isDirectory: true)
+          guard fm.fileExists(atPath: folder.path),
+            !keptPaths.contains(folder.standardizedFileURL.path)
+          else { continue }
+          freedBytes += uniqueRegularBytes(in: [folder])
+          try fm.removeItem(at: folder)
+        }
+        pruneEmptyLegacySet(set, under: sets)
+      }
+    }
+    return freedBytes
+  }
+
+  // Only deletes app-managed downloaded models, download caches, staging directories,
+  // and legacy ModelSets. User-imported models, models.json, and bundled app resources stay intact.
+  @discardableResult
+  static func clearDownloadedModels(
+    _ models: [LibraryModel],
+    library: URL = root, sets: URL = ModelLocation.root, selectionFile: URL = selection
+  ) throws -> Int64 {
+    let fm = FileManager.default
+    let importedIDs = Set(models.filter { $0.folder != nil && $0.repository == nil }.map(\.id))
+    var foldersToRemove: [URL] = []
+    var clearedIDs = Set<String>()
+
+    if try managedFolderExists(library) {
+      let children = try fm.contentsOfDirectory(at: library, includingPropertiesForKeys: nil)
+      for child in children {
+        let name = child.lastPathComponent
+        if name == ".downloads" || name.hasPrefix(".install-") {
+          foldersToRemove.append(child)
+        } else if name.range(of: #"^[a-f0-9]{64}$"#, options: .regularExpression) != nil,
+          !importedIDs.contains(name)
+        {
+          foldersToRemove.append(child)
+          clearedIDs.insert(name)
+        }
+      }
+    }
+    if try managedFolderExists(sets) {
+      for set in hexDirectories(in: sets) {
+        foldersToRemove.append(set)
+      }
+    }
+    let freedBytes = uniqueRegularBytes(in: foldersToRemove)
+    for folder in foldersToRemove where fm.fileExists(atPath: folder.path) {
+      try fm.removeItem(at: folder)
+    }
+    try removeSelectionEntries(matchingIDs: clearedIDs, from: selectionFile)
+    return freedBytes
+  }
+
   static func directory(_ role: ModelRole) -> URL {
     if let key = selectedID(role) { return root.appendingPathComponent(key) }
     return ModelLocation.active().appendingPathComponent(role.rawValue)
@@ -348,7 +773,28 @@ actor ModelInstaller {
       "tokenizer_config.json", "special_tokens_map.json", "added_tokens.json", "vocab.json",
       "merges.txt", "chat_template.json", "chat_template.jinja", "model.safetensors.index.json",
     ].contains(name)
-      || name.range(of: #"^[A-Za-z0-9_-]+\.safetensors$"#, options: .regularExpression) != nil
+      || name.range(of: #"^[A-Za-z0-9][A-Za-z0-9._-]*\.safetensors$"#, options: .regularExpression) != nil
+  }
+
+  func resolveHuggingFaceModel(repository: String) async throws -> (revision: String, downloadBytes: Int64) {
+    let repo = repository.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard repo.range(
+      of: #"^[A-Za-z0-9_-][A-Za-z0-9._-]*/[A-Za-z0-9_-][A-Za-z0-9._-]*$"#,
+      options: .regularExpression) != nil,
+      let api = URL(string: "https://huggingface.co/api/models/\(repo)?blobs=true")
+    else { throw VoiceError("请填写有效的公开仓库名，例如 mlx-community/Qwen3-14B-4bit。") }
+    let (data, response) = try await Self.network.data(from: api)
+    try checkDownload(response)
+    let snapshot = try JSONDecoder().decode(HubSnapshot.self, from: data)
+    guard snapshot.sha.range(of: #"^[a-f0-9]{40}$"#, options: .regularExpression) != nil else {
+      throw VoiceError("未能从 Hugging Face 获取有效的提交编号。")
+    }
+    let files = snapshot.siblings.filter { supported($0.rfilename) }
+    guard files.contains(where: { $0.rfilename == "config.json" }),
+      files.contains(where: { $0.rfilename.hasSuffix(".safetensors") })
+    else { throw VoiceError("仓库根目录需要 config.json 和 MLX safetensors 权重。") }
+    let totalBytes = files.reduce(Int64(0)) { $0 + ($1.size ?? 0) }
+    return (snapshot.sha, totalBytes)
   }
 
   private func assets(_ model: LibraryModel) async throws -> [ModelAsset] {
@@ -395,6 +841,8 @@ actor ModelInstaller {
     let stage = root.appendingPathComponent(".install-" + UUID().uuidString)
     try fm.createDirectory(at: stage, withIntermediateDirectories: true)
     defer { try? fm.removeItem(at: stage) }
+    var linkedDownloads: [URL] = []
+    let parts = root.appendingPathComponent(".downloads", isDirectory: true)
     if let path = model.folder {
       let folder = URL(fileURLWithPath: path)
       try model.role.checkConfig(in: folder)
@@ -409,12 +857,16 @@ actor ModelInstaller {
       guard files.contains(where: { $0.name == "config.json" }),
         files.contains(where: { $0.name.hasSuffix(".safetensors") })
       else { throw VoiceError("仓库根目录需要 config.json 和 MLX safetensors 权重。") }
-      let parts = root.appendingPathComponent(".downloads")
       try fm.createDirectory(at: parts, withIntermediateDirectories: true)
       let legacy = ModelLocation.active().appendingPathComponent(model.role.rawValue)
-      for file in files.sorted(by: {
+      let ordered = files.sorted(by: {
         ($0.name == "config.json" ? 0 : 1, $0.name) < ($1.name == "config.json" ? 0 : 1, $1.name)
-      }) {
+      })
+      let totalBytes = ordered.reduce(Int64(0)) { $0 + $1.bytes }
+      let shardNames = ordered.map(\.name).filter { $0.hasSuffix(".safetensors") }
+      let shardCount = shardNames.count
+      var completedBytes: Int64 = 0
+      for file in ordered {
         try Task.checkCancellation()
         let destination = stage.appendingPathComponent(file.name)
         let saved = parts.appendingPathComponent(file.digest)
@@ -423,13 +875,29 @@ actor ModelInstaller {
           try copy(old, to: destination)
         } else {
           if try !file.matches(saved) {
-            let label =
-              "\(model.name) · \(file.name)（\(ByteCountFormatter.string(fromByteCount: file.bytes, countStyle: .file))）"
+            let sizeText = ByteCountFormatter.string(fromByteCount: file.bytes, countStyle: .file)
+            let detail: String
+            if shardCount > 1, let idx = shardNames.firstIndex(of: file.name) {
+              detail = "分片 \(idx + 1)/\(shardCount)，\(sizeText)"
+            } else {
+              detail = sizeText
+            }
+            let label = "\(model.name) · \(file.name)（\(detail)）"
             let partial = parts.appendingPathComponent(file.digest + ".part")
+            let baseCompleted = completedBytes
             let download = ResumableDownload(
               name: file.name, label: label, url: file.url, expected: file.bytes,
               partial: partial, verify: { try file.matches($0) },
-              report: { status($0.message, $0.fraction) })
+              report: { update in
+                let overall: Double?
+                if totalBytes > 0, let fraction = update.fraction {
+                  let current = baseCompleted + Int64((fraction * Double(file.bytes)).rounded())
+                  overall = min(1, Double(current) / Double(totalBytes))
+                } else {
+                  overall = update.fraction
+                }
+                status(update.message, overall)
+              })
             try await download.start()
             // Publish complete files only. Other app instances may finish the same file first.
             if rename(partial.path, saved.path) != 0 {
@@ -437,6 +905,14 @@ actor ModelInstaller {
             }
           }
           try fm.linkItem(at: saved, to: destination)
+          linkedDownloads.append(saved)
+        }
+        completedBytes += file.bytes
+        if totalBytes > 0 {
+          let overall = min(1, Double(completedBytes) / Double(totalBytes))
+          await status(
+            "\(model.name) · 已准备 \(ByteCountFormatter.string(fromByteCount: completedBytes, countStyle: .file))",
+            overall)
         }
         if file.name == "config.json" { try model.role.checkConfig(in: stage) }
       }
@@ -448,11 +924,25 @@ actor ModelInstaller {
     try await ModelProbe.run(model.role, folder: stage)
     try Task.checkCancellation()
     do { try fm.moveItem(at: stage, to: model.location) } catch {
-      if ModelLibrary.installed(model.location) { return }
+      if ModelLibrary.installed(model.location) {
+        Self.unlinkCommittedDownloads(linkedDownloads, in: parts, fm: fm)
+        return
+      }
       // Repair an incomplete installation only after the replacement has passed the probe.
       guard fm.fileExists(atPath: model.location.path),
         renameatx_np(AT_FDCWD, stage.path, AT_FDCWD, model.location.path, UInt32(RENAME_SWAP)) == 0
       else { throw error }
+    }
+    // Release the staging hard links in .downloads once committed so removing the model frees 100% disk space.
+    Self.unlinkCommittedDownloads(linkedDownloads, in: parts, fm: fm)
+  }
+
+  private static func unlinkCommittedDownloads(_ files: [URL], in downloads: URL, fm: FileManager) {
+    for saved in files {
+      try? fm.removeItem(at: saved)
+    }
+    if let remaining = try? fm.contentsOfDirectory(atPath: downloads.path), remaining.isEmpty {
+      try? fm.removeItem(at: downloads)
     }
   }
 }
