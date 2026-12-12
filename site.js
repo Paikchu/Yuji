@@ -166,6 +166,7 @@ function createVoiceDemo(motion) {
   const choices = show.querySelector(".modes");
   const modes = [...choices.querySelectorAll("button")];
   const examples = [...show.querySelectorAll(".example")];
+  choices.style.setProperty("--mode-count", modes.length);
   const draw = createRibbons(show.querySelector(".ribbons"));
   const drawMeter = createVoiceMeter(show.querySelector(".meter"));
   const recorder = show.querySelector(".player");
@@ -231,10 +232,7 @@ function createVoiceDemo(motion) {
     }
   });
 
-  modes.forEach((button, index) => {
-    const example = examples[index];
-    example.hidden = false;
-    const output = example.querySelector(".written");
+  show.querySelectorAll(".written").forEach(output => {
     const phrase = output.firstChild.textContent;
     const chunks = output.lang === "en" ? phrase.match(/\S+\s*/g) : [...phrase];
     const interval = output.lang === "en" ? 175 : 105;
@@ -248,6 +246,9 @@ function createVoiceDemo(motion) {
     });
     output.firstChild.replaceWith(...words);
     output.style.setProperty("--written", (460 + chunks.length * interval) + "ms");
+  });
+  modes.forEach((button, index) => {
+    examples[index].hidden = false;
     button.addEventListener("click", () => {
       if (index === mode && !completed) return;
       automatic = false;
