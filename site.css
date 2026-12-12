@@ -36,11 +36,10 @@ button { cursor: pointer; padding: 0; background: none; border: none; color: inh
 .topbar nav a:hover { color: var(--pine); }
 .footer-inner a:hover { color: var(--lime); }
 .brand { gap: 9px; min-height: 44px; }
-.brand img { display: block; border-radius: 10px; color-scheme: light; }
+.brand img { display: block; border-radius: 10px; color-scheme: dark; }
 .brand strong { font-size: 22px; letter-spacing: -.05em; }
 .brand span { color: var(--pine); font: italic 22px/1 Georgia, serif; }
 footer .brand span { color: #d4e3d9; }
-footer .brand img { color-scheme: dark; }
 .download { display: inline-flex; align-items: center; justify-content: center; gap: 9px; background: var(--lime); color: #192e23; border-radius: 99px; padding: 0 23px; min-height: 50px; font-size: 16px; font-weight: 600; transition: background .2s, box-shadow .28s, transform .24s var(--ease); }
 .download .icon { width: 1.15em; height: 1.15em; stroke-width: 1.9; }
 .topbar .download { color: white; background: var(--dark); min-height: 43px; padding: 0 19px; font-size: 14px; }
