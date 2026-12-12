@@ -47,6 +47,37 @@ struct LibraryModel: Codable, Hashable, Identifiable {
   }
 }
 
+struct LocalModel: Identifiable {
+  let id: String
+  let name: String
+  let directory: URL
+  let activeRole: ModelRole?
+  let sizeText: String
+  // Only ordinary library copies can be removed with ModelLibrary.remove.
+  let removableModel: LibraryModel?
+  var isActive: Bool { activeRole != nil }
+
+  init(id: String, name: String, directory: URL, activeRole: ModelRole?, removableModel: LibraryModel?) {
+    self.id = id
+    self.name = name
+    self.directory = directory
+    self.activeRole = activeRole
+    self.removableModel = removableModel
+    sizeText = Self.sizeText(at: directory)
+  }
+
+  private static func sizeText(at directory: URL) -> String {
+    guard let files = FileManager.default.enumerator(
+      at: directory, includingPropertiesForKeys: [.fileSizeKey])
+    else { return "大小未知" }
+    var total: Int64 = 0
+    for case let url as URL in files {
+      total += Int64((try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0)
+    }
+    return ByteCountFormatter.string(fromByteCount: total, countStyle: .file)
+  }
+}
+
 enum ModelLibrary {
   static let root = ModelLocation.root.deletingLastPathComponent().appendingPathComponent("Models")
   static let catalog = root.deletingLastPathComponent().appendingPathComponent("models.json")
@@ -96,6 +127,60 @@ enum ModelLibrary {
       }?.id ?? defaults.first { $0.role == .speech }?.id
     }
     return defaults.first { $0.role == role }?.id
+  }
+
+  static func localModels(
+    entries: [LibraryModel], defaults: [LibraryModel], selected: [ModelRole: String],
+    library: URL = root, sets: URL = ModelLocation.root, activeSet: URL = ModelLocation.active()
+  ) -> [LocalModel] {
+    let catalog = Dictionary(
+      (entries + defaults).map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+    var models: [String: LocalModel] = [:]
+
+    func directories(in root: URL) -> [URL] {
+      let children = (try? FileManager.default.contentsOfDirectory(
+        at: root, includingPropertiesForKeys: [.isDirectoryKey, .isSymbolicLinkKey],
+        options: .skipsHiddenFiles)) ?? []
+      return children.filter { url in
+        guard url.lastPathComponent.range(of: #"^[a-f0-9]{64}$"#, options: .regularExpression) != nil,
+          let info = try? url.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey])
+        else { return false }
+        return info.isDirectory == true && info.isSymbolicLink != true
+      }
+    }
+
+    for folder in directories(in: library) where installed(folder) {
+      let id = folder.lastPathComponent
+      let model = catalog[id]
+      models[id] = LocalModel(
+        id: id, name: model?.name ?? "本地模型 · \(id.prefix(8))", directory: folder,
+        activeRole: selected.first { $0.value == id }?.key,
+        removableModel: entries.first { $0.id == id })
+    }
+
+    // A role can be overridden independently. The other set members still exist on disk.
+    let current = activeSet.standardizedFileURL.path
+    let otherSets = directories(in: sets).filter { $0.standardizedFileURL.path != current }
+    for set in [activeSet] + otherSets {
+      let isCurrent = set.standardizedFileURL.path == current
+      for role in ModelRole.allCases {
+        let folder = set.appendingPathComponent(role.rawValue, isDirectory: true)
+        guard installed(folder) else { continue }
+        // Only the current manifest identifies its exact repository and revision.
+        let knownID = isCurrent ? legacyDefaultID(for: role, in: defaults) : nil
+        let id = knownID ?? "\(set.lastPathComponent):\(role.rawValue)"
+        let active = isCurrent && selected[role] == nil
+        if models[id] != nil && !active { continue }
+        models[id] = LocalModel(
+          id: id, name: catalog[id]?.name ?? "旧版\(role.title)模型 · \(set.lastPathComponent.prefix(8))",
+          directory: folder, activeRole: active ? role : nil, removableModel: nil)
+      }
+    }
+    return models.values.sorted {
+      if $0.isActive != $1.isActive { return $0.isActive }
+      if $0.activeRole != $1.activeRole { return $0.activeRole == .speech }
+      return $0.name.localizedStandardCompare($1.name) == .orderedAscending
+    }
   }
 
   static func mergeCatalog(

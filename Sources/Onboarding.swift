@@ -678,12 +678,7 @@ private struct ModelSetup: View {
   private func modelCard(_ role: ModelRole) -> some View {
     let model = settings.entries.first { $0.role == role && $0.id == settings.choices[role] }
     let name = model?.name ?? (role == .speech ? "Qwen3-ASR-0.6B" : "Qwen3-4B-Instruct")
-    let downloaded = model.map { entry in
-      ModelLibrary.installed(entry.location)
-        || (settings.defaultModels.contains { $0.id == entry.id }
-          && ModelLibrary.selectedID(role) == nil
-          && ModelLibrary.installed(ModelLibrary.directory(role)))
-    } ?? false
+    let downloaded = model.map { settings.isInstalled($0) } ?? false
     return VStack(alignment: .leading, spacing: 9) {
       Text(role.title)
         .font(.system(size: 10, weight: .medium))

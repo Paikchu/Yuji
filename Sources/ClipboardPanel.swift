@@ -2,18 +2,6 @@ import AppKit
 import Carbon.HIToolbox
 import SwiftUI
 
-private enum ClipboardInk {
-  // Follow the same semantic colors and system accent as the rest of Yuji.
-  static let surface = Color(nsColor: .controlBackgroundColor)
-  static let selectedRow = Color.accentColor.opacity(0.14)
-  static let border = Color(nsColor: .separatorColor)
-  static let ink = Color.primary
-  static let inkSoft = Color.secondary
-  static let jade = Color.accentColor
-  static let amber = Color.secondary
-  static let azure = Color.accentColor
-}
-
 private final class ClipboardFloatingPanel: NSPanel {
   override var canBecomeKey: Bool { true }
   override var canBecomeMain: Bool { false }
@@ -345,7 +333,7 @@ private struct ClipboardPanelView: View {
     .frame(maxWidth: .infinity, maxHeight: .infinity)
     .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 14))
     .overlay {
-      RoundedRectangle(cornerRadius: 14).strokeBorder(ClipboardInk.border, lineWidth: 1)
+      RoundedRectangle(cornerRadius: 14).strokeBorder(Color(nsColor: .separatorColor), lineWidth: 1)
         .allowsHitTesting(false)
     }
     .clipShape(RoundedRectangle(cornerRadius: 14))
@@ -424,7 +412,7 @@ private struct ClipboardPanelView: View {
   }
 }
 
-// MARK: - Reusable Components (Shared with ClipboardSettingsView)
+// MARK: - Clipboard history in Settings
 
 struct ClipboardFilterBar: View {
   @ObservedObject var manager: ClipboardManager
@@ -433,52 +421,24 @@ struct ClipboardFilterBar: View {
 
   var body: some View {
     let platforms = manager.store.distinctPlatforms()
-    HStack(spacing: 6) {
-      ScrollView(.horizontal, showsIndicators: false) {
-        HStack(spacing: 6) {
-          ForEach(ClipboardFilter.allCases) { item in
-            let active = filter == item
-            Button {
-              filter = item
-            } label: {
-              Text(item.rawValue)
-                .font(.system(size: 11.5, weight: active ? .semibold : .regular))
-                .foregroundStyle(active ? Color.white : ClipboardInk.ink)
-                .padding(.horizontal, 10)
-                .padding(.vertical, 4)
-                .background(
-                  Capsule(style: .continuous)
-                    .fill(active ? ClipboardInk.jade : ClipboardInk.ink.opacity(0.06)))
-            }
-            .buttonStyle(.plain)
-          }
-        }
+    HStack(spacing: SettingsStyle.sectionGap) {
+      Picker("内容类型", selection: $filter) {
+        ForEach(ClipboardFilter.allCases) { item in Text(item.rawValue).tag(item) }
       }
-      Spacer(minLength: 4)
-      Menu {
-        Button("所有平台") { platformFilter = nil }
-        if !platforms.isEmpty { Divider() }
+      .pickerStyle(.segmented)
+      .labelsHidden()
+      Spacer(minLength: 0)
+      Picker("来源", selection: $platformFilter) {
+        Text("所有平台").tag(nil as String?)
         ForEach(platforms, id: \.id) { item in
-          Button("\(item.name) (\(item.count))") { platformFilter = item.id }
+          Text("\(item.name) (\(item.count))").tag(Optional(item.id))
         }
-      } label: {
-        let currentName =
-          platformFilter.flatMap { id in platforms.first(where: { $0.id == id })?.name }
-          ?? "所有平台"
-        HStack(spacing: 4) {
-          Image(systemName: "app.badge")
-          Text(currentName)
-          Image(systemName: "chevron.down").font(.system(size: 9))
-        }
-        .font(.system(size: 11.5))
-        .padding(.horizontal, 8)
-        .padding(.vertical, 4)
-        .background(
-          RoundedRectangle(cornerRadius: 6, style: .continuous)
-            .fill(ClipboardInk.ink.opacity(0.06)))
       }
-      .menuStyle(.borderlessButton)
-      .fixedSize()
+      .labelsHidden()
+      .frame(width: 132, alignment: .trailing)
+      .onChange(of: platforms.map(\.id)) { _, ids in
+        if let platformFilter, !ids.contains(platformFilter) { self.platformFilter = nil }
+      }
     }
   }
 }
@@ -486,353 +446,148 @@ struct ClipboardFilterBar: View {
 struct ClipboardEntryRow: View {
   @ObservedObject var manager: ClipboardManager
   let entry: ClipboardEntry
-  let selected: Bool
-  var quickNumber: Int? = nil
-
-  private var badgeColor: Color {
-    if entry.isVoice { return ClipboardInk.jade }
-    switch entry.contentKind {
-    case .image, .file, .link: return ClipboardInk.azure
-    case .richText, .html, .platformObject: return ClipboardInk.amber
-    case .text: return ClipboardInk.inkSoft
-    }
-  }
 
   var body: some View {
-    HStack(alignment: .top, spacing: 9) {
-      leadingIcon
+    HStack(spacing: SettingsStyle.controlGap) {
+      if let thumb = manager.store.loadThumbnail(for: entry) {
+        Image(nsImage: thumb)
+          .resizable().scaledToFill()
+          .frame(width: 32, height: 32)
+          .clipShape(RoundedRectangle(cornerRadius: 5))
+      } else if !entry.isVoice, let icon = manager.icon(for: entry) {
+        Image(nsImage: icon).resizable().scaledToFit().frame(width: 24, height: 24)
+          .accessibilityHidden(true)
+      }
       VStack(alignment: .leading, spacing: 4) {
-        Text(entry.previewTitle)
-          .font(.system(size: 12.5, weight: .medium))
-          .foregroundStyle(ClipboardInk.ink)
-          .lineLimit(2)
-          .frame(maxWidth: .infinity, alignment: .leading)
-
-        HStack(spacing: 6) {
-          Text(entry.platformName)
-            .font(.system(size: 10.5))
-            .foregroundStyle(ClipboardInk.inkSoft)
-            .lineLimit(1)
-
-          Text(entry.formatLabel)
-            .font(.system(size: 10, weight: .medium))
-            .foregroundStyle(badgeColor)
-            .padding(.horizontal, 5)
-            .padding(.vertical, 1)
-            .background(
-              Capsule(style: .continuous).fill(badgeColor.opacity(0.12)))
-            .lineLimit(1)
-
-          Spacer(minLength: 2)
-
+        Text(entry.previewTitle).lineLimit(2)
+        HStack(spacing: 5) {
           if entry.pinned {
-            Image(systemName: "pin.fill")
-              .font(.system(size: 9))
-              .foregroundStyle(ClipboardInk.amber)
+            Image(systemName: "pin.fill").accessibilityLabel("已置顶")
           }
-
-          if let quickNumber {
-            Text("⌘\(quickNumber)")
-              .font(.system(size: 9.5, design: .monospaced))
-              .foregroundStyle(ClipboardInk.inkSoft.opacity(0.85))
-          } else {
-            Text(Self.relativeTime(entry.updatedAt))
-              .font(.system(size: 10))
-              .foregroundStyle(ClipboardInk.inkSoft.opacity(0.8))
-          }
+          let source = entry.isVoice ? entry.formatLabel : entry.platformName + " · " + entry.formatLabel
+          Text(source).lineLimit(1).help(source)
+          Spacer(minLength: 2)
+          Text(entry.updatedAt, format: .relative(presentation: .named)).fixedSize()
         }
+        .settingsNote()
       }
     }
-    .padding(.horizontal, 9)
-    .padding(.vertical, 7)
-    .background(
-      RoundedRectangle(cornerRadius: 9, style: .continuous)
-        .fill(selected ? ClipboardInk.selectedRow : Color.clear))
-    .overlay(
-      RoundedRectangle(cornerRadius: 9, style: .continuous)
-        .strokeBorder(selected ? ClipboardInk.jade.opacity(0.35) : Color.clear, lineWidth: 1))
-  }
-
-  @ViewBuilder private var leadingIcon: some View {
-    if let thumb = manager.store.loadThumbnail(for: entry) {
-      Image(nsImage: thumb)
-        .resizable()
-        .scaledToFill()
-        .frame(width: 30, height: 30)
-        .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
-    } else if let appIcon = manager.icon(for: entry) {
-      Image(nsImage: appIcon)
-        .resizable()
-        .scaledToFit()
-        .frame(width: 24, height: 24)
-        .padding(3)
-    } else {
-      Image(systemName: entry.isVoice ? "waveform" : "doc.on.clipboard")
-        .font(.system(size: 13))
-        .foregroundStyle(ClipboardInk.jade)
-        .frame(width: 30, height: 30)
-        .background(
-          RoundedRectangle(cornerRadius: 6, style: .continuous)
-            .fill(ClipboardInk.ink.opacity(0.06)))
-    }
-  }
-
-  private static func relativeTime(_ date: Date) -> String {
-    let diff = Int(Date().timeIntervalSince(date))
-    if diff < 45 { return "刚刚" }
-    if diff < 3600 { return "\(diff / 60)分钟前" }
-    if diff < 86400 { return "\(diff / 3600)小时前" }
-    return date.formatted(date: .numeric, time: .omitted)
+    .padding(.vertical, 5)
   }
 }
 
 struct ClipboardEntryDetailView: View {
   @ObservedObject var manager: ClipboardManager
   let entry: ClipboardEntry
-  let showPasteButtons: Bool
-  let onPaste: (Bool) -> Void
-  let onCopy: (Bool) -> Void
-
   @State private var showFormats = false
 
   var body: some View {
-    let reps = manager.store.representationInfos(for: entry.id)
-    VStack(alignment: .leading, spacing: 12) {
+    VStack(alignment: .leading, spacing: SettingsStyle.sectionGap) {
       header
-      formatBanner(reps: reps)
+      formatDetails
       contentPreview
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-      actionBar
+      HStack(spacing: SettingsStyle.controlGap) {
+        Button("复制") { _ = manager.copyEntry(entry, asPlainText: false) }
+          .help(entry.hasRichFormat ? "复制并保留原始格式" : "复制到系统剪贴板")
+        if entry.hasRichFormat && !entry.plainText.isEmpty {
+          Button("纯文本复制") { _ = manager.copyEntry(entry, asPlainText: true) }
+        }
+        Spacer()
+        Button(entry.pinned ? "取消置顶" : "置顶") { manager.store.togglePin(entry.id) }
+        Button("删除", role: .destructive) { manager.store.delete(entry.id) }
+          .help("删除此条记录")
+      }
     }
-    .padding(14)
   }
 
   private var header: some View {
-    HStack(alignment: .top, spacing: 10) {
-      if let icon = manager.icon(for: entry) {
-        Image(nsImage: icon)
-          .resizable()
-          .scaledToFit()
-          .frame(width: 32, height: 32)
-      } else {
-        Image(systemName: entry.isVoice ? "waveform" : "doc.on.clipboard")
-          .font(.system(size: 16))
-          .foregroundStyle(ClipboardInk.jade)
-          .frame(width: 32, height: 32)
-          .background(RoundedRectangle(cornerRadius: 8).fill(ClipboardInk.ink.opacity(0.06)))
-      }
-
-      VStack(alignment: .leading, spacing: 3) {
-        HStack(spacing: 6) {
-          Text(entry.platformName)
-            .font(.headline)
-          if let urlString = entry.sourceURL, let url = URL(string: urlString),
-            ["http", "https"].contains(url.scheme?.lowercased() ?? "")
-          {
-            Link(destination: url) {
-              Label(url.host ?? "来源网页", systemImage: "arrow.up.right.square")
-                .font(.caption)
-                .lineLimit(1)
-            }
+    VStack(alignment: .leading, spacing: 4) {
+      Text(entry.sourceSummary).font(.headline).lineLimit(2).help(entry.sourceSummary)
+      HStack(spacing: SettingsStyle.controlGap) {
+        Text(entry.updatedAt.formatted(date: .abbreviated, time: .shortened))
+          .fixedSize()
+        if let urlString = entry.sourceURL, let url = URL(string: urlString),
+          ["http", "https"].contains(url.scheme?.lowercased() ?? "")
+        {
+          Link(destination: url) {
+            Label(url.host ?? "来源网页", systemImage: "arrow.up.right.square").lineLimit(1)
           }
         }
-        Text(
-          entry.sourceSummary + " · "
-            + entry.updatedAt.formatted(date: .abbreviated, time: .shortened)
-        )
-        .font(.caption)
-        .foregroundStyle(ClipboardInk.inkSoft)
-        .lineLimit(1)
-        if let title = entry.windowTitle, !title.isEmpty {
-          Text(title)
-            .font(.caption2)
-            .foregroundStyle(ClipboardInk.inkSoft.opacity(0.85))
-            .lineLimit(1)
-        }
       }
-
-      Spacer()
-
-      Button {
-        manager.store.togglePin(entry.id)
-      } label: {
-        Image(systemName: entry.pinned ? "pin.fill" : "pin")
-          .foregroundStyle(entry.pinned ? ClipboardInk.amber : ClipboardInk.inkSoft)
+      .settingsNote()
+      if let title = entry.windowTitle, !title.isEmpty {
+        Text(title).settingsNote().lineLimit(1).help(title)
       }
-      .buttonStyle(.bordered)
-      .controlSize(.small)
-      .help(entry.pinned ? "取消置顶" : "置顶此条")
-
-      Button(role: .destructive) {
-        manager.store.delete(entry.id)
-      } label: {
-        Image(systemName: "trash")
-      }
-      .buttonStyle(.bordered)
-      .controlSize(.small)
-      .help("删除此条记录")
     }
   }
 
-  private func formatBanner(reps: [ClipboardRepresentationInfo]) -> some View {
-    VStack(alignment: .leading, spacing: 6) {
-      HStack(spacing: 6) {
-        Label(entry.formatLabel, systemImage: entry.hasRichFormat ? "sparkles.rectangle.stack" : "text.alignleft")
-          .font(.caption.weight(.medium))
-          .foregroundStyle(entry.hasRichFormat ? ClipboardInk.amber : ClipboardInk.jade)
-        ForEach(entry.formatTags.prefix(3), id: \.self) { tag in
-          if tag != entry.formatLabel {
-            Text(tag)
-              .font(.caption2)
-              .padding(.horizontal, 6)
-              .padding(.vertical, 2)
-              .background(Capsule().fill(ClipboardInk.ink.opacity(0.06)))
-          }
-        }
-        Spacer()
-        Text("\(entry.itemCount) 项 · \(reps.count) 种格式 · \(entry.formattedSize)")
-          .font(.caption2)
-          .foregroundStyle(ClipboardInk.inkSoft)
-      }
-
-      if !reps.isEmpty {
-        DisclosureGroup("原生格式详情 (\(reps.count) 种)", isExpanded: $showFormats) {
-          VStack(alignment: .leading, spacing: 3) {
-            ForEach(reps) { rep in
-              HStack {
-                Text(ClipboardPlatformDetector.humanReadableUTI(rep.uti))
-                  .font(.caption2)
-                  .lineLimit(1)
-                Spacer()
-                Text(rep.uti)
-                  .font(.system(size: 10, design: .monospaced))
-                  .foregroundStyle(ClipboardInk.inkSoft)
-                  .lineLimit(1)
-                Text(ByteCountFormatter.string(fromByteCount: Int64(rep.byteSize), countStyle: .file))
-                  .font(.caption2.monospacedDigit())
-                  .foregroundStyle(ClipboardInk.inkSoft)
-              }
+  private var formatDetails: some View {
+    let reps = manager.store.representationInfos(for: entry.id)
+    return DisclosureGroup(isExpanded: $showFormats) {
+      ScrollView {
+        VStack(alignment: .leading, spacing: 6) {
+          let tags = [entry.formatLabel] + entry.formatTags.filter { $0 != entry.formatLabel }
+          Text(tags.joined(separator: "、"))
+          ForEach(reps) { rep in
+            HStack {
+              Text(ClipboardPlatformDetector.humanReadableUTI(rep.uti)).lineLimit(1)
+              Spacer()
+              Text(rep.uti).lineLimit(1).truncationMode(.middle).help(rep.uti)
+              Text(ByteCountFormatter.string(fromByteCount: Int64(rep.byteSize), countStyle: .file))
+                .monospacedDigit().fixedSize()
             }
           }
-          .padding(.top, 4)
-        }
-        .font(.caption)
-        .foregroundStyle(ClipboardInk.inkSoft)
+        }.padding(.top, 6)
+      }.frame(maxHeight: 100)
+    } label: {
+      HStack {
+        Text("格式详情").fixedSize()
+        Spacer()
+        Text("\(entry.itemCount) 项 · \(reps.count) 种格式 · \(entry.formattedSize)").fixedSize()
       }
     }
-    .padding(9)
-    .background(
-      RoundedRectangle(cornerRadius: 8, style: .continuous)
-        .fill(ClipboardInk.surface))
-    .overlay(
-      RoundedRectangle(cornerRadius: 8, style: .continuous)
-        .strokeBorder(ClipboardInk.border, lineWidth: 1))
+    .settingsNote()
   }
 
   @ViewBuilder private var contentPreview: some View {
     if entry.contentKind == .image, let image = manager.store.loadPreviewImage(for: entry.id) {
       ScrollView([.horizontal, .vertical]) {
         Image(nsImage: image)
-          .resizable()
-          .scaledToFit()
+          .resizable().scaledToFit()
           .frame(maxWidth: 420, maxHeight: 280)
-          .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-          .padding(8)
+          .clipShape(RoundedRectangle(cornerRadius: 6))
       }
-      .frame(maxWidth: .infinity, maxHeight: .infinity)
-      .background(
-        RoundedRectangle(cornerRadius: 10, style: .continuous)
-          .fill(ClipboardInk.surface))
-      .overlay(
-        RoundedRectangle(cornerRadius: 10, style: .continuous)
-          .strokeBorder(ClipboardInk.border, lineWidth: 1))
     } else if entry.contentKind == .file {
       let urls = manager.store.loadFileURLs(for: entry.id)
       ScrollView {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: SettingsStyle.controlGap) {
           ForEach(urls, id: \.self) { url in
-            HStack(spacing: 8) {
+            HStack(spacing: SettingsStyle.controlGap) {
               Image(nsImage: NSWorkspace.shared.icon(forFile: url.path))
-                .resizable()
-                .frame(width: 24, height: 24)
+                .resizable().frame(width: 24, height: 24)
               VStack(alignment: .leading, spacing: 2) {
-                Text(url.lastPathComponent).font(.callout.weight(.medium))
-                Text(url.path).font(.caption2).foregroundStyle(ClipboardInk.inkSoft).lineLimit(1)
+                Text(url.lastPathComponent).lineLimit(2)
+                Text(url.path).settingsNote().lineLimit(1).truncationMode(.middle).help(url.path)
               }
               Spacer()
               Button("在访达中显示") {
                 NSWorkspace.shared.activateFileViewerSelecting([url])
-              }
-              .controlSize(.small)
+              }.fixedSize()
             }
-            Divider()
           }
         }
-        .padding(10)
       }
-      .background(
-        RoundedRectangle(cornerRadius: 10, style: .continuous)
-          .fill(ClipboardInk.surface))
-      .overlay(
-        RoundedRectangle(cornerRadius: 10, style: .continuous)
-          .strokeBorder(ClipboardInk.border, lineWidth: 1))
     } else if entry.contentKind == .richText, let attr = manager.store.loadRTFPreview(for: entry.id) {
       SafeAttributedPreview(attributedString: attr)
-        .background(
-          RoundedRectangle(cornerRadius: 10, style: .continuous)
-            .fill(ClipboardInk.surface))
-        .overlay(
-          RoundedRectangle(cornerRadius: 10, style: .continuous)
-            .strokeBorder(ClipboardInk.border, lineWidth: 1))
-        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
     } else {
       ScrollView {
         Text(entry.plainText)
-          .font(.system(size: 13))
+          .lineSpacing(3)
           .textSelection(.enabled)
           .frame(maxWidth: .infinity, alignment: .leading)
-          .padding(12)
       }
-      .background(
-        RoundedRectangle(cornerRadius: 10, style: .continuous)
-          .fill(ClipboardInk.surface))
-      .overlay(
-        RoundedRectangle(cornerRadius: 10, style: .continuous)
-          .strokeBorder(ClipboardInk.border, lineWidth: 1))
     }
-  }
-
-  @ViewBuilder private var actionButtons: some View {
-    if showPasteButtons {
-      Button("粘贴") { onPaste(false) }
-        .buttonStyle(.borderedProminent)
-        .tint(ClipboardInk.jade)
-        .help(entry.hasRichFormat ? "保留格式粘贴（回车）" : "粘贴（回车）")
-        .fixedSize()
-    }
-    Button("复制") { onCopy(false) }
-      .buttonStyle(.bordered)
-      .help(entry.hasRichFormat ? "复制并保留原始格式" : "复制到系统剪贴板")
-      .fixedSize()
-    if entry.hasRichFormat && !entry.plainText.isEmpty {
-      if showPasteButtons {
-        Button("纯文本粘贴") { onPaste(true) }
-          .buttonStyle(.bordered)
-          .help("仅粘贴纯文本（⌥回车）")
-          .fixedSize()
-      }
-      Button("纯文本复制") { onCopy(true) }
-        .buttonStyle(.bordered)
-        .fixedSize()
-    }
-  }
-
-  private var actionBar: some View {
-    ViewThatFits(in: .horizontal) {
-      HStack(spacing: 8) { actionButtons }
-      VStack(alignment: .leading, spacing: 6) { actionButtons }
-    }
-    .frame(maxWidth: .infinity, alignment: .leading)
   }
 }
 

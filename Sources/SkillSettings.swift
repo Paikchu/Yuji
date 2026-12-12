@@ -9,41 +9,41 @@ struct SkillSettings: View {
   @State private var deleting = false
 
   var body: some View {
-    HSplitView {
-      VStack(alignment: .leading, spacing: 8) {
-        List(store.skills, selection: $selected) { skill in
-          Text(skill.name).lineLimit(1).tag(skill.id)
-        }
-        Button {
-          edit(VoiceSkill())
-        } label: {
-          Label("新建技能", systemImage: "plus")
-        }.padding([.leading, .bottom], 10)
-      }
-      .frame(minWidth: 150, idealWidth: 185)
-      VStack(alignment: .leading, spacing: 14) {
-        if let selected, let skill = store[selected] {
-          Text(skill.name).font(.title2.bold())
-          ShortcutRow(keys: keys, action: .skill(skill.id), shortcut: skill.shortcut)
-          Text("AI 指令").font(.headline)
-          ScrollView {
-            Text(skill.instruction).textSelection(.enabled)
-              .frame(maxWidth: .infinity, alignment: .leading)
+    SettingsPage(.skills) {
+      Button("新建技能…") { edit(VoiceSkill()) }
+    } content: {
+      if store.skills.isEmpty {
+        SettingsEmptyState(title: "还没有技能", hint: "新建技能后，用 \(voiceShortcut) 说出技能名称即可调用。")
+      } else {
+        SettingsSplit {
+          List(store.skills, selection: $selected) { skill in
+            Text(skill.name).lineLimit(1).help(skill.name)
+              .frame(minHeight: 30).tag(skill.id)
           }
-          HStack {
-            Button("编辑…") { edit(skill) }
-            Spacer()
-            Button("删除…", role: .destructive) { keys.endEditing(); deleting = true }
+        } detail: {
+          if let selected, let skill = store[selected] {
+            VStack(alignment: .leading, spacing: SettingsStyle.sectionGap) {
+              ScrollView {
+                VStack(alignment: .leading, spacing: 10) {
+                  Text(skill.name).font(.headline).textSelection(.enabled)
+                  ShortcutRow(keys: keys, action: .skill(skill.id), shortcut: skill.shortcut)
+                  Divider()
+                  Text("技能指令").settingsNote()
+                  Text(skill.instruction).lineSpacing(3).textSelection(.enabled)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+              }
+              HStack {
+                Button("编辑…") { edit(skill) }
+                Spacer()
+                Button("删除…", role: .destructive) { keys.endEditing(); deleting = true }
+              }
+            }
+          } else {
+            Text("选择一个技能查看指令").foregroundStyle(.secondary)
           }
-        } else {
-          Text("保存常用的 AI 指令").font(.title2.bold())
-          Text("用 \(voiceShortcut) 说出要求，语记会按整句话匹配技能。也可以为技能设置专属快捷键。")
-            .foregroundStyle(.secondary)
-          Spacer()
         }
       }
-      .frame(minWidth: 285, maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-      .padding(18)
     }
     .onAppear { if selected == nil { selected = store.skills.first?.id } }
     .onChange(of: selected) { keys.endEditing() }
@@ -79,11 +79,10 @@ private struct SkillEditor: View {
     store.skills.contains { $0.id != skill.id && SkillRoute.normalized($0.name) == SkillRoute.normalized(name) }
   }
   var body: some View {
-    VStack(alignment: .leading, spacing: 10) {
-      TextField("名称", text: $skill.name, prompt: Text("项目周报"))
-      Text("AI 指令").font(.headline)
-      TextEditor(text: $skill.instruction).font(.body).frame(minHeight: 115)
-        .border(.quaternary).accessibilityLabel("AI 指令")
+    SettingsSheet(store[skill.id] == nil ? "新建技能" : "编辑技能") {
+      TextField("技能名称", text: $skill.name, prompt: Text("技能名称，例如「整理周报」"))
+      Text("技能指令").font(SettingsStyle.label)
+      TextEditor(text: $skill.instruction).settingsEditor().accessibilityLabel("技能指令")
       HStack {
         if duplicate { Text("已有同名技能").foregroundStyle(.red) }
         Spacer()
@@ -97,6 +96,6 @@ private struct SkillEditor: View {
         .disabled(SkillRoute.normalized(name).isEmpty || duplicate
           || skill.instruction.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
       }
-    }.frame(width: 420).padding()
+    }
   }
 }
