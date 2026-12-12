@@ -274,7 +274,7 @@ function createVoiceDemo(motion) {
   document.addEventListener("visibilitychange", sync);
 }
 
-(() => {
+function startSite() {
   if (!("IntersectionObserver" in window) || !("ResizeObserver" in window)) return;
   // Without the layout rules the canvas would size itself from its own pixel buffer.
   if (getComputedStyle(document.querySelector(".ribbons")).position !== "absolute") return;
@@ -387,4 +387,9 @@ function createVoiceDemo(motion) {
   }
   observeIndex();
   window.addEventListener("resize", observeIndex);
-})();
+}
+
+// WebKit can run a deferred script before the stylesheet has finished loading.
+const stylesheet = document.querySelector('link[rel="stylesheet"]');
+if (stylesheet.sheet) startSite();
+else stylesheet.addEventListener("load", startSite, { once: true });
