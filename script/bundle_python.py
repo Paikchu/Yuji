@@ -87,7 +87,8 @@ def build(app, cache):
         shutil.copytree(temp / "python/licenses", resources / "Python-Licenses")
         # Pillow wheels nest libs in .dylibs. Flatten them before signing, preserve relative loads.
         for binary in [exe, *sorted(frameworks.iterdir())]:
-            subprocess.run(["lipo", "-verify_arch", "arm64", str(binary)], check=True)
+            # Xcode 26 treats every argument after -verify_arch as an architecture.
+            subprocess.run(["/usr/bin/lipo", str(binary), "-verify_arch", "arm64"], check=True)
             loads = subprocess.check_output(["otool", "-L", str(binary)], text=True).splitlines()[1:]
             edits = []
             if binary.suffix == ".dylib":

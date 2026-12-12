@@ -1,7 +1,7 @@
 #!/bin/bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
-work=$(mktemp -d "$TMPDIR/yuji-python-test.XXXXXXXX")
+work=$(mktemp -d "${TMPDIR:-/tmp}/yuji-python-test.XXXXXXXX")
 trap 'rm -rf "$work"' EXIT
 app="${1:-dist/语记.app}"
 helper="$(cd "$app/Contents/Helpers" && pwd -P)/YujiPython.app"
