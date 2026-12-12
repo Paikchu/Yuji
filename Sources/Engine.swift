@@ -244,8 +244,10 @@ actor Writer {
       !Self.needsLanguageModel(request),
       request.range(of: #"(?i)^(?:请|先|请先|暂时|请暂时)?(?:取消|停止|算了|我打算|他说|她说|cancel|(?:不用|别用|不要|别执行|别压缩|别处理|do not|don't)[^，,。；;]*$)|这几个字|这个词|取消操作|停止处理"#,
         options: .regularExpression) == nil else { return false }
+    let officeHint = request.range(of: #"(?i)word|docx|excel|xlsx|pptx|powerpoint"#,
+      options: .regularExpression) == nil ? "" : "\n将文件转换为 Office 文档、按行排版、生成表格或幻灯片都属于文件操作。"
     let answer = try await complete(request, """
-      输入对象已确定为 Finder 选中的文件。判断用户是否在下达操作指令。
+      输入对象已确定为 Finder 选中的文件。判断用户是否在下达操作指令。\(officeHint)
       用户可以省略操作对象。仅支持离线脚本能完成的格式转换、排序、去重、提取或合并。语言翻译、润色或改写输出 0。
       即使只说操作和目标，只要有明确要求就输出 1。
       闲聊、引用、假设、取消、删除原件或没有具体操作，输出 0。只能回答 1 或 0。
@@ -504,8 +506,17 @@ actor Writer {
       } else {
         target = requirements.format?.rawValue ?? "txt"
         examples = """
-          Use from charset_normalizer import from_bytes. Detect encoding with from_bytes(data).best().
-          Return the converted text encoded as UTF-8.
+          The offline charset_normalizer package is installed. Use this pattern for UTF-8 conversion:
+          from charset_normalizer import from_bytes
+          def process(data):
+              match = from_bytes(data).best()
+              progress(1, 2)
+              if match is None:
+                  raise ValueError()
+              output = str(match).encode("utf-8")
+              progress(2, 2)
+              return output
+          Adapt only as needed. Do not return status messages or encoding names instead of the text.
           """
       }
       prompt = """
