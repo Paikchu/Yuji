@@ -1,0 +1,12 @@
+{
+  "skills":[
+    {"name":"输出限额","input":"file","instruction":"将图片转成 JPG，输出必须小于 150 KB；输入图片可能超过 2 MB。"},
+    {"name":"限制长边","input":"file","instruction":"将图片长边缩小到 800 像素以内，输出小于 90 KB 的 JPG。"},
+    {"name":"名单转表格","input":"file","instruction":"将 UTF-8 文本中每个非空行作为一个姓名，导出 CSV，列名 name，保留原来的顺序。"}
+  ],
+  "cases":[
+    {"request":"输出限额","expected":["输出限额"],"expectedFormat":"jpg"},
+    {"request":"限制长边","expected":["限制长边"],"expectedFormat":"jpg"},
+    {"request":"名单转表格","expected":["名单转表格"],"expectedFormat":"csv","source":"张三\n李四\n\n王五","outputContains":["name","张三","王五"]}
+  ]
+}

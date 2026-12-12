@@ -21,7 +21,7 @@ struct Evaluation {
       if row.mode == .rewrite {
         let skills = (row.skills ?? []).map { VoiceSkill(name: $0.name, instruction: $0.instruction) }
         let selection = row.selection.flatMap { $0.isEmpty ? nil : $0 }
-        let route = try await writer.command(row.raw, in: skills, hasSelection: selection != nil)
+        let route = try await writer.command(row.raw, in: skills, context: selection == nil ? .speech : .text)
         switch route {
         case .inline(let skill, let material):
           record["skill"] = skill.name
@@ -275,6 +275,8 @@ enum SkillMatchingCheck {
       let outputContains: [String]?
       let outputOmits: [String]?
       let expectedFormat: String?
+      let finderFile: Bool?
+      let expectedIssue: String?
     }
     let skills: [Skill]
     let cases: [Scenario]
@@ -301,16 +303,25 @@ enum SkillMatchingCheck {
         request = scenario.request
       }
       let start = now()
-      let route = try await writer.command(request, in: skills, hasSelection: true)
+      let file = scenario.finderFile == true || scenario.expectedFormat != nil
+      let route: SkillRoute
+      do {
+        route = try await writer.command(request, in: skills, context: file ? .file : .text)
+      } catch {
+        guard let issue = scenario.expectedIssue, error.localizedDescription.contains(issue) else { throw error }
+        let evidence: [String: Any] = ["request": request, "issue": error.localizedDescription, "passed": true]
+        FileHandle.standardOutput.write(try JSONSerialization.data(withJSONObject: evidence) + Data([10]))
+        continue
+      }
       let actual: [String]
       switch route {
       case .rewrite: actual = ["rewrite"]
       case .missing: actual = ["missing"]
       case .skills(let matches): actual = matches.map(\.name)
-      case .inline(let skill, _): actual = [skill.name]
+      case .inline(let skill, _): actual = file ? ["unexpected-inline"] : [skill.name]
       }
       let routingTime = (now() - start) * 1000
-      var passed = Set(actual) == Set(scenario.expected)
+      var passed = scenario.expectedIssue == nil && Set(actual) == Set(scenario.expected)
       var row: [String: Any] = [
         "request": scenario.request, "transcript": request, "actual": actual,
         "expected": scenario.expected, "routing_ms": routingTime,

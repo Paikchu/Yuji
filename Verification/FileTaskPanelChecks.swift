@@ -21,7 +21,7 @@ struct VoiceError: Error {
       let anchor = button.window!.convertToScreen(button.convert(button.bounds, to: nil))
       let visible = button.window!.screen!.visibleFrame
       let front = NSWorkspace.shared.frontmostApplication
-      panel.start(id, name: "压缩图片", button: button, cancel: {})
+      panel.start(id, name: "压缩图片", input: "会议资料附件 123.png", button: button, cancel: {})
       try! await Task.sleep(for: .milliseconds(180))
       let hud = app.windows.compactMap { $0 as? NSPanel }.first { $0.isVisible && $0.frame.width == 254 }!
       precondition(!hud.isKeyWindow && NSWorkspace.shared.frontmostApplication == front)

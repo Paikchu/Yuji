@@ -97,6 +97,10 @@ struct SkillFile: Sendable {
     await progress(.copying)
     guard let stamp else { throw VoiceError("请选择普通文件，不支持链接或文件夹") }
     guard stamp.size > 0, stamp.size <= 100_000_000 else { throw VoiceError("请选择 100 MB 以内的非空文件") }
+    if let cloud = try? url.resourceValues(forKeys: [.ubiquitousItemDownloadingStatusKey]),
+      cloud.ubiquitousItemDownloadingStatus == .notDownloaded {
+      throw VoiceError("请先在 Finder 下载这份 iCloud 文件，再重新运行")
+    }
     let folder = url.deletingLastPathComponent()
     let directory = open(folder.path, O_RDONLY | O_DIRECTORY | O_CLOEXEC | O_NOFOLLOW)
     guard directory >= 0 else { throw VoiceError("无法打开原文件夹，请检查访问权限") }
@@ -109,7 +113,7 @@ struct SkillFile: Sendable {
     await progress(.saving)
     try Task.checkCancellation()
     let output = try saveNewFile(result, suffix: suffix, in: directory, expected: stamp)
-    return Result(url: folder.appendingPathComponent(output, isDirectory: false), bytes: result.count)
+    return Result(url: output, bytes: result.count)
   }
 
   // read(upToCount:) creates independent bytes, never a mapping of the source file.
@@ -122,20 +126,31 @@ struct SkillFile: Sendable {
     let changed = VoiceError("原文件已变化，请重新选择")
     guard fstat(fd, &info) == 0, Stamp(info) == expected else { throw changed }
     let handle = FileHandle(fileDescriptor: fd, closeOnDealloc: false)
-    guard let data = try handle.read(upToCount: Int(expected.size)), data.count == expected.size,
-      fstat(fd, &info) == 0, Stamp(info) == expected else { throw changed }
+    var data = Data()
+    data.reserveCapacity(Int(expected.size))
+    while data.count < expected.size {
+      try Task.checkCancellation()
+      let count = min(1_048_576, Int(expected.size) - data.count)
+      guard let part = try handle.read(upToCount: count), !part.isEmpty else { throw changed }
+      data.append(part)
+    }
+    guard fstat(fd, &info) == 0, Stamp(info) == expected else { throw changed }
     return data
   }
 
-  private func saveNewFile(_ data: Data, suffix: String, in directory: Int32, expected: Stamp) throws -> String {
+  private func saveNewFile(_ data: Data, suffix: String, in directory: Int32, expected: Stamp) throws -> URL {
     let temporary = ".yuji-\(UUID().uuidString).tmp"
     let fd = openat(directory, temporary, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0o600)
-    guard fd >= 0 else { throw VoiceError("无法在原文件夹另存文件，请检查写入权限") }
+    guard fd >= 0 else {
+      if errno == ENOSPC || errno == EDQUOT { throw VoiceError("磁盘空间不足，请清理后重试") }
+      throw VoiceError("无法在原文件夹另存文件，请检查写入权限")
+    }
     var published = false
     defer { if !published { unlinkat(directory, temporary, 0) } }
-    let handle = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
+    defer { close(fd) }
+    let handle = FileHandle(fileDescriptor: fd, closeOnDealloc: false)
     try handle.write(contentsOf: data)
-    try handle.close()
+    try handle.synchronize()
 
     var info = stat()
     guard fstatat(directory, url.lastPathComponent, &info, AT_SYMLINK_NOFOLLOW) == 0,
@@ -149,7 +164,11 @@ struct SkillFile: Sendable {
       let name = stem + " - 处理后" + (index == 1 ? "" : " \(index)") + "." + suffix
       if renameatx_np(directory, temporary, directory, name, UInt32(RENAME_EXCL)) == 0 {
         published = true
-        return name
+        var path = [CChar](repeating: 0, count: Int(MAXPATHLEN))
+        if fcntl(fd, F_GETPATH, &path) == 0 {
+          return URL(fileURLWithPath: String(cString: path), isDirectory: false)
+        }
+        return url.deletingLastPathComponent().appendingPathComponent(name, isDirectory: false)
       }
       if errno != EEXIST { throw VoiceError("无法另存结果，请检查磁盘空间和文件夹权限") }
     }
@@ -205,7 +224,7 @@ extension ImageScript {
     throw VoiceError("无法压到目标大小，请调高 KB 数")
   }
 
-  private static func opaqueImage(_ image: CGImage, edge: Int) throws -> CGImage {
+  static func opaqueImage(_ image: CGImage, edge: Int) throws -> CGImage {
     let scale = min(1, Double(edge) / Double(max(image.width, image.height)))
     let width = max(1, Int((Double(image.width) * scale).rounded()))
     let height = max(1, Int((Double(image.height) * scale).rounded()))

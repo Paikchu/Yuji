@@ -18,7 +18,7 @@ struct PythonScript: Sendable {
 
   let code: String
   let format: Format
-  let byteLimit: Int?
+  let requirements: FileRequirements
 
   init(_ source: String, instruction: String) throws {
     var lines = source.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -36,23 +36,31 @@ struct PythonScript: Sendable {
     else { throw VoiceError("未能生成功能，请说明需要的输出格式") }
     self.format = format
     code = lines.joined(separator: "\n")
-    byteLimit = Self.requestedBytes(in: instruction)
-  }
-
-  static func requestedBytes(in instruction: String) -> Int? {
-    let size = try! NSRegularExpression(pattern: #"(?i)(\d+(?:\.\d+)?)\s*(kb|mb|千字节|兆)(?![a-z])"#)
-    let text = instruction as NSString
-    guard let match = size.matches(in: instruction, range: NSRange(location: 0, length: text.length)).last,
-      let value = Double(text.substring(with: match.range(at: 1))) else { return nil }
-    let unit = text.substring(with: match.range(at: 2)).lowercased()
-    return Int(min(100_000_000.0, value * (["mb", "兆"].contains(unit) ? 1_000_000.0 : 1000.0)))
+    requirements = try FileRequirements(instruction)
+    try requirements.verifyFormat(format)
   }
 
   func preflight() async throws {
     try await checkSyntax()
-    guard format.imageType != nil, byteLimit != nil else { return }
-    for width in [48, 1800] {
-      _ = try await execute(on: Self.testPNG(width: width))
+    if !requirements.textInput && (format.imageType != nil ||
+      ["png", "jpg", "webp", "heic", "heif"].contains(requirements.inputFormat ?? "")) {
+      // An explicit fixed size may legitimately be impossible on a large noisy input.
+      let dimensions = requirements.keepDimensions || requirements.width != nil || requirements.height != nil
+      for width in dimensions || requirements.byteLimit == nil ? [48] : [48, 1800] {
+        _ = try await execute(on: Self.testPNG(width: width))
+      }
+    } else if requirements.inputFormat == nil || requirements.textInput {
+      let fixture: String
+      switch requirements.inputFormat {
+      case "json": fixture = #"[{"name":"Alice","value":12}]"#
+      case "csv": fixture = "name,value\nAlice,12\n"
+      default: fixture = "Alpha\n张三\nalpha\n\n张三\n"
+      }
+      do { _ = try await execute(on: Data(fixture.utf8)) }
+      catch is EmptyFileResult { /* A filter can correctly match no lines. */ }
+      catch is UnmatchedSample where ["csv", "json"].contains(requirements.inputFormat ?? "") {
+        // A synthetic row can lack the user's actual columns.
+      }
     }
   }
 
@@ -82,23 +90,35 @@ struct PythonScript: Sendable {
   }
 
   func execute(on copy: Data) async throws -> Data {
-    let data = try await PythonSandbox.run(code, input: copy)
+    let source = try ImageInfo(copy)
+    if requirements.textInput && source != nil { throw VoiceError("这个技能需要文字文件，请重新选择") }
+    let flatten = source?.alpha == true && format == .jpg && requirements.whiteBackground
+    let payload: Data
+    if let source, flatten || [UTType.heic.identifier, UTType.heif.identifier].contains(source.type) {
+      payload = try source.normalizedPNG(flatten: flatten)
+    } else { payload = copy }
     try Task.checkCancellation()
-    guard !data.isEmpty else { throw VoiceError("没有生成内容，未保存文件") }
-    if let byteLimit, data.count >= byteLimit {
-      throw VoiceError("结果未达到大小要求，未保存文件")
+    let data = try await PythonSandbox.run(code, input: payload, csv: format == .csv)
+    try Task.checkCancellation()
+    if data.isEmpty {
+      if [.txt, .md, .csv].contains(format) { throw EmptyFileResult() }
+      throw VoiceError("没有生成内容，未保存文件")
+    }
+    if let limit = requirements.byteLimit, data.count >= limit {
+      throw VoiceError("结果为 \(data.count) 字节，未低于 \(limit) 字节，未保存")
     }
     if let type = format.imageType {
-      guard let source = CGImageSourceCreateWithData(data as CFData, nil),
-        CGImageSourceGetType(source) as String? == type.identifier,
-        CGImageSourceGetCount(source) == 1, CGImageSourceGetStatus(source) == .statusComplete,
-        let props = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
-        let w = props[kCGImagePropertyPixelWidth] as? Int, let h = props[kCGImagePropertyPixelHeight] as? Int,
-        (1...16384).contains(w), (1...16384).contains(h), w * h <= 64_000_000
-      else { throw VoiceError("图片格式或尺寸有误，未保存文件") }
+      guard let image = try ImageInfo(data), image.type == type.identifier,
+        CGImageSourceCreateImageAtIndex(image.source, 0, [kCGImageSourceShouldCacheImmediately: true] as CFDictionary) != nil,
+        CGImageSourceGetStatusAtIndex(image.source, 0) == .statusComplete
+      else { throw VoiceError("图片无法完整解码或格式不符，未保存文件") }
+      try requirements.verifyImage(image, input: source)
     } else {
-      guard !data.contains(0), String(data: data, encoding: .utf8) != nil else {
+      guard !data.contains(0), let text = String(data: data, encoding: .utf8) else {
         throw VoiceError("未能生成有效的 UTF-8 文字")
+      }
+      if text.trimmingCharacters(in: .whitespacesAndNewlines) == "UNSUPPORTED" {
+        throw VoiceError("当前功能不支持这个文件，请检查格式和指令")
       }
       if format == .json, (try? JSONSerialization.jsonObject(with: data, options: [.fragmentsAllowed])) == nil {
         throw VoiceError("生成的 JSON 无效，未保存文件")
@@ -106,6 +126,10 @@ struct PythonScript: Sendable {
     }
     return data
   }
+}
+
+private struct UnmatchedSample: LocalizedError {
+  var errorDescription: String? { "文件内容与要求不匹配，请检查格式、列名和数据" }
 }
 
 enum PythonSandbox {
@@ -146,7 +170,7 @@ enum PythonSandbox {
     import ast, contextlib, resource, PIL
     PIL.__path__.append(native)
     for key, value in [(resource.RLIMIT_CORE, 0), (resource.RLIMIT_CPU, 10),
-                       (resource.RLIMIT_FSIZE, \(outputLimit)), (resource.RLIMIT_NOFILE, 32)]:
+                       (resource.RLIMIT_FSIZE, \(outputLimit + 4)), (resource.RLIMIT_NOFILE, 32)]:
         resource.setrlimit(key, (value, value))
     try:
         os.stat('/etc/hosts')
@@ -159,24 +183,63 @@ enum PythonSandbox {
     source = stream.read(size).decode('utf-8')
     try:
         tree = ast.parse(source)
-        if not any(isinstance(node, ast.FunctionDef) and node.name == 'process' for node in tree.body):
+        functions = [node for node in tree.body if isinstance(node, ast.FunctionDef) and node.name == 'process']
+        if len(functions) != 1 or len(functions[0].args.args) != 1 or functions[0].args.kwonlyargs:
             sys.exit(71)
         compiled = compile(tree, '<skill>', 'exec')
     except (SyntaxError, ValueError):
         sys.exit(71)
-    if sys.argv[1] == 'check':
-        sys.stdout.buffer.write(b'OK')
-        sys.exit(0)
-    payload = stream.read()
-    namespace = {'__name__': 'yuji_skill'}
-    with contextlib.redirect_stdout(sys.stderr):
-        exec(compiled, namespace)
-        result = namespace['process'](payload)
-    if type(result) is str:
-        result = result.encode('utf-8')
+    import importlib.util
+    from PIL import Image
+    Image.MAX_IMAGE_PIXELS = 64000000
+    try:
+        if sys.argv[1] == 'check':
+            for node in ast.walk(tree):
+                modules = []
+                if isinstance(node, ast.Import):
+                    modules = [item.name for item in node.names]
+                elif isinstance(node, ast.ImportFrom) and node.module:
+                    modules = [node.module]
+                for name in modules:
+                    if importlib.util.find_spec(name) is None:
+                        sys.exit(73)
+            sys.stdout.buffer.write(b'OK')
+            sys.exit(0)
+        payload = stream.read()
+        namespace = {'__name__': 'yuji_skill'}
+        with contextlib.redirect_stdout(sys.stderr):
+            exec(compiled, namespace)
+            result = namespace['process'](payload)
+        if type(result) is str:
+            result = result.encode('utf-8')
+    except ImportError:
+        sys.exit(73)
+    except UnicodeError:
+        sys.exit(74)
+    except (Image.UnidentifiedImageError, Image.DecompressionBombError):
+        sys.exit(75)
+    except PermissionError:
+        sys.exit(76)
+    except (KeyError, IndexError):
+        sys.exit(77)
+    except ValueError:
+        sys.exit(80)
+    except MemoryError:
+        sys.exit(78)
     if type(result) is not bytes or len(result) > \(outputLimit):
         sys.exit(72)
-    sys.stdout.buffer.write(result)
+    if sys.argv[1] == 'csv' and result:
+        import csv, io
+        try:
+            reader = csv.reader(io.StringIO(result.decode('utf-8-sig'), newline=''), strict=True)
+            width = None
+            for row in reader:
+                if not row: continue
+                if width is None: width = len(row)
+                if len(row) != width: sys.exit(79)
+        except (csv.Error, UnicodeError):
+            sys.exit(79)
+    sys.stdout.buffer.write(len(result).to_bytes(4, 'big') + result)
     """
 
   private static func anonymousFile() throws -> FileHandle {
@@ -187,7 +250,7 @@ enum PythonSandbox {
     return FileHandle(fileDescriptor: fd, closeOnDealloc: true)
   }
 
-  static func run(_ code: String, input: Data?) async throws -> Data {
+  static func run(_ code: String, input: Data?, csv: Bool = false) async throws -> Data {
     try Task.checkCancellation()
     guard FileManager.default.isExecutableFile(atPath: launcher) else {
       throw VoiceError("系统沙盒不可用，已停止运行")
@@ -205,7 +268,7 @@ enum PythonSandbox {
     let child = Process()
     child.executableURL = URL(fileURLWithPath: launcher)
     child.arguments = ["-D", "ROOT=" + runtime.path, "-D", "PY=" + interpreter, "-p", profile,
-      interpreter, "-BsSP", "-c", bootstrap, input == nil ? "check" : "run"]
+      interpreter, "-BsSP", "-c", bootstrap, input == nil ? "check" : (csv ? "csv" : "run")]
     // Set only the sealed helper's library root. Disable site, user packages, cwd and bytecode writes.
     child.environment = ["PYTHONHOME": resources]
     child.currentDirectoryURL = URL(fileURLWithPath: "/", isDirectory: true)
@@ -233,19 +296,39 @@ enum PythonSandbox {
     }
     try Task.checkCancellation()
     guard child.terminationReason == .exit, child.terminationStatus == 0 else {
+      if child.terminationReason == .uncaughtSignal {
+        switch child.terminationStatus {
+        case SIGXCPU: throw VoiceError("处理超时，请缩小文件或简化要求")
+        case SIGXFSZ: throw VoiceError("结果超过 32 MB，未保存文件")
+        default: throw VoiceError("处理异常中断，原文件未更改")
+        }
+      }
       switch child.terminationStatus {
       case 70: throw VoiceError("沙盒检查失败，已停止运行")
       case 71: throw VoiceError("功能有误，请重新生成")
       case 72: throw VoiceError("请将输出文件控制在 32 MB 以内")
-      default: throw VoiceError("文件处理失败，未保存文件")
+      case 73: throw VoiceError("所需组件不可用，请改用内置功能后重新生成")
+      case 74: throw VoiceError("无法读取文字编码，请先保存为 UTF-8")
+      case 75: throw VoiceError("无法识别图片，请检查格式、尺寸或文件是否损坏")
+      case 76: throw VoiceError("操作超出了文件副本的范围，已停止")
+      case 77: throw UnmatchedSample()
+      case 78: throw VoiceError("处理时内存不足，请缩小文件")
+      case 79: throw VoiceError("生成的 CSV 引号或列数有误，未保存")
+      case 80: throw VoiceError("文件数据或限制条件无法满足要求，请检查格式和目标值")
+      default: throw VoiceError("文件处理失败，请检查输入格式或重新生成功能")
       }
     }
     try response.seek(toOffset: 0)
-    let result = try response.read(upToCount: outputLimit + 1) ?? Data()
-    guard result.count <= outputLimit, input != nil || result == Data("OK".utf8) else {
-      throw VoiceError("功能验证未通过")
+    let result = try response.read(upToCount: outputLimit + 5) ?? Data()
+    if input == nil {
+      guard result == Data("OK".utf8) else { throw VoiceError("功能验证未通过") }
+      return result
     }
-    return result
+    let length = result.prefix(4).reduce(0) { ($0 << 8) | Int($1) }
+    guard result.count >= 4, length <= outputLimit, length == result.count - 4 else {
+      throw VoiceError("未收到完整的处理结果，未保存文件")
+    }
+    return Data(result.dropFirst(4))
   }
 }
 

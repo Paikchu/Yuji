@@ -77,7 +77,10 @@ private enum CapturePurpose {
   private var statusVoiceItems: [NSMenuItem] = []
   private var statusClipboardItem: NSMenuItem?
   private var statusUpdateItem: NSMenuItem?
-  var busy: Bool { modelSettings.running || selectionTask != nil || active != nil || working != nil }
+  private var foregroundBusy: Bool { modelSettings.running || selectionTask != nil || active != nil || working != nil }
+  var busy: Bool { foregroundBusy || keys.skills.isPreparing }
+  private var recentFileItem: NSMenuItem?
+  private var recentFile: URL?
   func applicationDidFinishLaunching(_ notification: Notification) {
     // An update from an older version can leave a temporary draft pasteboard.
     if let name = UserDefaults.standard.string(forKey: "updateDraftHandoff") {
@@ -108,6 +111,9 @@ private enum CapturePurpose {
     menu.addItem(.separator())
     statusClipboardItem = item("快速粘贴", #selector(menuClipboard))
     menu.addItem(.separator())
+    recentFileItem = item("在 Finder 中显示上次结果", #selector(revealLastFile))
+    recentFileItem?.isHidden = true
+    keys.skills.didFinishPreparing = { [weak self] in self?.scheduleIdle() }
     let settingsItem = item("设置…", #selector(showSettings))
     settingsItem.keyEquivalent = ","
     statusUpdateItem = item("检查更新…", #selector(checkForUpdates))
@@ -135,7 +141,7 @@ private enum CapturePurpose {
       guard let self else { return false }
       // Use the panel's window-local Escape handling, including IME composition.
       if self.clipboardPanel.isVisible { return false }
-      guard self.busy, !self.modelSettings.running else { return false }
+      guard self.foregroundBusy, !self.modelSettings.running else { return false }
       self.cancel()
       return true
     }
@@ -186,7 +192,7 @@ private enum CapturePurpose {
     guard statusVoiceItems.count == 3 else { return }
     let bindings = keys.bindings
     let recording = active != nil
-    let canStart = !busy && !updates.relaunching
+    let canStart = !foregroundBusy && !updates.relaunching
     func label(_ title: String, _ shortcut: String?) -> String {
       shortcut.map { title + "　" + $0 } ?? title
     }
@@ -197,7 +203,7 @@ private enum CapturePurpose {
     for item in statusVoiceItems.dropFirst() { item.isEnabled = canStart }
     statusClipboardItem?.title = label("快速粘贴", bindings.clipboard?.title)
     statusClipboardItem?.isEnabled = !updates.relaunching
-    statusUpdateItem?.isEnabled = canStart
+    statusUpdateItem?.isEnabled = canStart && !keys.skills.isPreparing
   }
 
   func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
@@ -282,6 +288,15 @@ private enum CapturePurpose {
       }
     }
   }
+  @objc private func revealLastFile() {
+    guard let recentFile, FileManager.default.fileExists(atPath: recentFile.path) else {
+      recentFileItem?.isHidden = true
+      show(message: "上次的结果已移动或删除")
+      return
+    }
+    NSWorkspace.shared.activateFileViewerSelecting([recentFile])
+  }
+
   @objc func showSettings() { ui.settings() }
   @objc func menuDictate() { toggle(.dictate) }
   @objc func menuTranslate() { toggle(.translate) }
@@ -303,9 +318,17 @@ private enum CapturePurpose {
       finish()
       return
     }
-    guard !busy else { return }
-    guard ModelLibrary.ready else { ui.settings(.models); return }
+    guard !foregroundBusy else { return }
     let origin = NSWorkspace.shared.frontmostApplication
+    if case .skill(let id) = action, let skill = keys.skills[id] {
+      if let reason = keys.skills.unavailableReason(skill) { show(message: reason); return }
+      if skill.input == .file {
+        guard requireAccessibility() else { return }
+        runFileSkill(skill, file: FinderSelection.capture(in: origin))
+        return
+      }
+    }
+    guard ModelLibrary.ready else { ui.settings(.models); return }
     switch action {
     case .voice(let mode) where mode != .rewrite:
       if requireMicrophone() {
@@ -314,11 +337,15 @@ private enum CapturePurpose {
       }
     case .voice:
       guard requireMicrophone(), requireAccessibility() else { return }
-      let skills = keys.skills.skills
+      let skills = keys.skills.editorSkills
       if skills.contains(where: { $0.input == .file }),
         let file = FinderSelection.capture(in: origin)
       {
-        startCapture(.command(skills, file: file), in: origin)
+        if case .file = file {
+          startCapture(.command(skills.filter { $0.input == .file }, file: file), in: origin)
+        } else {
+          startCapture(.command(skills, file: file), in: origin)
+        }
         return
       }
       prepareInput(in: origin, captureCaret: !skills.isEmpty) { [weak self] selection, caret in
@@ -331,10 +358,6 @@ private enum CapturePurpose {
       }
     case .skill(let id):
       guard let skill = keys.skills[id], requireAccessibility() else { return }
-      if skill.input == .file {
-        runFileSkill(skill, file: FinderSelection.capture(in: origin))
-        return
-      }
       prepareInput(in: origin, captureCaret: true) { [weak self] selection, caret in
         guard let self else { return }
         if let selection {
@@ -463,7 +486,8 @@ private enum CapturePurpose {
       let sourceText = raw.text
       switch s.purpose {
       case .command(let skills, _):
-        let route = try await self.writer.command(raw.text, in: skills, hasSelection: s.selection != nil)
+        let context: SkillContext = s.fileSource != nil ? .file : (s.selection != nil ? .text : .speech)
+        let route = try await self.writer.command(raw.text, in: skills, context: context)
         try Task.checkCancellation()
         try await self.apply(route, capture: s, instruction: raw.text, raw: sourceText)
       case .voice(let mode, let vocab):
@@ -488,7 +512,11 @@ private enum CapturePurpose {
         guard working == id else { return }
         working = nil
         if filePanel.running == id {
-          filePanel.finish(id, .failed(error.localizedDescription))
+          if let empty = error as? EmptyFileResult {
+            filePanel.finish(id, .empty(empty.localizedDescription))
+          } else {
+            filePanel.finish(id, error is CancellationError ? .cancelled : .failed(error.localizedDescription))
+          }
         } else {
           show(message: error.localizedDescription)
         }
@@ -517,6 +545,7 @@ private enum CapturePurpose {
     case .missing:
       throw VoiceError("找不到这个技能")
     case .inline(let skill, let material):
+      if skill.input == .file { activate(skill, capture: capture); return }
       overlay.show(.processing(skill.name + " · 生成中"))
       try await generate(skill, input: material, raw: raw, app: capture.app,
         caret: capture.caret, targetApp: capture.origin)
@@ -539,6 +568,12 @@ private enum CapturePurpose {
   }
 
   private func activate(_ skill: VoiceSkill, capture: Capture) {
+    if let reason = keys.skills.unavailableReason(skill) {
+      working = nil
+      show(message: reason)
+      scheduleIdle()
+      return
+    }
     if skill.input == .file, case .command(_, let file) = capture.purpose {
       runFileSkill(skill, file: file, locked: capture.fileSource)
     } else if let selection = capture.selection {
@@ -555,7 +590,7 @@ private enum CapturePurpose {
     if case .file(let path) = file { source = locked ?? SkillFile(path: path) }
     else { source = nil }
     overlay.hide()
-    filePanel.start(id, name: skill.name, button: status?.button) { [weak self] in self?.cancel() }
+    filePanel.start(id, name: skill.name, input: source?.url.lastPathComponent, button: status?.button) { [weak self] in self?.cancel() }
     let progress: SkillFile.Progress = { [weak self] stage in self?.filePanel.update(id, stage: stage) }
     render(id) {
       guard let source else {
@@ -571,10 +606,12 @@ private enum CapturePurpose {
       } else {
         throw VoiceError("请在「我的技能」里编辑此技能并生成功能")
       }
-      try Task.checkCancellation()
+      // Publishing with RENAME_EXCL is the commit point. A later cancel cannot undo it.
       guard self.working == id else { return }
       self.working = nil
       self.scheduleIdle()
+      self.recentFile = result.url
+      self.recentFileItem?.isHidden = false
       let size = ByteCountFormatter.string(fromByteCount: Int64(result.bytes), countStyle: .file)
       self.filePanel.finish(id, .saved("已另存 \(size) · " + result.url.lastPathComponent))
       let current = NSWorkspace.shared.frontmostApplication
@@ -600,6 +637,7 @@ private enum CapturePurpose {
     selection: RewriteSelection? = nil, caret: EditTarget? = nil,
     targetApp: NSRunningApplication? = nil
   ) async throws {
+    if let reason = keys.skills.unavailableReason(skill) { throw VoiceError(reason) }
     let record = lexicon.record(raw: raw, mode: .rewrite, app: app, skill: skill.name)
     let clipboardVersion = NSPasteboard.general.changeCount
     let text = try await writer.runSkill(skill, on: input)
@@ -657,7 +695,10 @@ private enum CapturePurpose {
   }
 
   func cancel() {
-    if let id = working, filePanel.running == id { filePanel.finish(id, .cancelled) }
+    if let id = working, filePanel.running == id {
+      renderTask?.cancel()
+      return
+    }
     selectionTask?.cancel()
     selectionTask = nil
     renderTask?.cancel()

@@ -57,6 +57,114 @@ struct VoiceError: LocalizedError {
     let reply = try await isolation.execute(on: bytes)
     precondition(reply == Data("isolated".utf8) && !fm.fileExists(atPath: marker.path))
     print("PASS blocked original read, unrelated directory read, creation, subprocess, loopback connection")
+    // The file operation is model-generated. Check constraints independently with deliberately wrong results.
+    let mixed = "将图片转成 JPG，输出必须小于 150 KB；输入图片可能超过 2 MB。"
+    let jpgCode = "# output: jpg\ndef process(data):\n    return data"
+    let imgCode = "# output: png\ndef process(data):\n    return data"
+    for instruction in [mixed, "把 2 MB 的 PNG 图片压缩成 150 KB 以内的 JPG",
+      "输入 1,500 KB，输出小于 150 KB", "限制在 150 KB 再输出成 JPG", "输入原图 2 MB，压缩到150kb以下，格式调整为jpg",
+      "将 2 MB 的 PNG 转成 JPEG，输出小于 0.15 MB", "压缩图片到150kb以下，并替换为jpg格式",
+      "输出 JPG 小于 150 KB，原图大小 20 MB", "图片处理，把这张图压缩到150KB"] {
+      let parsed = try FileRequirements(instruction)
+      precondition(parsed.byteLimit == 150000 && (parsed.format == nil || parsed.format == .jpg), instruction)
+    }
+    precondition((try? PythonScript(code, instruction: mixed)) == nil)
+    for unsupported in ["导出 PDF", "输出 JPG 或 PNG", "小于 0 KB", "输出 100KB 或 200KB"] {
+      precondition((try? FileRequirements(unsupported)) == nil, unsupported)
+    }
+    let filter = try FileRequirements("从 CSV 中提取大于 2 MB 的记录，输出 JSON")
+    precondition(filter.format == .json && filter.byteLimit == nil && filter.inputFormat == "csv")
+    let rotatedInput = try FileRequirements("把 3000×2000 的图片缩放到 800×600 并导出 JPG")
+    precondition(rotatedInput.width == 800 && rotatedInput.height == 600)
+    let saved = try FileRequirements("导出 JPG，小于 150 KB")
+    let conflicting = try FileRequirements("请压缩到 50 KB")
+    precondition(conflicting.conflicts(with: saved))
+    let png = try PythonScript.testPNG(width: 900)
+    let im = CGImageSourceCreateImageAtIndex(CGImageSourceCreateWithData(png as CFData, nil)!, 0, nil)!
+    func encode(_ image: CGImage, _ type: UTType) -> Data {
+      let bytes = NSMutableData()
+      let dest = CGImageDestinationCreateWithData(bytes, type.identifier as CFString, 1, nil)!
+      CGImageDestinationAddImage(dest, image, nil)
+      precondition(CGImageDestinationFinalize(dest))
+      return bytes as Data
+    }
+    let big = encode(im, .jpeg)
+    precondition(big.count > 150_000 && big.count < 2_000_000)
+    let budget = try PythonScript(jpgCode, instruction: mixed)
+    do { _ = try await budget.execute(on: big); fatalError("Accepted oversized result") }
+    catch let error as VoiceError { precondition(error.message.contains("150000")) }
+    print("PASS rejected \(big.count) bytes against 150 KB even when input mentions 2 MB")
+    for instruction in ["输出 PNG，长边最多 80 像素", "长边缩小到80像素，输出PNG", "输出 PNG，尺寸为 120 × 80", "宽度 120px，高度 80px，转 PNG"] {
+      let guardSize = try PythonScript(imgCode, instruction: instruction)
+      do { _ = try await guardSize.execute(on: png); fatalError("Wrong dimensions accepted: \(instruction)") }
+      catch is VoiceError {}
+    }
+    let shrink = """
+      # output: png
+      import io
+      from PIL import Image
+      def process(data):
+          out = io.BytesIO()
+          Image.open(io.BytesIO(data)).resize((8, 6)).save(out, 'PNG')
+          return out.getvalue()
+      """
+    let maxWidth = try PythonScript(shrink, instruction: "缩小到宽度不超过 200px，导出 PNG")
+    _ = try await maxWidth.execute(on: png)
+    let noEnlarge = try PythonScript(shrink, instruction: "长边缩小到 80 像素以内，导出 PNG")
+    let tiny = try PythonScript.testPNG(width: 6)
+    do { _ = try await noEnlarge.execute(on: tiny); fatalError("Enlargement accepted") }
+    catch let error as VoiceError { precondition(error.message.contains("放大")) }
+    let frozen = try PythonScript(shrink, instruction: "保持原始像素宽高，不允许缩放，输出 PNG")
+    do { _ = try await frozen.execute(on: png); fatalError("Resize accepted") }
+    catch let error as VoiceError { precondition(error.message.contains("原图尺寸")) }
+    let jpeg = try PythonScript("""
+      # output: jpg
+      import io
+      from PIL import Image
+      def process(data):
+          result = io.BytesIO()
+          Image.open(io.BytesIO(data)).convert('RGB').save(result, 'JPEG')
+          return result.getvalue()
+      """, instruction: "转为 JPG")
+    let heic = encode(im, .heic)
+    let converted = try await jpeg.execute(on: heic)
+    let convertedInfo = try ImageInfo(converted)
+    precondition(convertedInfo?.type == UTType.jpeg.identifier && convertedInfo?.width == 900)
+    let transparent = CGContext(data: nil, width: 48, height: 32, bitsPerComponent: 8, bytesPerRow: 48 * 4,
+      space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+    transparent.clear(CGRect(x: 0, y: 0, width: 48, height: 32))
+    let white = try await jpeg.execute(on: encode(transparent.makeImage()!, .png))
+    let cg = CGImageSourceCreateImageAtIndex(CGImageSourceCreateWithData(white as CFData, nil)!, 0, nil)!
+    transparent.draw(cg, in: CGRect(x: 0, y: 0, width: 48, height: 32))
+    let rgb = transparent.data!.assumingMemoryBound(to: UInt8.self)
+    precondition([rgb[0], rgb[1], rgb[2]].allSatisfy { $0 > 245 })
+    print("PASS dimensions, HEIC to JPG, alpha composite RGB \(rgb[0]),\(rgb[1]),\(rgb[2])")
+    for source in [
+      "# output: txt\ndef process(data, other):\n    return data",
+      "# output: txt\nimport yuji_unknown_module\ndef process(data):\n    return data",
+      "# output: txt\ndef process(data):\n    return 123",
+      "# output: txt\ndef process(data):\n    raise ValueError('unsupported')",
+      "# output: csv\ndef process(data):\n    return 'a,b\\n1,2,3'",
+      "# output: txt\ndef process(data):\n    return b'UNSUPPORTED'"
+    ] {
+      do { try await PythonScript(source, instruction: "").preflight(); fatalError("Invalid operation passed preflight") }
+      catch is VoiceError {}
+    }
+    let empty = try PythonScript("# output: txt\ndef process(data):\n    return ''", instruction: "提取报错行")
+    try await empty.preflight()
+    do { _ = try await file.process(empty); fatalError("Empty result published") } catch is EmptyFileResult {}
+    let oldFolder = dir.appendingPathComponent("parent", isDirectory: true)
+    let newFolder = dir.appendingPathComponent("moved", isDirectory: true)
+    try fm.createDirectory(at: oldFolder, withIntermediateDirectories: false)
+    let src = oldFolder.appendingPathComponent("input.txt")
+    try bytes.write(to: src)
+    let moved = try await SkillFile(path: src.path).export(suffix: "txt", progress: { _ in }) { copy in
+      try fm.moveItem(at: oldFolder, to: newFolder)
+      return copy
+    }
+    precondition(fm.fileExists(atPath: moved.url.path) && moved.url.deletingLastPathComponent().lastPathComponent == "moved")
+    print("PASS bad imports/signatures, result type, malformed CSV, empty matches, folder move")
+
     let before = try fm.contentsOfDirectory(atPath: dir.path).sorted()
     for ext in ["../file", "command", "py", "app", "sh"] {
       precondition((try? PythonScript(code.replacingOccurrences(of: "txt", with: ext), instruction: "")) == nil)

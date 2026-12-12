@@ -37,6 +37,11 @@ struct VoiceSkill: Codable, Equatable, Identifiable {
       }
     }
   }
+  fileprivate var validEntry: Bool {
+    let supported = savedInput == nil || ["text", "file", "finderPath", "imageCopy", "pythonCopy"].contains(savedInput)
+    return supported && !SkillRoute.normalized(name).isEmpty && !instruction.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+      && !(imageScript != nil && pythonScript != nil) && (savedInput != "finderPath" || pythonScript == nil && imageScript == nil)
+  }
   var needsGeneration: Bool { input == .file && pythonScript == nil && imageScript == nil }
 
   // Preserve existing data and downgrade compatibility; never expose or route on it.
@@ -49,79 +54,183 @@ struct VoiceSkill: Codable, Equatable, Identifiable {
 }
 
 @MainActor final class SkillStore: ObservableObject {
-  @Published private(set) var skills: [VoiceSkill]
-  struct Preparation {
+  struct Preparation: Codable {
     let draft: VoiceSkill
-    var failed = false
+    var token = UUID()
+    var issue: String?
+    var failed: Bool { issue != nil }
   }
+
+  private struct Snapshot: Encodable {
+    let skills: [VoiceSkill]
+    let drafts: [Preparation]
+  }
+
+  @Published private(set) var skills: [VoiceSkill] = []
   @Published private(set) var preparations: [UUID: Preparation] = [:]
+  @Published private(set) var storageNotice: String?
+  private(set) var readOnly = false
   private var jobs: [UUID: Task<Void, Never>] = [:]
+  var isPreparing: Bool { !jobs.isEmpty }
+  var didFinishPreparing: (() -> Void)?
   private let defaults: UserDefaults
-  private let key = "voiceSkills"
+  private let key = "voiceSkills.v2"
+  private let legacy = "voiceSkills"
 
   init(defaults: UserDefaults) {
     self.defaults = defaults
-    skills = defaults.data(forKey: key).flatMap {
-      try? JSONDecoder().decode([VoiceSkill].self, from: $0)
-    } ?? []
+    let migrating = defaults.object(forKey: key) == nil
+    let source = migrating ? legacy : key
+    guard defaults.object(forKey: source) != nil else { return }
+    guard let data = defaults.data(forKey: source),
+      let object = try? JSONSerialization.jsonObject(with: data) else {
+      damaged()
+      return
+    }
+    let rows: [Any], drafts: [Any]
+    if migrating, let entries = object as? [Any] {
+      defaults.set(data, forKey: key + ".beforeMigration")
+      rows = entries
+      drafts = []
+    } else if !migrating, let snapshot = object as? [String: Any],
+      let entries = snapshot["skills"] as? [Any], let pending = snapshot["drafts"] as? [Any] {
+      rows = entries
+      drafts = pending
+    } else {
+      damaged()
+      return
+    }
+    var skipped = 0
+    func decode<T: Decodable>(_ row: Any, as type: T.Type) -> T? {
+      guard JSONSerialization.isValidJSONObject(row),
+        let bytes = try? JSONSerialization.data(withJSONObject: row)
+      else { return nil }
+      return try? JSONDecoder().decode(type, from: bytes)
+    }
+    var ids = Set<UUID>()
+    for row in rows {
+      guard let skill = decode(row, as: VoiceSkill.self), skill.validEntry, ids.insert(skill.id).inserted
+      else { skipped += 1; continue }
+      skills.append(skill)
+    }
+    for row in drafts {
+      guard var item = decode(row, as: Preparation.self), item.draft.validEntry,
+        item.draft.input == .file, preparations[item.draft.id] == nil
+      else { skipped += 1; continue }
+      if !item.failed { item.issue = "上次生成中断，要求已保留。请重新生成。" }
+      preparations[item.draft.id] = item
+    }
+    if skipped > 0 {
+      let backup = key + ".unreadable." + UUID().uuidString
+      defaults.set(data, forKey: backup)
+      storageNotice = "已备份并跳过 \(skipped) 条无法读取的技能记录。"
+      defaults.set(storageNotice, forKey: key + ".warning")
+    } else { storageNotice = defaults.string(forKey: key + ".warning") }
+    if migrating || skipped > 0 { persist() }
+  }
+
+  private func damaged() {
+    readOnly = true
+    storageNotice = "技能库无法读取，已暂停写入并保留原数据。"
   }
 
   subscript(id: UUID) -> VoiceSkill? { skills.first { $0.id == id } }
 
-  // Unfinished drafts stay out of the active shortcut and voice catalogs.
   var editorSkills: [VoiceSkill] {
     skills.map { preparations[$0.id]?.draft ?? $0 } +
       preparations.values.compactMap { self[$0.draft.id] == nil ? $0.draft : nil }
+        .sorted { $0.name < $1.name }
   }
 
-  func prepare(_ draft: VoiceSkill, using generate: @escaping (String) async throws -> String) {
+  // The editor can show a pending replacement. Block every invocation until it is resolved.
+  func unavailableReason(_ skill: VoiceSkill) -> String? {
+    if let item = preparations[skill.id] {
+      return item.failed ? "功能尚未生效，请在「我的技能」中重试" : "功能正在生成，完成后再试"
+    }
+    guard let current = self[skill.id], current.name == skill.name,
+      current.input == skill.input, current.instruction == skill.instruction,
+      current.pythonScript == skill.pythonScript, current.imageScript == skill.imageScript
+    else { return "技能已变化，请重新调用" }
+    return current.needsGeneration ? "请在「我的技能」里编辑此技能并生成功能" : nil
+  }
+
+  func prepare(_ draft: VoiceSkill, timeout: Duration = .seconds(180),
+    using generate: @escaping (String) async throws -> String
+  ) {
+    guard !readOnly else { return }
     let id = draft.id
-    discardPreparation(id)
-    preparations[id] = Preparation(draft: draft)
+    jobs.removeValue(forKey: id)?.cancel()
+    let preparation = Preparation(draft: draft)
+    preparations[id] = preparation
+    persist()
     jobs[id] = Task { [weak self] in
+      let deadline = Task { [weak self] in
+        do { try await Task.sleep(for: timeout) } catch { return }
+        guard !Task.isCancelled, self?.preparations[id]?.token == preparation.token else { return }
+        self?.pause(id, issue: "生成超时，要求已保留。请精简要求或稍后重试。")
+      }
+      defer {
+        deadline.cancel()
+        if !Task.isCancelled, let self {
+          self.jobs[id] = nil
+          self.didFinishPreparing?()
+        }
+      }
       do {
         try Task.checkCancellation()
         let code = try await generate(draft.instruction)
         guard let self, !Task.isCancelled else { return }
         var ready = draft
+        ready.imageScript = nil
         ready.input = .file
         ready.pythonScript = code
-        ready.imageScript = nil
         if let current = self[id] { ready.shortcut = current.shortcut }
-        self.save(ready)
-        self.jobs[id] = nil
         self.preparations[id] = nil
+        self.save(ready)
       } catch {
         guard let self, !Task.isCancelled else { return }
-        self.jobs[id] = nil
-        self.preparations[id]?.failed = true
+        self.preparations[id]?.issue = error.localizedDescription
+        self.persist()
       }
     }
   }
 
+  func pause(_ id: UUID, issue: String = "已停止生成，要求已保留。") {
+    guard let job = jobs.removeValue(forKey: id) else { return }
+    job.cancel()
+    preparations[id]?.issue = issue
+    persist()
+    didFinishPreparing?()
+  }
+
   func discardPreparation(_ id: UUID) {
+    guard !readOnly, preparations[id] != nil else { return }
     jobs.removeValue(forKey: id)?.cancel()
     preparations[id] = nil
+    persist()
+    didFinishPreparing?()
   }
 
   func save(_ skill: VoiceSkill) {
-    var next = skills
-    if let index = next.firstIndex(where: { $0.id == skill.id }) {
-      next[index] = skill
-    } else {
-      next.append(skill)
-    }
-    update(next)
+    guard !readOnly else { return }
+    if let index = skills.firstIndex(where: { $0.id == skill.id }) { skills[index] = skill }
+    else { skills.append(skill) }
+    persist()
   }
 
   func delete(_ id: UUID) {
-    discardPreparation(id)
-    update(skills.filter { $0.id != id })
+    guard !readOnly else { return }
+    jobs.removeValue(forKey: id)?.cancel()
+    preparations[id] = nil
+    skills.removeAll { $0.id == id }
+    persist()
+    didFinishPreparing?()
   }
 
-  private func update(_ next: [VoiceSkill]) {
-    defaults.set(try! JSONEncoder().encode(next), forKey: key)
-    skills = next
+  private func persist() {
+    let snapshot = Snapshot(skills: skills, drafts: Array(preparations.values))
+    guard let data = try? JSONEncoder().encode(snapshot) else { damaged(); return }
+    defaults.set(data, forKey: key)
   }
 }
 
@@ -226,6 +335,8 @@ enum SkillOutput {
     return body
   }
 }
+
+enum SkillContext { case speech, text, file }
 
 enum SkillRoute: Equatable {
   case rewrite

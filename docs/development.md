@@ -114,7 +114,7 @@ swiftc -O -parse-as-library Sources/ModelInventory.swift Verification/LegacyUpda
 
 `script/bundle_python.py` 把纯 Python 模块打入只读 ZIP，省去 pip、测试、虚拟环境和 Tk 图形组件。原生扩展与依赖库放在助手的 Frameworks 中，许可证随组件放在 Resources 中。更新版本时一起核对归档摘要、依赖路径、许可证、脚本自检中的版本和两套签名流程。先签原生库，再签助手和主应用。磁盘映像与 Sparkle 更新包携带同一份运行环境。
 
-模型为每个技能编写 Python 源码。第一行注释声明输出扩展名，入口 process(data) 接收 bytes，返回 bytes 或 UTF-8 字符串。语记保留旧图片指令的解释器用于已有技能。技能编辑器只显示文字处理和文件处理。生成功能后，准备任务由技能库持有，关闭设置不取消。验证成功后自动保存，失败不替换已保存的版本。旧的路径技能需要使用者主动生成功能才可读取副本。
+模型为每个技能编写 Python 源码。第一行注释声明输出扩展名，入口 process(data) 接收 bytes，返回 bytes 或 UTF-8 字符串。语记保留旧图片指令的解释器用于已有技能。技能编辑器只显示文字处理和文件处理。任务由技能库持有，关闭设置不取消。草稿和已发布版本一同保存到 voiceSkills.v2。修改期间该技能暂停调用，验证成功后一次写入新技能和移除草稿后的快照。失败、超时或重启后要求仍保留，可重试或放弃草稿。旧的路径技能需要使用者主动生成功能才可读取副本。
 
 脚本由独立子进程执行。macOS sandbox-exec 使用默认拒绝的权限配置，仅读取运行所需的系统路径和专用运行环境。父进程通过匿名临时文件描述符传入脚本、文件副本并收回结果，不传入原始路径或父进程环境变量。脚本没有用户目录写权限，不允许联网或派生子进程。执行限时 15 秒，CPU 上限 10 秒。父进程轮询内存用量，超过 768 MB 时终止进程，这并非硬性内存上限。输出由父进程另存，禁止覆盖已有名称。
 
@@ -123,3 +123,24 @@ sandbox-exec 已被 Apple 标记为弃用。沙盒或内置运行环境不可用
 打包后运行 `./script/check_python_skills.sh`，检查越权访问、输出校验、重名、取消和原件保护。构建与挂载 DMG 时会自动执行 `--check-python-runtime`，不加载模型，直接在沙盒中验证内置解释器、模块来源和 PNG 转 JPG。用打包后的 Yuji 执行 `--check-skill-matching Verification/ImageSkill.json`，可让实际本地模型根据指令编写脚本并在沙盒里测试。旧版图片指令的测试仍在 `./script/check_regressions.sh` 里。
 
 菜单栏进度来自 SkillFile 实际复制、处理和保存事件。可用 Verification/FileTaskPanelChecks.swift 文件头的命令在桌面会话中检查浮窗定位、焦点不变和旧任务不干扰新任务。
+
+
+### 文件技能的异常回归
+
+- 旧的 voiceSkills 仅在首次迁移时读取，保留原键与迁移备份。每条记录独立解码，跳过无法恢复的记录时保留整份原始数据；顶层结构损坏时停止写入。旧版此后的修改不与新版合并。处理版本切换问题前请先保留这两份数据。
+- 文件语音独立匹配文件技能。与已存格式、字节上限或尺寸冲突的附加要求会被拒绝。没有文件时不要把文件技能当成口述文字技能执行。快捷键触发已生成的文件技能不需要加载语音或文字模型。
+- FileRequirements 从用户指令提取常见的格式、大小和像素约束。检测范围不涵盖自然语言的全部含义。多处输出上限冲突时请重写要求。未声明大小或尺寸时，只有运行时资源和格式校验。文本内容准确性、摘要是否完整、CSV 各列的业务含义都需要用户核对。
+- 生成等待上限为 180 秒，超时保留草稿并取消任务，迟到的结果不会覆盖新要求。执行前验证函数签名和依赖，按推断的输入类型用合成样本试跑。CSV/JSON 中的自定义列名或键在合成样本中可能缺失，此类异常留到真实副本执行时检查。空文本匹配有单独的提示。输出大小限制、图片尺寸和文件格式在真实导出时再次检查。内置环境无权直接访问原始文件路径。
+- 运行时只读复制文件，保存前复核原文件身份。通过排他重命名发布结果，此后取消不再把成功显示为取消。菜单栏仅在当前进程内记住最近成功保存的路径。网络卷、iCloud 下载和物理多屏需在有相应设备时单独验收。
+
+在已安装测试模型的开发机上，将 APP 设为打包后的可执行文件。下列测试使用测试指令与合成材料，不修改个人技能。
+
+~~~bash
+APP="dist/语记.app/Contents/MacOS/Yuji"
+./script/check_regressions.sh
+./script/check_python_skills.sh dist/语记.app
+"$APP" --check-skill-matching Verification/FileSkillRouting.json
+"$APP" --check-skill-matching Verification/ImageSkill.json
+"$APP" --check-skill-matching Verification/FileSkillOutputs.json
+python3 -B Verification/DictationFlowChecks.py "$APP"
+~~~

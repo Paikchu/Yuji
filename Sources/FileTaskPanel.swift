@@ -31,10 +31,11 @@ import SwiftUI
     return NSRect(x: round(x), y: round(top - size.height - 6), width: size.width, height: size.height)
   }
 
-  func start(_ id: UUID, name: String, button: NSStatusBarButton?, cancel: @escaping () -> Void) {
+  func start(_ id: UUID, name: String, input: String? = nil, button: NSStatusBarButton?, cancel: @escaping () -> Void) {
     expiry?.cancel()
     running = id
     state.name = name
+    state.input = input
     state.phase = .working(.copying)
     state.cancel = { [weak self] in
       guard self?.running == id else { return }
@@ -56,7 +57,7 @@ import SwiftUI
     state.phase = .working(stage)
   }
 
-  enum Outcome { case saved(String), failed(String), cancelled }
+  enum Outcome { case saved(String), empty(String), failed(String), cancelled }
 
   func finish(_ id: UUID, _ outcome: Outcome) {
     guard running == id else { return }
@@ -67,8 +68,9 @@ import SwiftUI
     NSAccessibility.post(element: panel, notification: .announcementRequested, userInfo: [
       .announcement: state.name + "，" + state.detail, .priority: NSAccessibilityPriorityLevel.medium.rawValue,
     ])
+    let duration: Duration = if case .failed = outcome { .seconds(7) } else { .seconds(3) }
     expiry = Task { [weak self] in
-      try? await Task.sleep(for: .seconds(3))
+      try? await Task.sleep(for: duration)
       guard !Task.isCancelled else { return }
       self?.panel.orderOut(nil)
     }
@@ -78,6 +80,7 @@ import SwiftUI
 @MainActor private final class FileTaskState: ObservableObject {
   enum Phase { case working(SkillFile.Stage), finished(FileTaskPanel.Outcome) }
   @Published var name = ""
+  @Published var input: String?
   @Published var phase = Phase.working(.copying)
   var cancel: (() -> Void)?
   var detail: String {
@@ -85,7 +88,7 @@ import SwiftUI
     case .working(.copying): "正在复制文件"
     case .working(.processing): "正在处理副本"
     case .working(.saving): "正在保存结果"
-    case .finished(.saved(let message)), .finished(.failed(let message)): message
+    case .finished(.saved(let message)), .finished(.empty(let message)), .finished(.failed(let message)): message
     case .finished(.cancelled): "已取消"
     }
   }
@@ -100,6 +103,7 @@ private struct FileTaskView: View {
         switch state.phase {
         case .working: ProgressView().controlSize(.small)
         case .finished(.saved): Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
+        case .finished(.empty): Image(systemName: "info.circle").foregroundStyle(.secondary)
         case .finished(.failed): Image(systemName: "exclamationmark.circle.fill").foregroundStyle(.orange)
         case .finished(.cancelled): Image(systemName: "minus.circle").foregroundStyle(.secondary)
         }
@@ -114,8 +118,9 @@ private struct FileTaskView: View {
       }
       if case .working(let stage) = state.phase {
         HStack {
-          Text(state.detail)
-          Spacer()
+          Text(state.detail).fixedSize()
+          if let input = state.input { Text(verbatim: input).lineLimit(1).truncationMode(.middle) }
+          Spacer(minLength: 0)
           Text("\(stage.rawValue) / \(SkillFile.Stage.allCases.count)").monospacedDigit()
         }.font(.caption).foregroundStyle(.secondary)
         HStack(spacing: 3) {

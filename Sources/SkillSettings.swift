@@ -28,25 +28,33 @@ struct SkillSettings: View {
         }
         Button { edit(VoiceSkill()) } label: {
           Label("新建技能", systemImage: "plus")
-        }.padding([.leading, .bottom], 10)
+        }.disabled(store.readOnly).padding([.leading, .bottom], 10)
       }
       .frame(minWidth: 150, idealWidth: 185)
       VStack(alignment: .leading, spacing: 14) {
+        if let notice = store.storageNotice {
+          Label(notice, systemImage: "exclamationmark.triangle")
+            .foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
+        }
         if let selected, let skill = store.editorSkills.first(where: { $0.id == selected }) {
           Text(skill.name).font(.title2.bold())
           if let preparation = store.preparations[selected] {
-            if preparation.failed {
-              Text("生成失败，请检查要求后重试。").foregroundStyle(.secondary)
+            if store[selected] != nil {
+              Text("修改期间已暂停调用。放弃修改可恢复上一个版本。").font(.callout)
+            }
+            if let issue = preparation.issue {
+              Text(issue).foregroundStyle(.secondary).textSelection(.enabled)
+                .fixedSize(horizontal: false, vertical: true)
               HStack {
                 Button("重新生成") { save(skill) }
                 Button("修改要求…") { edit(skill) }
-                Button("放弃修改") { discard(selected) }
+                Button(store[selected] == nil ? "删除草稿" : "放弃修改") { discard(selected) }
               }
             } else {
               HStack {
                 Text("正在生成功能，完成后会自动保存。").foregroundStyle(.secondary)
                 Spacer()
-                Button("取消生成") { discard(selected) }
+                Button("停止生成") { store.pause(selected) }
               }
             }
           } else {
@@ -58,7 +66,7 @@ struct SkillSettings: View {
                 .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
           }
-          Text("AI 指令").font(.headline)
+          Text(store.preparations[selected] == nil ? "AI 指令" : "待生效的指令").font(.headline)
           ScrollView {
             Text(skill.instruction).textSelection(.enabled)
               .frame(maxWidth: .infinity, alignment: .leading)
@@ -105,9 +113,15 @@ struct SkillSettings: View {
   }
 
   private func save(_ skill: VoiceSkill) {
-    if skill.needsGeneration {
+    if skill.input == .file {
       store.prepare(skill) { [writer] instruction in
-        try await writer.makePythonScript(instruction).code
+        guard PythonSandbox.available else { throw VoiceError("内置文件处理组件不可用，请检查安装。") }
+        guard ModelLibrary.installed(ModelLibrary.directory(.writer)) else {
+          throw VoiceError("请先在模型管理中准备好文字模型。")
+        }
+        do { return try await writer.makePythonScript(instruction).code }
+        catch let error as VoiceError { throw error }
+        catch { throw VoiceError("生成未完成，请检查输入格式和文字模型后重试。") }
       }
     } else {
       store.discardPreparation(skill.id)
@@ -162,8 +176,8 @@ private struct SkillEditor: View {
           var updated = skill
           updated.name = name
           updated.input = input
-          if updated.needsGeneration && !ModelLibrary.ready {
-            error = "请先在模型管理中准备好本地模型"
+          if input == .file && !ModelLibrary.installed(ModelLibrary.directory(.writer)) {
+            error = "请先在模型管理中准备好文字模型"
             return
           }
           save(updated)

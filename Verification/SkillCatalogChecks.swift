@@ -35,6 +35,24 @@ import Foundation
       precondition(migrated.shortcut == old.shortcut)
     }
 
+    precondition(defaults.data(forKey: "voiceSkills.v2.beforeMigration") == legacy)
+    // Simulate an older client writing the entire legacy array after an unrelated edit.
+    defaults.set(Data("[]".utf8), forKey: "voiceSkills")
+    precondition(SkillStore(defaults: defaults).skills == restored)
+    let corruptSuite = suite + ".corrupt"
+    let corrupt = UserDefaults(suiteName: corruptSuite)!
+    defer { corrupt.removePersistentDomain(forName: corruptSuite) }
+    let bad = Data(("[" + String(decoding: legacy.dropFirst().dropLast(), as: UTF8.self) + ",{\"id\":\"oops\"}]").utf8)
+    corrupt.set(bad, forKey: "voiceSkills")
+    let recovered = SkillStore(defaults: corrupt)
+    precondition(recovered.skills == [old] && recovered.storageNotice != nil)
+    recovered.save(translation)
+    precondition(SkillStore(defaults: corrupt).skills == [old, translation] && corrupt.data(forKey: "voiceSkills") == bad)
+    let invalid = Data("broken".utf8)
+    corrupt.set(invalid, forKey: "voiceSkills.v2")
+    let blocked = SkillStore(defaults: corrupt)
+    blocked.save(mixedCase)
+    precondition(blocked.readOnly && corrupt.data(forKey: "voiceSkills.v2") == invalid)
     var photo = VoiceSkill(name: "图片处理", instruction: "压缩到 150 KB")
     photo.input = .file
     let code = "# output: jpg\ndef process(data):\n    return data"
@@ -46,7 +64,10 @@ import Foundation
       fatalError("Skill build did not finish")
     }
     store.prepare(photo) { _ in code }
-    precondition(store[photo.id] == nil && store.editorSkills.last == photo)
+    precondition(store[photo.id] == nil && store.editorSkills.last == photo && store.isPreparing)
+    let recoveredDraft = SkillStore(defaults: defaults)
+    precondition(recoveredDraft.preparations[photo.id]?.draft == photo && recoveredDraft.preparations[photo.id]?.failed == true)
+    precondition(recoveredDraft.unavailableReason(photo) != nil)
     try await waitForBuild()
     let ready = SkillStore(defaults: defaults)[photo.id]!
     precondition(ready.input == .file && ready.pythonScript == code && !ready.needsGeneration)
@@ -54,6 +75,19 @@ import Foundation
     photo = ready
     photo.instruction = "压缩到 80 KB"
     precondition(photo.needsGeneration)
+    precondition(store.unavailableReason(ready) == nil)
+    store.prepare(photo) { _ in "late" }
+    precondition(store.unavailableReason(ready) != nil && store.unavailableReason(photo) != nil)
+    store.pause(photo.id)
+    precondition(!store.isPreparing && store.unavailableReason(ready) != nil)
+    store.discardPreparation(photo.id)
+    precondition(store.unavailableReason(ready) == nil)
+    store.prepare(photo, timeout: .milliseconds(30)) { _ in
+      try? await Task.sleep(for: .seconds(1))
+      return "timeout"
+    }
+    try await waitForBuild()
+    precondition(store.preparations[photo.id]?.issue?.contains("超时") == true && store[photo.id] == ready)
     store.prepare(photo) { _ in throw CocoaError(.fileReadUnknown) }
     try await waitForBuild()
     precondition(store.preparations[photo.id]?.failed == true && store[photo.id] == ready)
@@ -65,7 +99,8 @@ import Foundation
     store.prepare(photo) { _ in "new" }
     try await waitForBuild()
     try await Task.sleep(for: .milliseconds(90))
-    precondition(store[photo.id]?.pythonScript == "new")
+    precondition(store[photo.id]?.pythonScript == "new" && store.unavailableReason(ready) != nil)
+    precondition(SkillStore(defaults: defaults).preparations.isEmpty)
     store.prepare(photo) { _ in "cancelled" }
     store.delete(photo.id)
     await Task.yield()
@@ -119,9 +154,8 @@ import Foundation
     precondition(SpokenSkill.parse("转为英文|hello", utterance: "translate hello into French", skills: restored) == nil)
     precondition(SpokenSkill.parse("转为英文|api", utterance: "把 API 翻成英文", skills: restored)?.material == "API")
 
-    struct LegacyReader: Decodable { let phrases: [String] }
-    let rollback = try JSONDecoder().decode([LegacyReader].self, from: defaults.data(forKey: "voiceSkills")!)
-    precondition(rollback.map(\.phrases) == [["不再匹配的别名"], [], []])
+    precondition(defaults.data(forKey: "voiceSkills") == Data("[]".utf8))
+    print("PASS separate legacy store, salvage, read-only corruption, draft restore and paused shortcuts")
     let source = "提交到线上"
     let plain = "把选中文字翻译成英文"
     let leaked = #"{"input":"Submit to online"}"#
