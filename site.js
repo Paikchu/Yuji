@@ -76,60 +76,6 @@ function createRibbons(canvas) {
   return draw;
 }
 
-// Keep the Finder preview, file task and saved result in sync.
-const fileExamples = {
-  sheet: {
-    inputs: ["报名表.csv"], extension: "xlsx", size: "18 KB",
-    command: "把报名表转成 Excel，保留表头和每一行内容。", receipt: "已另存为 Excel，表头和数据都保留"
-  },
-  notes: {
-    inputs: ["上午.txt", "下午.txt"], extension: "txt", size: "12 KB",
-    command: "把两份会议记录合成一份，按顺序换行。", receipt: "已将两份记录合为一份文档"
-  },
-  photo: {
-    inputs: ["风景.png"], extension: "jpg", size: "142 KB",
-    command: "把照片转成 JPG，压到 150 KB 以下。", receipt: "已另存为 JPG，大小为 142 KB"
-  }
-};
-for (const sample of Object.values(fileExamples)) {
-  sample.output = sample.inputs[0].split(".")[0] + " - 处理后." + sample.extension;
-}
-
-function setupFileExamples(chapter, reset) {
-  const host = chapter.querySelector(".bar-host");
-  const grid = chapter.querySelector(".finder-grid");
-  const caption = chapter.querySelector(".demo-description");
-  function choose(key) {
-    const sample = fileExamples[key];
-    host.dataset.example = key;
-    const comma = sample.command.indexOf("，") + 1;
-    const clauses = ["“" + sample.command.slice(0, comma), sample.command.slice(comma) + "”"];
-    caption.replaceChildren(...clauses.map(words => {
-      const clause = document.createElement("span");
-      clause.textContent = words;
-      return clause;
-    }));
-    host.querySelector(".delivery-note span").textContent = sample.receipt;
-    const files = [...sample.inputs, sample.output];
-    grid.replaceChildren(...files.map(file => {
-      const item = document.createElement("div");
-      const icon = document.createElement("i");
-      icon.dataset.format = file.split(".").pop();
-      const label = document.createElement("span");
-      if (file === sample.output) {
-        item.className = "file-result";
-        const suffix = document.createElement("b");
-        suffix.textContent = "处理后." + sample.extension;
-        label.append(file.split(" - ")[0] + " - ", suffix);
-      } else label.textContent = file;
-      item.append(icon, label);
-      return item;
-    }));
-    reset();
-  }
-  return choose;
-}
-
 // FileTaskPanel.swift — render from the demo clock so replay and scrubbing share the same frames.
 function createTaskPanel(host) {
   const panel = document.createElement("div");
@@ -141,7 +87,7 @@ function createTaskPanel(host) {
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.65 7.65l8.7 8.7M16.35 7.65l-8.7 8.7"/></svg>
       </button>
       <span class="task-document" hidden aria-hidden="true">
-        <svg viewBox="0 0 24 24"><path d="M7.7 3.8h6.1l4.1 4.1v10.6a1.7 1.7 0 0 1-1.7 1.7H7.7A1.7 1.7 0 0 1 6 18.5v-13a1.7 1.7 0 0 1 1.7-1.7Zm5.7.5v3.2q0 .9.9.9h3.2"/></svg>
+        <svg viewBox="0 0 24 24"><path d="M8 3.5h10q2 0 2 2v11q0 2-2 2h-8q-2 0-2-2Zm-3 3H4q-1 0-1 2v11q0 2 2 2h9q1 0 1-1"/></svg>
       </span>
       <span class="task-copy">
         <span class="task-heading"><span class="task-title"></span><span class="task-counter"></span></span>
@@ -177,32 +123,19 @@ function createTaskPanel(host) {
     const u = (a + b) / 2;
     return u * u * (3 - 2 * u);
   }
-
-  // Only the longer Finder walkthrough includes a validation retry.
-  const withRetry = !!host.closest("#files");
-  const timelines = new Map();
-  function timeline(sample) {
-    if (timelines.has(sample)) return timelines.get(sample);
-    const name = "文件处理";
-    const count = sample.inputs.length + " 个文件";
-    const input = sample.inputs.length > 1 ? "合并 " + count : sample.inputs[0];
-    const start = withRetry ? 2700 : 1350;
-    const end = start + 2850;
-    const states = [];
-    states.push([0, "生成脚本", "1/5 轮", count, null]);
-    if (withRetry) states.push([1350, "修正脚本", "2/5 轮", count, null]);
-    states.push(
-      [start, name, "", input, null],
-      [start + 480, name, "", input, .35],
-      [start + 980, name, "", input, .72],
-      [end - 790, "核对结果", "", input, .99],
-      [end, name, sample.size, sample.output, 1]
-    );
-    timelines.set(sample, states);
-    return states;
-  }
+  // Each photograph is processed independently. Keep the original files on the desktop.
+  const stages = [
+    [0, "生成脚本", "1/5 轮", "3 个文件", null],
+    [950, "文件处理", "1/3 份", "01.png", .02],
+    [1600, "文件处理", "1/3 份", "01.png", 1 / 3],
+    [1800, "文件处理", "2/3 份", "02.png", .35],
+    [2350, "文件处理", "2/3 份", "02.png", 2 / 3],
+    [2550, "文件处理", "3/3 份", "03.png", .69],
+    [3050, "核对结果", "3/3 份", "03.png", .99],
+    [3550, "文件处理", "", "已保存 3 个，失败 0 个", 1]
+  ];
   let previousStage, previousOpen, previousAngle, wasCancelled;
-  return (ms, reduced, sample) => {
+  return (ms, reduced) => {
     if (panel.hidden !== (ms < 0)) panel.hidden = ms < 0;
     if (ms < 0) return;
     const open = reduced ? 1 : opening(ms / 230);
@@ -210,7 +143,7 @@ function createTaskPanel(host) {
       panel.style.setProperty("--task-open", open);
       previousOpen = open;
     }
-    const stage = timeline(sample).findLast(([start]) => ms >= start);
+    const stage = stages.findLast(([start]) => ms >= start);
     const [, name, count, info, fraction] = stage;
     const cancelled = host.hasAttribute("data-aborted");
     const finished = cancelled || fraction === 1;
@@ -251,7 +184,7 @@ function smooth(t) {
 
 const voiceModes = {
   dictation: { color: "#75edc4", icon: "mic" },
-  files: { color: "#ffc47d", icon: "file" },
+  files: { color: "#ffc47d", icon: "file", prompt: "请说处理要求" },
   translate: { color: "#8ac7ff", icon: "language" },
   rewrite: { color: "#ffc47d", icon: "edit", prompt: "请说改写要求" },
   compose: { color: "#ffc47d", icon: "edit", prompt: "请说要写什么" }
@@ -379,7 +312,7 @@ function createBar(host, withTasks = false) {
     if (next && mode !== next) setMode(next);
     const file = name === "files";
     const t = elapsed - listen;
-    task?.(file ? t - handoff : -1, reduced, fileExamples[host.dataset.example || "sheet"]);
+    task?.(file ? t - handoff : -1, reduced);
     const end = file ? handoff : arrival + 440;
     bar.hidden = !next || elapsed < 0 || t >= end + 100;
     if (bar.hidden) return;
@@ -400,77 +333,14 @@ function createBar(host, withTasks = false) {
   };
 }
 
-// The same voice task rewrites the selection or drafts text at an empty caret.
-function setupTextTask(chapter, reset) {
-  const demo = chapter;
-  const speaker = demo.querySelector(".demo-description");
-  const original = demo.querySelector(".original");
-  const final = demo.querySelector(".draft-result");
-  const outcome = demo.querySelector(".delivery-note span");
-  const steps = [...demo.querySelectorAll(".step span")];
-  const selection = {
-    prompt: speaker.textContent,
-    result: final.textContent,
-    notice: outcome.textContent,
-    steps: steps.map(step => step.textContent)
-  };
-  const draft = {
-    prompt: "“写条通知，周三下午两点在会议室开会。”",
-    result: "请大家周三下午两点到会议室开会。",
-    notice: "已写入草稿",
-    steps: ["说出要求", "起草", "写入草稿"]
-  };
-  return task => {
-    const compose = task === "compose";
-    const example = compose ? draft : selection;
-    demo.dataset.task = task;
-    speaker.textContent = example.prompt;
-    original.querySelector(".selection").hidden = compose;
-    original.querySelector(".caret").hidden = !compose;
-    final.textContent = example.result;
-    outcome.textContent = example.notice;
-    steps.forEach((step, i) => step.textContent = example.steps[i]);
-    reset();
-  };
-}
-
-// These examples illustrate open-ended requests, not a list of commands.
-function setupExamples(chapter, demo, reset) {
-  if (chapter.id === "files") {
-    const choose = setupFileExamples(demo, reset);
-    const picker = chapter.querySelector(".task-examples");
-    const examples = [["sheet", "转换表格"], ["notes", "合并文档"], ["photo", "压缩图片"]];
-    let index = 0;
-    function select(i) {
-      index = (i + examples.length) % examples.length;
-      const [key, label] = examples[index];
-      picker.querySelector("strong").textContent = label;
-      choose(key);
-    }
-    picker.hidden = false;
-    picker.querySelector(".previous").addEventListener("click", () => select(index - 1));
-    picker.querySelector(".next").addEventListener("click", () => select(index + 1));
-    document.querySelector('.lines a[href="#files"]').addEventListener("click", () => select(0));
-  } else if (chapter.id === "rewrite") {
-    const choose = setupTextTask(demo, reset);
-    const picker = chapter.querySelector(".text-modes");
-    picker.hidden = false;
-    for (const button of picker.children) {
-      button.addEventListener("click", () => {
-        for (const item of picker.children) item.setAttribute("aria-pressed", String(item === button));
-        choose(button.dataset.task);
-      });
-    }
-  }
-}
-
 // One clock per demo: seeking, pausing, tab changes and off-screen time all share
 // the same playhead. With reduced motion the buttons select still frames.
-function playback(element, motion, duration, render, onEnd) {
+function playback(element, motion, duration, render, onEnd, minimumTime = () => 0) {
   let position = 0, visible = false, paused = false, last, frame;
   const running = () => visible && !paused && !document.hidden && !motion.matches && position < duration;
   function tick(now) {
     position = Math.min(duration, position + (last ? Math.min(100, now - last) : 0));
+    position = Math.max(position, minimumTime());
     last = now;
     render(position);
     if (position < duration) frame = requestAnimationFrame(tick);
@@ -557,7 +427,7 @@ function createVoiceDemo(motion) {
     name = examples[i].dataset.name;
     show.dataset.mode = name;
     listen = name === "dictation" ? 3300 : 2600;
-    result = name === "files" ? listen + handoff + 4200
+    result = name === "files" ? listen + handoff + 3550
       : name === "clipboard" ? 2500 : listen + delivery;
     duration = result + 3000;
     cancelled.hidden = true;
@@ -600,72 +470,281 @@ function createVoiceDemo(motion) {
   select(0);
 }
 
-function createChapter(demo, motion) {
-  const name = demo.dataset.task || demo.closest(".chapter").id;
-  const controls = demo.querySelector(".step-list");
-  const steps = [...controls.querySelectorAll(".step")];
-  const lengths = demo.dataset.durations.split(",").map(Number);
-  const starts = [0, lengths[0], lengths[0] + lengths[1]];
-  const duration = starts[2] + lengths[2];
-  const host = demo.querySelector(".bar-host");
-  const bar = host && createBar(host, name === "files");
-  const listen = name === "files" ? lengths[0] - handoff : lengths[0];
-  let step, cancelled = false;
-  const seek = playback(demo, motion, duration, ms => {
-    if (ms === 0) {
-      cancelled = false;
-      host?.removeAttribute("data-aborted");
-    }
-    const aborted = host?.hasAttribute("data-aborted");
-    if (aborted && ms === duration) cancelled = true;
-    demo.toggleAttribute("data-cancelled", cancelled);
-    const next = cancelled || aborted ? 0 : ms < starts[1] ? 0 : ms < starts[2] ? 1 : 2;
-    if (step !== next) {
-      step = next;
-      demo.dataset.step = step;
-      steps.forEach((button, i) => button.setAttribute("aria-pressed", String(i === step)));
-    }
-    const progress = (motion.matches || cancelled) ? 1 : (ms - starts[step]) / lengths[step];
-    steps[step].style.setProperty("--fraction", clamp(progress));
-    if (bar) {
-      const delivered = name === "files" ? ms === duration
-        : ms >= starts[2] + 760;
-      demo.toggleAttribute("data-delivered", !cancelled && !aborted && delivered);
-      const time = cancelled ? -1 : ms;
-      bar(demo.dataset.task || name, time, listen, motion.matches);
-      const inactive = motion.matches || cancelled || ms === duration;
-      if (host.inert !== inactive) host.inert = inactive;
-    }
-  });
-  function selectStep(i) {
-    cancelled = false;
-    host?.removeAttribute("data-aborted");
-    // Show the full selected state when the visitor pauses on an individual step.
-    const offset = [Math.min(1100, lengths[0] * .6), name === "files" ? lengths[1] - 1650 : lengths[1] * .5, 1050][i];
-    seek(i === 2 && name === "files" ? duration : starts[i] + offset, true);
+// A scroll stop selects a scene. Its short animation finishes even when the reader stops scrolling.
+function setupStory(motion) {
+  const track = document.querySelector(".story-track");
+  const find = selector => track.querySelector(selector);
+  const screen = find(".story-screen");
+  const articles = [...track.querySelectorAll("article")];
+  const progress = find(".story-progress");
+  const back = find(".back"), forward = find(".forward");
+  const again = find(".again"), caption = find(".story-quote"), install = find(".story-install");
+  const stops = [], links = [];
+  for (const [n, article] of articles.entries()) {
+    const stop = document.createElement("div");
+    stop.className = "story-stop";
+    stop.id = article.dataset.id;
+    stop.style.setProperty("--n", n);
+    stop.setAttribute("aria-hidden", "true");
+    track.append(stop);
+    stops.push(stop);
+    const link = document.createElement("a");
+    link.href = "#" + stop.id;
+    link.title = article.querySelector(".chapter-label").lastChild.textContent;
+    link.setAttribute("aria-label", (n + 1) + " · " + link.title);
+    progress.append(link);
+    links.push(link);
   }
-  // The first step replays the sequence. Other steps hold the chosen frame for comparison.
-  steps.forEach((button, i) => button.addEventListener("click", () => {
-    if (i === 0 && !motion.matches) seek(0);
-    else selectStep(i);
+  track.style.setProperty("--intervals", stops.length - 1);
+  track.classList.add("story-enabled");
+  const scene = createStoryDemo(screen);
+  let active = -1, enteredAt = 0, floor = 0, duration = 0;
+  const seek = playback(screen, motion, 0, ms => {
+    if (active < 0) return;
+    links[active].style.setProperty("--elapsed", motion.matches ? 1 : ms / duration);
+    scene.draw(ms, motion.matches);
+    if (active === stops.length - 1 && ms >= 4640) {
+      const line = caption.querySelector("span");
+      if (!line.dataset.reply) {
+        const reply = document.createElement("span");
+        reply.dataset.reply = "true";
+        reply.textContent = "“三张都收到了，谢谢。周五见！”";
+        line.replaceWith(reply);
+      }
+    }
+  }, null, () => floor);
+
+  function select(n, position = n, replay = false) {
+    if (n === active && !replay) return;
+    const returning = n < active;
+    track.style.setProperty("--dir", returning ? -1 : 1);
+    active = n;
+    enteredAt = position;
+    floor = 0;
+    find(".scroll-hint").hidden = n !== 0;
+    const article = articles[n];
+    articles.forEach((a, i) => a.classList.toggle("active", i === n));
+    links.forEach((link, i) => {
+      if (i === n) link.setAttribute("aria-current", "step");
+      else link.removeAttribute("aria-current");
+      link.classList.toggle("visited", i < n);
+    });
+    const number = i => String(i).padStart(2, "0");
+    find(".story-count").textContent = number(n + 1) + " / " + number(stops.length);
+    back.disabled = n === 0;
+    forward.hidden = n === stops.length - 1;
+    install.hidden = !forward.hidden;
+    if (forward.hidden && document.activeElement === forward) install.focus({ preventScroll: true });
+    again.hidden = motion.matches;
+    caption.classList.toggle("speech", article.hasAttribute("data-voice"));
+    const cue = document.createElement("span");
+    cue.textContent = article.querySelector(".cue").textContent;
+    caption.querySelector("span").replaceWith(cue);
+    duration = scene.open(article);
+    // A reader going back sees the result they left. Replay always starts with the input.
+    const review = { files: 8550, clipboard: 2350 };
+    const frame = review[article.dataset.id] ?? duration;
+    const time = motion.matches || returning ? frame : 0;
+    seek(time, false, motion.matches ? time : duration);
+  }
+
+  // Fractional positions avoid losing a stop to rounding on phones and trackpads.
+  function followScroll() {
+    const first = stops[0].getBoundingClientRect().top;
+    const stride = stops[1].getBoundingClientRect().top - first;
+    const position = stride ? -first / stride : 0;
+    const n = Math.max(0, Math.min(stops.length - 1, Math.round(position)));
+    select(n, position);
+    // Readers can move the action along by scrolling. Never rewind a scene on small trackpad rebounds.
+    const end = n + (n === stops.length - 1 ? .32 : .46);
+    const from = Math.max(n - .5, enteredAt);
+    if (end > from) floor = Math.max(floor, duration * clamp((position - from) / (end - from)));
+  }
+  function go(n) {
+    if (n < 0 || n >= stops.length) return;
+    stops[n].scrollIntoView({ block: "start", behavior: "instant" });
+    select(n);
+  }
+  links.forEach((link, n) => link.addEventListener("click", event => {
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    go(n);
   }));
-  host?.addEventListener("click", event => {
-    if (event.target.closest(".finish-input")) seek(listen);
-    else if (event.target.closest(".task-cancel")) {
-      host.setAttribute("data-aborted", "");
-      seek(starts[2]);
-    } else if (event.target.closest(".cancel-input, .ring-cancel")) {
-      cancelled = true;
-      seek(duration);
-    }
-  });
-  function reset() {
-    if (motion.matches) selectStep(name === "clipboard" ? 1 : 2);
-    else seek(0);
+  back.addEventListener("click", () => go(active - 1));
+  forward.addEventListener("click", () => go(active + 1));
+  again.addEventListener("click", () => select(active, active, true));
+  motion.addEventListener("change", () => select(active, active, true));
+  window.addEventListener("scroll", followScroll, { passive: true });
+  new ResizeObserver(followScroll).observe(track);
+  followScroll();
+}
+
+function createStoryDemo(screen) {
+  const elements = new Map();
+  function find(selector) {
+    if (!elements.has(selector)) elements.set(selector, screen.querySelector(selector));
+    return elements.get(selector);
   }
-  reset();
-  motion.addEventListener("change", reset);
-  return reset;
+  const drawBar = createBar(find(".bar-host"), true);
+  const letter = find(".letter"), pointer = find(".pointer"), box = find(".marquee");
+  const prefs = find(".pref-body"), word = find(".pref-type");
+  const history = find(".history-window"), query = find(".history-search span");
+  const mail = find(".mail"), wording = find(".wording");
+  const fileWindow = find(".job-files");
+  const tiles = [...screen.querySelectorAll(".file-tile")];
+  const toggle = (el, name, on) => el.classList.toggle(name, on);
+  const text = (el, value) => { if (el.textContent !== value) el.textContent = value; };
+  const voice = {
+    // time to focus the destination, then time spent speaking
+    dictation: [750, 2450], rewrite: [1550, 1550], compose: [830, 2200],
+    translate: [650, 2210], files: [1850, 2020]
+  };
+  const lengths = {
+    brief: 2100, dictionary: 3050, dictation: 5400, rewrite: 7350,
+    compose: 5100, translate: 4990, clipboard: 3470, files: 11250, delivery: 5680
+  };
+  let scene, elapsed, still, lastPoint, initialPoint;
+  // A destination can be a point on the stage, or a position within live text.
+  function point(target, fraction = .5) {
+    if (Array.isArray(target)) return target;
+    const rect = find(".pointer-area").getBoundingClientRect(), inner = target.getBoundingClientRect();
+    return [
+      (inner.left + inner.width * fraction - rect.left) / rect.width * 100,
+      (inner.top + inner.height / 2 - rect.top) / rect.height * 100
+    ];
+  }
+  function move(path, clicks = []) {
+    const next = path.findIndex(([time]) => time > elapsed);
+    const [a, start, from] = path[next < 0 ? path.length - 1 : Math.max(0, next - 1)];
+    let [x, y] = a === 0 && initialPoint ? initialPoint : point(start, from);
+    if (next > 0) {
+      const [b, end, to] = path[next];
+      const [ex, ey] = point(end, to);
+      const delta = smooth((elapsed - a) / (b - a));
+      x += (ex - x) * delta;
+      y += (ey - y) * delta;
+    }
+    pointer.style.left = x + "%";
+    pointer.style.top = y + "%";
+    toggle(pointer, "clicking", !still && clicks.some(t => elapsed >= t && elapsed < t + 440));
+    lastPoint = [x, y];
+    return lastPoint;
+  }
+
+  function open(article) {
+    initialPoint = lastPoint;
+    scene = article.dataset.id;
+    screen.dataset.scene = scene;
+    text(find(".letter-contact time"), article.querySelector("time").textContent);
+    text(find(".request"), scene === "delivery"
+      ? "Got all three previews. They look great! See you Friday at 4."
+      : "Could you send three small previews by noon? Can we move Friday’s review to 4 PM?");
+    toggle(find(".pref-window"), "open", scene === "dictionary");
+    toggle(find(".messages"), "open", scene === "dictation" || scene === "rewrite");
+    toggle(history, "in", false);
+    box.hidden = true;
+    find(".bundle").hidden = true;
+    return lengths[scene];
+  }
+  function draw(ms, reduced) {
+    if (!scene) return;
+    elapsed = ms;
+    still = reduced;
+    const complete = scene === "delivery";
+    const files = scene === "files";
+    const editing = ["compose", "translate", "clipboard"].includes(scene);
+    const dragged = complete && ms >= 1570;
+    const sent = complete && ms >= 3750;
+    const openingMail = complete && ms >= 1030 && !sent;
+    toggle(letter, "open", scene === "brief" || (sent && ms >= 4220));
+    toggle(fileWindow, "open", files || (complete && ms < 1030));
+    toggle(mail, "open", editing || openingMail);
+    toggle(mail, "sent", sent);
+    toggle(mail, "target", openingMail && !dragged);
+    const [start, listen] = voice[scene] || [0, 0];
+    const result = ms >= start + listen + delivery;
+    const taskTime = ms - start - listen - handoff;
+    drawBar(scene, files && taskTime > 6550 ? -1 : ms - start, listen, still);
+    pointer.hidden = still;
+    if (scene === "brief" || sent) {
+      if (sent) move([[3750, [17, 7]], [4660, [47, 51]], [5610, [81, 69]]], [3750]);
+      else move([[0, [70, 16]], [1350, [82, 62]]]);
+    }
+    if (scene === "dictionary") {
+      const saved = ms >= 2140;
+      toggle(prefs, "saved", saved);
+      text(word, "Luméa".slice(0, Math.max(0, Math.floor((ms - 660) / 145))));
+      move([[0, [74, 28]], [820, find(".pref-field"), .18], [1450, find(".pref-field"), .18],
+        [2100, find(".pref-add")], [2380, find(".pref-add")], [3010, [68, 62]]], [2140]);
+    }
+    if (scene === "dictation" || scene === "rewrite") {
+      const edit = scene === "rewrite", written = edit || result, posted = edit && ms >= 5200;
+      toggle(find(".dictated"), "appear", written && !posted);
+      find(".dictated").hidden = posted || !written;
+      find(".placeholder").hidden = written && !posted;
+      toggle(find(".placeholder"), "typing", !written);
+      text(wording, edit && result ? "麻烦你更新一下日历，谢谢！" : "你改下日历。");
+      const selection = edit && !result ? smooth((ms - 720) / 680) : 0;
+      wording.style.setProperty("--selected", selection * 100 + "%");
+      toggle(find(".conversation"), "answered", posted);
+      toggle(find(".outgoing"), "appear", posted);
+      toggle(find(".reply"), "appear", posted && ms >= 5890);
+      toggle(find(".link"), "selected", posted && ms >= 6800);
+      if (edit) {
+        move([[0, [47, 75]], [720, wording, 0], [1400, wording, 1], [4180, wording, 1],
+          [5120, find(".chat-send")], [5950, find(".chat-send")], [6770, find(".link")]], [720, 5200, 6800]);
+      } else {
+        move([[0, [66, 61]], [700, find(".placeholder"), .1], [1100, find(".placeholder"), .1], [2300, [47, 75]]], [710]);
+      }
+    }
+    if (editing || files || complete) {
+      const subject = scene !== "compose" || result;
+      const translated = subject && scene !== "compose" && (scene !== "translate" || result);
+      const pasted = translated && scene !== "translate" && (scene !== "clipboard" || ms >= 2840 || still);
+      toggle(mail, "writing-body", scene === "translate" && !translated);
+      toggle(mail, "writing-link", scene === "clipboard" && !pasted);
+      toggle(find(".subject strong"), "appear", subject);
+      toggle(find(".subject"), "typing", !subject);
+      toggle(find(".english"), "appear", translated);
+      toggle(find(".meeting"), "appear", pasted);
+      toggle(find(".attachments"), "appear", dragged);
+      if (scene === "compose") move([[0, [27, 63]], [780, find(".subject strong"), 0], [1170, find(".subject strong"), 0], [1900, [57, 32]]], [810]);
+      if (scene === "translate") move([[0, [57, 32]], [580, find(".english"), .02], [860, find(".english"), .02], [1540, [69, 60]]], [610]);
+      if (scene === "clipboard") {
+        toggle(history, "in", ms >= 410 && ms < 2760);
+        const search = "meet".slice(0, Math.max(0, Math.floor((ms - 910) / 180)));
+        text(query, search || "搜索剪贴板");
+        text(find(".esc"), search ? "Esc 清除搜索" : "Esc 关闭");
+        toggle(history, "searching", !!search);
+        move([[0, [69, 60]], [540, find(".meeting"), .05], [1560, [45, 29]], [2510, find(".match")], [2770, find(".match")], [3340, [54, 60]]], [2590]);
+      }
+    }
+    if (files || complete) {
+      const count = complete ? 3 : [1600, 2350, 3550].filter(t => taskTime >= t).length;
+      const ready = count === tiles.length;
+      for (const [i, tile] of tiles.entries()) {
+        toggle(tile, "selected", !ready && ms > 1020 + i * 255);
+        toggle(tile, "saved", i < count);
+      }
+      text(find(".file-summary"), ready ? "已另存 3 个副本，原图保留" : count ? "已处理 " + count + " / 3" :
+        ms >= 1690 ? "已选择 3 个项目" : "3 个项目");
+      toggle(find(".file-summary"), "confirmed", ready);
+    }
+    if (files) {
+      const [x, y] = move([[0, [47, 48]], [890, [5, 20]], [1730, [95, 85]], [2000, [95, 85]], [2660, [93, 86]]], [890]);
+      box.hidden = ms < 890 || ms > 1780;
+      if (!box.hidden) {
+        box.style.width = (x - 5) + "%";
+        box.style.height = (y - 20) + "%";
+      }
+    }
+    if (complete && !sent) {
+      find(".bundle").hidden = ms < 640 || dragged;
+      move([[0, [93, 86]], [620, [50, 48]], [740, [50, 48]], [1150, [40, 63]], [1540, [26, 86]],
+        [2360, [26, 86]], [2990, [61, 76]], [3700, find(".send")]], [630, 1570, 3720]);
+    }
+  }
+  return { open, draw };
 }
 
 function startSite() {
@@ -674,7 +753,6 @@ function startSite() {
   if (getComputedStyle(document.querySelector(".ribbons")).position !== "absolute") return;
 
   const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
-  const chapters = [...document.querySelectorAll(".chapter")];
   // Only animate navigation from a link, never scroll through the whole page on load.
   document.addEventListener("click", event => {
     if (!event.target.closest('a[href^="#"]')) return;
@@ -684,24 +762,7 @@ function startSite() {
 
   document.body.classList.add("enhanced");
   createVoiceDemo(motion);
-  const entrance = new IntersectionObserver(entries => {
-    for (const { isIntersecting, target } of entries) {
-      if (!isIntersecting) continue;
-      target.classList.remove("entering");
-      entrance.unobserve(target);
-    }
-  }, { rootMargin: "0px 0px -6%" });
-  for (const section of [...chapters, document.querySelector(".install")]) {
-    if (section.getBoundingClientRect().top > innerHeight) {
-      section.classList.add("entering");
-      entrance.observe(section);
-    }
-  }
-
-  for (const chapter of chapters) {
-    const demo = chapter.querySelector(".demo");
-    setupExamples(chapter, demo, createChapter(demo, motion));
-  }
+  setupStory(motion);
 }
 
 // WebKit can run a deferred script before the stylesheet has finished loading.
