@@ -5,17 +5,6 @@ import Combine
 import Foundation
 import ImageIO
 
-enum ClipboardFilter: String, CaseIterable, Identifiable {
-  case all = "全部"
-  case voice = "语记语音"
-  case formatted = "平台格式"
-  case images = "图片"
-  case files = "文件"
-  case pinned = "已置顶"
-
-  var id: Self { self }
-}
-
 @MainActor final class ClipboardManager: ObservableObject {
   private enum Keys {
     static let captureSystem = "clipboardCaptureSystem"
@@ -393,27 +382,6 @@ enum ClipboardFilter: String, CaseIterable, Identifiable {
   }
 
   // MARK: - Queries & App Ignore List
-
-  func filteredEntries(
-    query: String,
-    filter: ClipboardFilter,
-    platformID: String?
-  ) -> [ClipboardEntry] {
-    switch filter {
-    case .all:
-      return store.search(query: query, platformID: platformID)
-    case .voice:
-      return store.search(query: query, origin: .voice, platformID: platformID)
-    case .formatted:
-      return store.search(query: query, onlyRichFormat: true, platformID: platformID)
-    case .images:
-      return store.search(query: query, contentKinds: [.image], platformID: platformID)
-    case .files:
-      return store.search(query: query, contentKinds: [.file], platformID: platformID)
-    case .pinned:
-      return store.search(query: query, onlyPinned: true, platformID: platformID)
-    }
-  }
 
   func resetLegacyIgnoredApps() {
     guard !ignoredBundleIDs.isEmpty else { return }

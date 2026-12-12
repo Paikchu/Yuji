@@ -79,8 +79,6 @@ private enum CapturePurpose {
   private var statusUpdateItem: NSMenuItem?
   private var foregroundBusy: Bool { modelSettings.running || selectionTask != nil || active != nil || working != nil }
   var busy: Bool { foregroundBusy || keys.skills.isPreparing }
-  private var recentFileItem: NSMenuItem?
-  private var recentFile: URL?
   func applicationDidFinishLaunching(_ notification: Notification) {
     // An update from an older version can leave a temporary draft pasteboard.
     if let name = UserDefaults.standard.string(forKey: "updateDraftHandoff") {
@@ -109,10 +107,8 @@ private enum CapturePurpose {
       item("语音改写与技能", #selector(menuRewrite)),
     ]
     menu.addItem(.separator())
-    statusClipboardItem = item("快速粘贴", #selector(menuClipboard))
+    statusClipboardItem = item("剪贴板历史", #selector(menuClipboard))
     menu.addItem(.separator())
-    recentFileItem = item("在 Finder 中显示上次结果", #selector(revealLastFile))
-    recentFileItem?.isHidden = true
     keys.skills.didFinishPreparing = { [weak self] in self?.scheduleIdle() }
     let settingsItem = item("设置…", #selector(showSettings))
     settingsItem.keyEquivalent = ","
@@ -201,7 +197,7 @@ private enum CapturePurpose {
     statusVoiceItems[1].title = label("中英互译", bindings.translate.title)
     statusVoiceItems[2].title = label("语音改写与技能", bindings.rewrite?.title)
     for item in statusVoiceItems.dropFirst() { item.isEnabled = canStart }
-    statusClipboardItem?.title = label("快速粘贴", bindings.clipboard?.title)
+    statusClipboardItem?.title = label("剪贴板历史", bindings.clipboard?.title)
     statusClipboardItem?.isEnabled = !updates.relaunching
     statusUpdateItem?.isEnabled = canStart && !keys.skills.isPreparing
   }
@@ -305,15 +301,6 @@ private enum CapturePurpose {
       }
     }
   }
-  @objc private func revealLastFile() {
-    guard let recentFile, FileManager.default.fileExists(atPath: recentFile.path) else {
-      recentFileItem?.isHidden = true
-      show(message: "上次的结果已移动或删除")
-      return
-    }
-    NSWorkspace.shared.activateFileViewerSelecting([recentFile])
-  }
-
   @objc func showSettings() { ui.settings() }
   @objc func menuDictate() { toggle(.dictate) }
   @objc func menuTranslate() { toggle(.translate) }
@@ -633,8 +620,6 @@ private enum CapturePurpose {
       guard self.working == id else { return }
       self.working = nil
       self.scheduleIdle()
-      self.recentFile = result.url
-      self.recentFileItem?.isHidden = false
       let size = ByteCountFormatter.string(fromByteCount: Int64(result.bytes), countStyle: .file)
       self.filePanel.finish(id, .saved("已另存 \(size) · " + result.url.lastPathComponent))
       let current = NSWorkspace.shared.frontmostApplication

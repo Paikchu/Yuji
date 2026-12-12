@@ -272,6 +272,15 @@ import Foundation
       throw ClipboardError("Failed to record voice entry")
     }
     try check(voiceEntry.isVoice && voiceEntry.platformID == "yuji", "Voice entry metadata mismatch")
+    let textIDs = Set(store.search(query: "", filter: .text).map(\.id))
+    let fileIDs = Set(store.search(query: "", filter: .files).map(\.id))
+    let imageIDs = Set(store.search(query: "", filter: .images).map(\.id))
+    try check(textIDs.contains(voiceEntry.id) && textIDs.contains(richEntry.id), "Missing text")
+    try check(fileIDs.contains(fileEntry.id) && imageIDs.contains(imgEntry.id), "Missing file or image")
+    try check(textIDs.isDisjoint(with: fileIDs) && textIDs.isDisjoint(with: imageIDs)
+      && fileIDs.isDisjoint(with: imageIDs), "Overlapping clipboard filters")
+    try check(textIDs.union(fileIDs).union(imageIDs) == Set(store.search(query: "").map(\.id)),
+      "Filtered history lost entries")
     manager.updateVoiceEntry(recognitionID: 42, text: "帮我把语记的剪贴板打开。")
     guard let updatedVoice = store.entries.first(where: { $0.id == voiceEntry.id }) else {
       throw ClipboardError("Updated voice entry missing")

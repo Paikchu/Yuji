@@ -4,22 +4,27 @@ struct ClipboardSettingsView: View {
   @ObservedObject var manager: ClipboardManager
 
   @State private var query = ""
-  @State private var filter: ClipboardFilter = .all
-  @State private var platformFilter: String? = nil
+  @State private var filter: ClipboardFilter = .text
   @State private var selectedID: Int64?
 
   var body: some View {
-    let entries = manager.filteredEntries(query: query, filter: filter, platformID: platformFilter)
+    let entries = manager.store.search(query: query, filter: filter)
     SettingsPage(.clipboard) {
       SettingsSearchField(prompt: "搜索内容或来源", query: $query)
     } content: {
-      ClipboardFilterBar(manager: manager, filter: $filter, platformFilter: $platformFilter)
+      Picker("内容类型", selection: $filter) {
+        ForEach(ClipboardFilter.allCases) { item in Text(item.rawValue).tag(item) }
+      }
+      .pickerStyle(.segmented)
+      .labelsHidden()
       if let error = manager.store.storageError {
         Text(error).font(SettingsStyle.note).foregroundStyle(.red)
       }
       if entries.isEmpty {
-        if query.isEmpty && filter == .all && platformFilter == nil {
+        if manager.store.entries.isEmpty {
           SettingsEmptyState(title: "还没有剪贴板记录", hint: "在「使用与权限」中可以设置收录范围。")
+        } else if query.isEmpty {
+          SettingsEmptyState(title: "还没有\(filter.rawValue)记录", hint: "试试其他类型。")
         } else {
           SettingsEmptyState(title: "没有匹配的记录", hint: "试试其他关键词或筛选条件。")
         }
@@ -100,11 +105,11 @@ struct ClipboardCaptureSettingsView: View {
       }.settingsRow()
       Divider()
       HStack(spacing: SettingsStyle.controlGap) {
-        Text("快速粘贴快捷键")
+        Text("剪贴板历史快捷键")
         Spacer()
         ShortcutValue(shortcut: keys.bindings.clipboard)
         Button("更改", action: onEditShortcut)
-          .accessibilityLabel("更改快速粘贴快捷键")
+          .accessibilityLabel("更改剪贴板历史快捷键")
       }.settingsRow()
       Divider()
       HStack(spacing: SettingsStyle.controlGap) {

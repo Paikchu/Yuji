@@ -48,7 +48,6 @@ private final class ClipboardFloatingPanel: NSPanel {
     let panel = ensurePanel()
     position(panel)
     installKeyMonitor()
-    NSApp.activate(ignoringOtherApps: true)
     panel.makeKeyAndOrderFront(nil)
   }
 
@@ -74,7 +73,7 @@ private final class ClipboardFloatingPanel: NSPanel {
     let size = NSSize(width: 380, height: 470)
     let p = ClipboardFloatingPanel(
       contentRect: NSRect(origin: .zero, size: size),
-      styleMask: [.borderless, .fullSizeContentView],
+      styleMask: [.borderless, .nonactivatingPanel, .fullSizeContentView],
       backing: .buffered,
       defer: false)
     p.level = .floating
@@ -119,7 +118,7 @@ private final class ClipboardFloatingPanel: NSPanel {
   }
 
   private func filteredEntries() -> [ClipboardEntry] {
-    manager.filteredEntries(query: state.query, filter: .all, platformID: nil)
+    manager.store.search(query: state.query)
   }
 
   private func selectedEntry(in list: [ClipboardEntry]) -> ClipboardEntry? {
@@ -250,7 +249,7 @@ private struct ClipboardPanelView: View {
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
   private var entries: [ClipboardEntry] {
-    manager.filteredEntries(query: state.query, filter: .all, platformID: nil)
+    manager.store.search(query: state.query)
   }
 
   private var selectedID: Int64? {
@@ -413,35 +412,6 @@ private struct ClipboardPanelView: View {
 }
 
 // MARK: - Clipboard history in Settings
-
-struct ClipboardFilterBar: View {
-  @ObservedObject var manager: ClipboardManager
-  @Binding var filter: ClipboardFilter
-  @Binding var platformFilter: String?
-
-  var body: some View {
-    let platforms = manager.store.distinctPlatforms()
-    HStack(spacing: SettingsStyle.sectionGap) {
-      Picker("内容类型", selection: $filter) {
-        ForEach(ClipboardFilter.allCases) { item in Text(item.rawValue).tag(item) }
-      }
-      .pickerStyle(.segmented)
-      .labelsHidden()
-      Spacer(minLength: 0)
-      Picker("来源", selection: $platformFilter) {
-        Text("所有平台").tag(nil as String?)
-        ForEach(platforms, id: \.id) { item in
-          Text("\(item.name) (\(item.count))").tag(Optional(item.id))
-        }
-      }
-      .labelsHidden()
-      .frame(width: 132, alignment: .trailing)
-      .onChange(of: platforms.map(\.id)) { _, ids in
-        if let platformFilter, !ids.contains(platformFilter) { self.platformFilter = nil }
-      }
-    }
-  }
-}
 
 struct ClipboardEntryRow: View {
   @ObservedObject var manager: ClipboardManager

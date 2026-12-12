@@ -346,7 +346,6 @@ struct ModelSettingsView: View {
   }
 
   private var applyTitle: String {
-    if allActive { return "已启用" }
     if selectedModels.contains(where: { $0.repository != nil && !settings.isInstalled($0) }) {
       return "下载并启用"
     }
@@ -374,16 +373,22 @@ struct ModelSettingsView: View {
           .settingsNote()
       }
     } content: {
-      SettingsForm {
+      VStack(alignment: .leading, spacing: SettingsStyle.sectionGap) {
         SettingsGroup("模型选择") {
           ForEach(ModelRole.allCases, id: \.self) { role in
+            if role != ModelRole.allCases.first { Divider() }
             modelRow(role)
-            Divider()
           }
-          preparation.settingsRow()
+          if !allActive || settings.running || !settings.message.isEmpty {
+            Divider()
+            preparation.settingsRow()
+          }
         }
-        writerPresets
-        library
+        presetHeader
+        SettingsForm {
+          presetList
+          library
+        }
       }
     }
     .sheet(isPresented: $adding) {
@@ -479,68 +484,27 @@ struct ModelSettingsView: View {
   private func modelRow(_ role: ModelRole) -> some View {
     let models = settings.entries.filter { $0.role == role }
     let selected = selectedModels.first(where: { $0.role == role }).map { settings.enriched($0) }
-    return VStack(alignment: .leading, spacing: 6) {
-      HStack(spacing: SettingsStyle.controlGap) {
-        Text(role.title).fixedSize()
-        Spacer()
-        if models.isEmpty {
-          Text("暂无可选模型").foregroundStyle(.secondary)
-        } else {
-          if let selected { Text(status(for: selected)).settingsNote().fixedSize() }
-          Picker(role.title, selection: Binding(
-            get: { settings.choices[role] ?? "" }, set: { settings.choices[role] = $0 })
-          ) {
-            ForEach(models) { model in Text(model.name).tag(model.id) }
-          }
-          .labelsHidden()
-          .frame(width: 280, alignment: .trailing)
-          .help(selected?.name ?? role.title)
-          .disabled(settings.running)
+    return HStack(spacing: SettingsStyle.controlGap) {
+      Text(role.title).fixedSize()
+      Spacer()
+      if models.isEmpty {
+        Text("暂无可选模型").foregroundStyle(.secondary)
+      } else {
+        if let selected { Text(status(for: selected)).settingsNote().fixedSize() }
+        Picker(role.title, selection: Binding(
+          get: { settings.choices[role] ?? "" }, set: { settings.choices[role] = $0 })
+        ) {
+          ForEach(models) { model in Text(model.name).tag(model.id) }
         }
-      }
-      if role == .writer, let selected {
-        selectedWriterMeta(selected)
+        .labelsHidden()
+        .frame(width: 280, alignment: .trailing)
+        .help(selected?.name ?? role.title)
+        .disabled(settings.running)
       }
     }.settingsRow()
   }
 
-  @ViewBuilder private func selectedWriterMeta(_ model: LibraryModel) -> some View {
-    let fit = ModelLibrary.memoryFit(for: model)
-    let hasMeta =
-      model.summary != nil || model.estimatedDownloadText != nil || model.recommendedMemoryGB != nil
-    if hasMeta {
-      VStack(alignment: .leading, spacing: 4) {
-        if let summary = model.summary {
-          Text(summary)
-            .font(.caption)
-            .foregroundStyle(.secondary)
-            .fixedSize(horizontal: false, vertical: true)
-        }
-        HStack(spacing: 8) {
-          if let size = settings.installedSizeText(for: model) {
-            Text("已安装 \(size)").font(.caption.monospacedDigit()).foregroundStyle(.secondary)
-          } else if let size = model.estimatedDownloadText {
-            Text("约 \(size)").font(.caption.monospacedDigit()).foregroundStyle(.secondary)
-          }
-          if let mem = model.recommendedMemoryGB {
-            Text("建议 \(mem) GB+ 内存")
-              .font(.caption)
-              .foregroundStyle(fit == .tight ? Color.orange : Color.secondary)
-          }
-          if fit == .recommended {
-            badge("推荐本机", color: .green)
-          } else if fit == .tight, let mem = model.recommendedMemoryGB, MemoryProfile.shared.physicalGB > 0 {
-            Text("超出本机 \(MemoryProfile.shared.physicalGB) GB 建议档（建议 \(mem) GB+），可能较慢或内存不足")
-              .font(.caption)
-              .foregroundStyle(.orange)
-              .fixedSize(horizontal: false, vertical: true)
-          }
-        }
-      }
-    }
-  }
-
-  private var writerPresets: some View {
+  private var presetHeader: some View {
     VStack(alignment: .leading, spacing: SettingsStyle.controlGap) {
       HStack {
         Text("文字模型下载预设").font(.headline).accessibilityAddTraits(.isHeader)
@@ -550,21 +514,24 @@ struct ModelSettingsView: View {
         }
         .pickerStyle(.segmented)
         .labelsHidden()
-        .frame(maxWidth: 310)
+        .fixedSize()
       }
       Text("按本机内存与分析/代码需求选择第二个模型；大内存设备可选 MoE 高速、代码专精或 6-bit / 8-bit 高精度版本。")
         .settingsNote()
-      SettingsGroup {
-        if filteredWriterPresets.isEmpty {
-          Text("当前筛选下没有匹配的文字模型。").settingsNote().settingsRow()
-        } else {
-          ForEach(filteredWriterPresets) { model in
-            if model.id != filteredWriterPresets.first?.id { Divider() }
-            writerPresetRow(model)
-          }
-        }
-      }.disabled(settings.running)
     }
+  }
+
+  private var presetList: some View {
+    SettingsGroup {
+      if filteredWriterPresets.isEmpty {
+        Text("当前筛选下没有匹配的文字模型。").settingsNote().settingsRow()
+      } else {
+        ForEach(filteredWriterPresets) { model in
+          if model.id != filteredWriterPresets.first?.id { Divider() }
+          writerPresetRow(model)
+        }
+      }
+    }.disabled(settings.running)
   }
 
   private func writerPresetRow(_ model: LibraryModel) -> some View {
@@ -652,10 +619,10 @@ struct ModelSettingsView: View {
         Spacer(minLength: 8)
         if settings.operation == .preparing {
           Button("取消准备") { settings.cancel() }.fixedSize()
-        } else {
+        } else if !allActive {
           Button(applyTitle) { settings.apply(owner) }
             .buttonStyle(.borderedProminent)
-            .disabled(settings.running || allActive || selectedModels.count != ModelRole.allCases.count)
+            .disabled(settings.running || selectedModels.count != ModelRole.allCases.count)
         }
       }
       if let value = settings.progress {

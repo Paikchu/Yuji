@@ -64,7 +64,7 @@ struct ShortcutRow: View {
     switch action {
     case .voice(let mode): mode.title
     case .skill: "快捷键"
-    case .clipboard: "快速粘贴"
+    case .clipboard: "剪贴板历史"
     }
   }
 

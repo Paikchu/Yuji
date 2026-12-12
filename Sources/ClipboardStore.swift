@@ -736,31 +736,10 @@ struct ClipboardPayloadItem: Equatable {
     return total
   }
 
-  func distinctPlatforms() -> [(id: String, name: String, count: Int)] {
-    var counts: [String: (name: String, count: Int)] = [:]
-    for entry in entries {
-      let current = counts[entry.platformID]
-      counts[entry.platformID] = (entry.platformName, (current?.count ?? 0) + 1)
-    }
-    return counts.map { (id: $0.key, name: $0.value.name, count: $0.value.count) }
-      .sorted { a, b in a.count == b.count ? a.name < b.name : a.count > b.count }
-  }
-
-  func search(
-    query: String,
-    origin: ClipboardOriginKind? = nil,
-    onlyRichFormat: Bool = false,
-    contentKinds: Set<ClipboardContentKind>? = nil,
-    onlyPinned: Bool = false,
-    platformID: String? = nil
-  ) -> [ClipboardEntry] {
+  func search(query: String, filter: ClipboardFilter? = nil) -> [ClipboardEntry] {
     let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
     return entries.filter { entry in
-      if let origin, entry.originKind != origin { return false }
-      if onlyRichFormat && !entry.hasRichFormat { return false }
-      if let contentKinds, !contentKinds.contains(entry.contentKind) { return false }
-      if onlyPinned && !entry.pinned { return false }
-      if let platformID, !platformID.isEmpty, entry.platformID != platformID { return false }
+      if let filter, ClipboardFilter(entry.contentKind) != filter { return false }
       if !trimmed.isEmpty {
         let matched =
           entry.plainText.localizedCaseInsensitiveContains(trimmed)
@@ -1006,5 +985,21 @@ struct ClipboardPayloadItem: Equatable {
 
   private func execute(_ sql: String, _ params: [SQLParam] = []) throws {
     try query(sql, params)
+  }
+}
+
+enum ClipboardFilter: String, CaseIterable, Identifiable {
+  case text = "文字"
+  case files = "文件"
+  case images = "图片"
+
+  var id: Self { self }
+
+  init(_ kind: ClipboardContentKind) {
+    switch kind {
+    case .text, .richText, .html, .link, .platformObject: self = .text
+    case .file: self = .files
+    case .image: self = .images
+    }
   }
 }
