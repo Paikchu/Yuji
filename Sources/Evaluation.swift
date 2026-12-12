@@ -458,8 +458,8 @@ enum PipelineCheck {
     let speechPresets = catalog.filter { $0.role == .speech }
     let writerPresets = catalog.filter { $0.role == .writer }
     try check(speechPresets.count == 2, "Expected 2 unchanged Speech presets")
-    try check(writerPresets.count == 3, "Expected three distinct Writer presets")
-    try check(writerPresets.contains { $0.category == "code" }, "Expected code-focused Writer presets")
+    try check(writerPresets.count == 2, "Expected two general-purpose Writer presets")
+    try check(writerPresets.allSatisfy { $0.category == "general" }, "Do not recommend code-only models")
     try check(writerPresets.contains { $0.repository?.contains("Qwen3.5-9B") == true }, "Expected Qwen3.5 mid-tier Writer preset")
     let memTiers = Set(writerPresets.compactMap(\.recommendedMemoryGB))
     try check(memTiers == [16, 24], "Expected daily and advanced Writer memory tiers")
@@ -482,7 +482,7 @@ enum PipelineCheck {
     try check(ModelLibrary.memoryFit(for: mid, physicalBytes: 16 * gib) == .tight, "9B should be tight on 16 GB")
     try check(ModelLibrary.memoryFit(for: mid, physicalBytes: 24 * gib) == .recommended, "9B should fit a 24 GB machine")
     var retired = LibraryModel(name: "Old Writer", role: .writer,
-      repository: "mlx-community/Qwen3-8B-4bit", revision: "545dc4251c05440727734bcd94334791f6ab0192")
+      repository: "mlx-community/Qwen2.5-Coder-14B-Instruct-4bit", revision: "29efdbab55a161237ab1e432a3abaf6c7ae2b477")
     let list = [m4b, retired, custom]
     try check(ModelLibrary.visibleEntries(list, installedIDs: [], selectedIDs: []) == [m4b, custom],
       "Retired download should be hidden without hiding custom entries")
@@ -503,6 +503,7 @@ enum PipelineCheck {
     }
     for rejected in [
       "{\"model_type\":\"qwen3_asr\"}",
+      "{\"model_type\":\"qwen4_moe\"}",
       "{\"model_type\":\"qwen3_5\",\"vision_config\":{}}",
       "{\"model_type\":\"qwen3_vl\"}",
       "{\"model_type\":\"gemma3\",\"vision_config\":{}}",

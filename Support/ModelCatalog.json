@@ -37,19 +37,5 @@
     "tags": [
       "4-bit"
     ]
-  },
-  {
-    "name": "Qwen2.5-Coder-14B-Instruct-4bit（代码 · 24 GB）",
-    "role": "Writer",
-    "repository": "mlx-community/Qwen2.5-Coder-14B-Instruct-4bit",
-    "revision": "29efdbab55a161237ab1e432a3abaf6c7ae2b477",
-    "category": "code",
-    "summary": "面向 24 GB 内存的代码专精模型，擅长代码改写、排错、重构与文件任务脚本生成。",
-    "downloadBytes": 8321091319,
-    "recommendedMemoryGB": 24,
-    "tags": [
-      "代码专精",
-      "4-bit"
-    ]
   }
 ]

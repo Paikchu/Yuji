@@ -64,6 +64,11 @@ import SwiftUI
     }
   }
 
+  var writerPresets: [LibraryModel] {
+    let available = Dictionary(uniqueKeysWithValues: entries.map { ($0.id, $0) })
+    return defaultModels.filter { $0.role == .writer }.compactMap { available[$0.id].map(enriched) }
+  }
+
   func isInstalled(_ model: LibraryModel) -> Bool {
     localModels.contains { $0.id == model.id }
   }
@@ -292,14 +297,6 @@ import SwiftUI
   func cancel() { job?.cancel() }
 }
 
-private enum WriterPresetFilter: String, CaseIterable, Identifiable {
-  case all = "全部"
-  case fit = "适合本机"
-  case analysis = "分析与写作"
-  case code = "代码专精"
-  var id: Self { self }
-}
-
 struct ModelSettingsView: View {
   @ObservedObject var settings: ModelSettings
   let owner: VoiceApp
@@ -310,7 +307,6 @@ struct ModelSettingsView: View {
   @State private var revision = ""
   @State private var addingRemote = false
   @State private var addError = ""
-  @State private var presetFilter: WriterPresetFilter = .all
   @State private var removing: LocalModel?
   @State private var cleaningCache = false
   @State private var clearingDownloaded = false
@@ -324,27 +320,7 @@ struct ModelSettingsView: View {
       && selectedModels.allSatisfy { settings.activeIDs[$0.role] == $0.id }
   }
 
-  private var writerEntries: [LibraryModel] {
-    settings.entries
-      .filter { $0.role == .writer }
-      .map { settings.enriched($0) }
-  }
-
-  private var filteredWriterPresets: [LibraryModel] {
-    writerEntries.filter { model in
-      switch presetFilter {
-      case .all:
-        return true
-      case .fit:
-        let fit = ModelLibrary.memoryFit(for: model)
-        return fit == .recommended || fit == .compatible || fit == .unknown
-      case .analysis:
-        return model.category == "analysis" || model.category == "general"
-      case .code:
-        return model.category == "code"
-      }
-    }
-  }
+  private var writerPresets: [LibraryModel] { settings.writerPresets }
 
   private func status(for model: LibraryModel) -> String {
     if settings.activeIDs[model.role] == model.id { return "使用中" }
@@ -513,28 +489,19 @@ struct ModelSettingsView: View {
 
   private var presetHeader: some View {
     VStack(alignment: .leading, spacing: SettingsStyle.controlGap) {
-      HStack {
-        Text("文字模型下载预设").font(.headline).accessibilityAddTraits(.isHeader)
-        Spacer()
-        Picker("筛选", selection: $presetFilter) {
-          ForEach(WriterPresetFilter.allCases) { Text($0.rawValue).tag($0) }
-        }
-        .pickerStyle(.segmented)
-        .labelsHidden()
-        .fixedSize()
-      }
-      Text("日常整理选轻量默认；长文、复杂改写或文件任务可按需选择，也可添加自己的模型。")
+      Text("文字模型下载预设").font(.headline).accessibilityAddTraits(.isHeader)
+      Text("日常整理选轻量默认；长文、复杂改写和翻译可选通用进阶。")
         .settingsNote()
     }
   }
 
   private var presetList: some View {
     SettingsGroup {
-      if filteredWriterPresets.isEmpty {
-        Text("当前筛选下没有匹配的文字模型。").settingsNote().settingsRow()
+      if writerPresets.isEmpty {
+        Text("暂无文字模型预设。").settingsNote().settingsRow()
       } else {
-        ForEach(filteredWriterPresets) { model in
-          if model.id != filteredWriterPresets.first?.id { Divider() }
+        ForEach(writerPresets) { model in
+          if model.id != writerPresets.first?.id { Divider() }
           writerPresetRow(model)
         }
       }
@@ -559,7 +526,7 @@ struct ModelSettingsView: View {
           }
           if let tags = model.tags {
             ForEach(tags.prefix(3), id: \.self) { tag in
-              badge(tag, color: model.category == "code" ? .blue : .secondary)
+              badge(tag, color: .secondary)
             }
           }
         }

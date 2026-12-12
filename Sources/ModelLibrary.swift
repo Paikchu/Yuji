@@ -140,6 +140,7 @@ enum ModelLibrary {
   // Match shipped revisions, not whole model families: other revisions and local
   // folders can still be added explicitly. Retired presets are never deleted.
   private static let retiredWriterRevisions = [
+    "Qwen2.5-Coder-14B-Instruct-4bit": "29efdbab55a161237ab1e432a3abaf6c7ae2b477",
     "Qwen3-8B-4bit": "545dc4251c05440727734bcd94334791f6ab0192",
     "Qwen3-14B-4bit": "a4d9b2df59d2c150bef02fcbe0d91046b7ca33a4",
     "Qwen3-30B-A3B-Instruct-2507-4bit": "e9675aa3ca5f900ccef55267914466d55ab325fa",
