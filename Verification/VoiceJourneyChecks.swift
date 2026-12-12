@@ -57,6 +57,26 @@ enum DraftDelivery {
       precondition(centered(capsule), "Off-center capsule: \(capsule.frame)")
     }
 
+    let modes: [(BarPhase, BarPhase)] = [
+      (.listening(.dictate), .thinking), (.listening(.translate), .thinking),
+      (.listening(.rewrite), .rewriting), (.composeListening, .thinking), (.fileListening, .fileCommand)
+    ]
+    for (recording, processing) in modes {
+      bar.configure(.notice("长稿未完整写入，可在识别历史查看", style: .warning), animate: false)
+      bar.configure(recording, animate: true)
+      for _ in 0..<(rate / 3) {
+        tick()
+        precondition(capsule.frame.size == CGSize(width: 108, height: 28))
+        precondition(!elements.contains { ($0 as? CATextLayer)?.string != nil && $0.opacity > 0 })
+      }
+      if case .composeListening = recording { precondition(bar.toolTip == "请说要写什么") }
+      precondition(elements.contains { $0.contents != nil && $0.opacity == 1 && centered($0) })
+      bar.configure(processing, animate: true)
+      for _ in 0..<(rate / 3) { tick() }
+      precondition(capsule.frame.size == CGSize(width: 28, height: 28))
+      precondition(ring.opacity == 1 && centered(ring) && check.opacity == 0 && clipboard.opacity == 0)
+    }
+    bar.configure(.listening(.dictate), animate: false)
     bar.configure(.thinking, animate: true)
     for frame in 0..<rate {
       if frame == rate / 2 {

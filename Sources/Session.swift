@@ -420,7 +420,7 @@ private enum CapturePurpose {
     case .rewrite:
       overlay.show(.listening(.rewrite))
     case .compose:
-      overlay.show(.listening(.rewrite, prompt: "请说要写什么"))
+      overlay.show(.composeListening)
     }
     traceControl("panel visible \(overlay.panel.isVisible) window \(overlay.panel.windowNumber)")
     CATransaction.flush()

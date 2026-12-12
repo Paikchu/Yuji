@@ -100,7 +100,7 @@ let now = { ProcessInfo.processInfo.systemUptime }
     try require(overlay.bar.toolTip?.contains("改写要求") == true,
       "Missing voice command guidance")
     overlay.show(.rewriting)
-    overlay.show(.listening(.rewrite, prompt: "请说要写什么"))
+    overlay.show(.composeListening)
     try require(overlay.bar.accessibilityLabel()?.contains("请说要写什么") == true,
       "Missing composition guidance")
     overlay.show(.thinking)

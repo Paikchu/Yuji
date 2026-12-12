@@ -135,14 +135,20 @@ private func readRecording(
     (4.55, .save("translating")),
     (4.7, .show(.listening(.rewrite))),
     (5.1, .save("rewrite")),
-    (5.2, .show(.listening(.rewrite))),
-    (5.6, .save("rewrite-command")),
-    (5.7, .show(.rewriting)),
-    (6.1, .save("rewriting")),
-    (6.4, .show(.notice("成稿已复制到剪贴板"))),
+    (5.12, .show(.rewriting)),
+    (5.44, .save("rewriting")),
+    (5.5, .show(.composeListening)),
+    (5.85, .save("compose")),
+    (5.9, .show(.thinking)),
+    (6.25, .save("composing")),
+    (6.4, .show(.notice("成稿已复制到剪贴板", style: .clipboard))),
     (6.9, .save("notice")),
-    (7.1, .hide),
-    (7.4, .finish),
+    (7.1, .show(.fileListening)),
+    (7.45, .save("file-listening")),
+    (7.5, .show(.fileCommand)),
+    (7.85, .save("file-recognizing")),
+    (8.0, .hide),
+    (8.3, .finish),
   ]
   private let stream = AudioStream()
   let overlay = VoiceOverlay()
@@ -179,7 +185,7 @@ private func readRecording(
     let t = Timer(timeInterval: 1.0 / 60, repeats: true) { [self] timer in
       MainActor.assumeIsolated {
         let elapsed = now() - start
-        if elapsed > 1.1 && elapsed < 5.5 {
+        if elapsed > 1.1 && elapsed < 1.1 + Double(audio.count) / 16000 {
           let offset = min(audio.count, Int(max(0, elapsed - 1.1) * 16000))
           if offset > lastOffset {
             audio[lastOffset..<offset].withUnsafeBufferPointer { stream.append($0) }

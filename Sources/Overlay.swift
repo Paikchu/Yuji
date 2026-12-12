@@ -2,7 +2,7 @@ import AppKit
 import QuartzCore
 
 enum BarPhase {
-  case listening(VoiceMode, prompt: String? = nil)
+  case listening(VoiceMode), composeListening
   case thinking
   case rewriting
   case fileListening, fileCommand
@@ -100,43 +100,41 @@ private struct BarContent: Equatable {
   let kind: Kind
   let mode: VoiceMode
   let title: String
-  let showsSymbol: Bool
   var fileInput = false
   var noticeStyle: VoiceNotice?
 
   init(_ phase: BarPhase, previous: BarContent?) {
     switch phase {
-    case .listening(let mode, let prompt):
+    case .listening(let mode):
       kind = .listening
       self.mode = mode
-      showsSymbol = prompt == nil
-      title = prompt ?? (mode == .rewrite ? "请说改写要求" : mode.title)
+      // Prompts belong in the tooltip and accessibility label only.
+      title = mode == .rewrite ? "请说改写要求" : mode.title
+    case .composeListening:
+      kind = .listening
+      mode = .rewrite
+      title = "请说要写什么"
     case .thinking:
       kind = .progress
-      showsSymbol = false
       mode = previous?.mode ?? .dictate
       title = mode == .translate ? "翻译中" : (mode == .rewrite ? "生成中" : "整理中")
     case .rewriting:
       kind = .progress
-      showsSymbol = false
       mode = .rewrite
       title = "改写中"
     case .fileListening:
       kind = .listening
       mode = .rewrite
-      showsSymbol = true
       fileInput = true
       title = "请说处理要求"
     case .fileCommand:
       kind = .progress
       fileInput = true
       mode = .rewrite
-      showsSymbol = false
       title = "正在识别文件操作"
     case .notice(let message, let style):
       kind = .notice
       noticeStyle = style
-      showsSymbol = false
       mode = .dictate
       title = message
     }
@@ -215,7 +213,6 @@ final class VoiceBar: NSView {
     static let ringFillDuration: CGFloat = 0.14
     static let columnWidth: CGFloat = 2
     static let step: CGFloat = 3.5
-    static let meterWidth = CGFloat(VoiceMeter.count - 1) * step + columnWidth
     static let font = NSFont.systemFont(ofSize: 11.5, weight: .medium)
     static let symbolWidth: CGFloat = 20
   }
@@ -224,16 +221,13 @@ final class VoiceBar: NSView {
     var width: CGFloat
     var titleX: CGFloat
     var titleWidth: CGFloat
-    var meterX: CGFloat
     var listening: CGFloat
     var notice: CGFloat
-    var symbol: CGFloat
     var ring: CGFloat
 
     init(content: BarContent, maxWidth: CGFloat) {
       listening = content.kind == .listening ? 1 : 0
       notice = content.kind == .notice ? 1 : 0
-      symbol = content.showsSymbol ? 1 : 0
       ring = content.kind == .progress ? 1 : 0
       let trailing: CGFloat
       switch content.kind {
@@ -241,17 +235,12 @@ final class VoiceBar: NSView {
         width = Metrics.height
         titleX = width / 2
         titleWidth = 0
-        meterX = width / 2
         return
-      case .listening where content.showsSymbol:
+      case .listening:
         width = min(maxWidth, Metrics.recordingWidth)
         titleWidth = Metrics.symbolWidth
         titleX = (width - titleWidth) / 2
-        meterX = width / 2
         return
-      case .listening:
-        titleX = Metrics.height + 3
-        trailing = titleX + 8 + Metrics.meterWidth
       case .notice:
         titleX = 30
         trailing = 12
@@ -259,7 +248,6 @@ final class VoiceBar: NSView {
       let labelWidth = (content.title as NSString).size(withAttributes: [.font: Metrics.font]).width + 1
       width = min(maxWidth, 2 * ceil((titleX + labelWidth + trailing) / 2))
       titleWidth = max(0, width - titleX - trailing)
-      meterX = content.kind == .notice ? width / 2 : width - titleX - Metrics.meterWidth / 2
     }
 
     func interpolated(to end: Layout, progress: CGFloat) -> Layout {
@@ -268,10 +256,8 @@ final class VoiceBar: NSView {
       result.width = mix(width, end.width)
       result.titleX = mix(titleX, end.titleX)
       result.titleWidth = mix(titleWidth, end.titleWidth)
-      result.meterX = mix(meterX, end.meterX)
       result.listening = mix(listening, end.listening)
       result.notice = mix(notice, end.notice)
-      result.symbol = mix(symbol, end.symbol)
       result.ring = mix(ring, end.ring)
       return result
     }
@@ -357,7 +343,7 @@ final class VoiceBar: NSView {
     for item in [capsule, surface] + (surface.sublayers ?? []) {
       item.contentsScale = scale
     }
-    if let content, content.showsSymbol { setSymbol(content.mode.symbol(file: content.fileInput), on: modeIcon) }
+    if let content, content.kind == .listening { setSymbol(content.mode.symbol(file: content.fileInput), on: modeIcon) }
     if let style = content?.noticeStyle { setSymbol(style.symbol, on: noticeIcon) }
     let config = NSImage.SymbolConfiguration(pointSize: 9.5, weight: .semibold)
       .applying(.init(paletteColors: [BottomPanelStyle.clipboardYellow]))
@@ -509,20 +495,22 @@ final class VoiceBar: NSView {
     let compact = next.kind == .listening
     let maxWidth = compact ? min(BottomPanelStyle.fileWidth, bounds.width - 24) : bounds.width - 24
     let layout = Layout(content: next, maxWidth: maxWidth)
+    // A new recording must not inherit the width or text of a pending notice.
     let changed = previous != nil && previous != next
+    let morph = changed && !(previous?.kind == .notice && compact)
     if changed || previous == nil || !animated {
-      startLayout = changed ? currentLayout : layout
+      startLayout = morph ? currentLayout : layout
       endLayout = layout
-      transition = animated && changed ? 0 : 1
+      transition = animated && morph ? 0 : 1
       entryProgress = animated && previous == nil ? 0 : 1
       if title.opacity >= outgoingTitle.opacity {
         outgoingTitle.string = title.string
         outgoingTitle.bounds = title.bounds
       }
       outgoingOpacity = max(title.opacity, outgoingTitle.opacity)
-      if next.showsSymbol { setSymbol(next.mode.symbol(file: next.fileInput), on: modeIcon) }
+      if next.kind == .listening { setSymbol(next.mode.symbol(file: next.fileInput), on: modeIcon) }
       if let style = next.noticeStyle { setSymbol(style.symbol, on: noticeIcon) }
-      title.string = next.showsSymbol || next.kind == .progress ? nil : next.title
+      title.string = next.kind == .notice ? next.title : nil
       title.bounds = CGRect(x: 0, y: 0, width: layout.titleWidth, height: 16)
       let accent = next.mode.accent.cgColor
       if next.kind == .progress {
@@ -644,7 +632,7 @@ final class VoiceBar: NSView {
     modeIcon.position = CGPoint(
       x: (iconX * pixels).rounded() / pixels + icon.width / 2,
       y: ((y - icon.height / 2) * pixels).rounded() / pixels + icon.height / 2)
-    modeIcon.opacity = Float(max(0, layout.symbol * 2 - 1 - layout.ring))
+    modeIcon.opacity = Float(max(0, layout.listening * 2 - 1 - layout.ring))
     noticeIcon.position = CGPoint(x: 15, y: y)
     noticeIcon.opacity = Float(max(0, layout.notice * 2 - 1))
 
@@ -719,21 +707,21 @@ final class VoiceBar: NSView {
   }
 
   private func renderMeter(_ layout: Layout) {
-    // Split the waveform around the mode symbol. Prompts keep one continuous meter.
+    // All listening modes share the same compact layout.
     let live = max(0, layout.listening * 3 - 2)
-    let gap = Metrics.symbolWidth / 2 * layout.symbol
-    let step = Metrics.step - 0.5 * layout.symbol
+    let gap = Metrics.symbolWidth / 2 * layout.listening
+    let step = Metrics.step - 0.5 * layout.listening
     for (index, column) in columns.enumerated() {
       let distance = index - columns.count / 2
       let offset = CGFloat(distance)
       let level = meterState.levels[index]
       let opacity = min(1, 0.74 + level - 0.045 * abs(offset))
       // Leave five bars on each side and keep the controls clear.
-      let promptOnly = distance == 0 || abs(distance) > 5
-      column.opacity = Float(live * opacity * (promptOnly ? 1 - layout.symbol : 1))
+      let outsideWave = distance == 0 || abs(distance) > 5
+      column.opacity = Float(live * opacity * (outsideWave ? 0 : 1))
       guard column.opacity > 0 else { continue }
       let height = Metrics.columnWidth + level * 16 * live
-      let x = layout.meterX + offset * step + CGFloat(distance.signum()) * gap
+      let x = layout.width / 2 + offset * step + CGFloat(distance.signum()) * gap
       column.frame = CGRect(x: x - Metrics.columnWidth / 2, y: (Metrics.height - height) / 2,
                             width: Metrics.columnWidth, height: height)
     }
@@ -819,7 +807,7 @@ final class VoiceBar: NSView {
   func show(_ p: BarPhase, on screen: NSScreen? = nil) {
     generation += 1
     let listening: Bool = switch p {
-    case .listening, .fileListening: true
+    case .listening, .composeListening, .fileListening: true
     default: false
     }
     let fileCommand = if case .fileCommand = p { true } else { false }
