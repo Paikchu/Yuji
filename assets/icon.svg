@@ -1,7 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000" width="1000" height="1000">
   <style>
-    #svg-bg:target { fill: #141A18; }
-    @media (prefers-color-scheme: dark) { #svg-bg { fill: #141A18; } }
+    @media (prefers-color-scheme: dark) { #svg-bg:not(:target) { fill: #141A18; } }
   </style>
   <defs>
     <clipPath id="iconMask">

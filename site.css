@@ -36,7 +36,7 @@ button { cursor: pointer; padding: 0; background: none; border: none; color: inh
 .topbar nav a:hover { color: var(--pine); }
 .footer-inner a:hover { color: var(--lime); }
 .brand { gap: 9px; min-height: 44px; }
-.brand img { display: block; border-radius: 10px; color-scheme: dark; }
+.brand img { display: block; border-radius: 10px; color-scheme: light; }
 .brand strong { font-size: 22px; letter-spacing: -.05em; }
 .brand span { color: var(--pine); font: italic 22px/1 Georgia, serif; }
 footer .brand span { color: #d4e3d9; }
