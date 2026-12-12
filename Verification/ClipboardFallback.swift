@@ -39,10 +39,18 @@ let now = { ProcessInfo.processInfo.systemUptime }
           userInfo: [NSLocalizedDescriptionKey: message])
       }
     }
-    func requireSilentDelivery(_ result: DraftDelivery) async throws {
+    func waitForDismissal() async throws {
+      let deadline = ContinuousClock.now + .seconds(4)
+      while overlay.panel.isVisible && ContinuousClock.now < deadline {
+        try await Task.sleep(for: .milliseconds(40))
+      }
+      try require(!overlay.panel.isVisible, "Speech bar did not dismiss after the completion animation")
+    }
+    func requireDeliveryReceipt(_ result: DraftDelivery, _ label: String) async throws {
       overlay.finish(result)
-      try await Task.sleep(for: .milliseconds(250))
-      try require(!overlay.panel.isVisible, "Speech bar stayed open after pasting the draft")
+      try require(overlay.bar.accessibilityLabel() == label && overlay.panel.ignoresMouseEvents,
+        "Wrong delivery receipt or mouse events intercepted")
+      try await waitForDismissal()
     }
 
     let sample = "请检查 API 文档。\nPlease review the docs."
@@ -52,7 +60,7 @@ let now = { ProcessInfo.processInfo.systemUptime }
     overlay.finish(fallback)
     try require(board.string(forType: .string) == sample, "Incomplete clipboard text")
     try require(
-      overlay.panel.isVisible && overlay.bar.accessibilityLabel() == "成稿已复制到剪贴板",
+      overlay.panel.isVisible && overlay.bar.accessibilityLabel() == "已保留到剪贴板",
       "Missing status on the speech bar")
     try require(
       !overlay.panel.isKeyWindow && overlay.panel.ignoresMouseEvents,
@@ -60,7 +68,7 @@ let now = { ProcessInfo.processInfo.systemUptime }
     try require(
       !NSApp.windows.contains { $0.isVisible && $0.title == "成稿" },
       "Result window opened automatically")
-    try await Task.sleep(for: .milliseconds(2350))
+    try await waitForDismissal()
     try require(
       !overlay.panel.isVisible && board.string(forType: .string) == sample,
       "Toast did not expire or its expiry erased the clipboard")
@@ -70,7 +78,7 @@ let now = { ProcessInfo.processInfo.systemUptime }
     overlay.finish(.copied)
     try await Task.sleep(for: .milliseconds(100))
     overlay.show(.listening(.dictate))
-    try await Task.sleep(for: .milliseconds(2200))
+    try await Task.sleep(for: .milliseconds(3000))
     try require(
       overlay.panel.isVisible && !overlay.panel.ignoresMouseEvents,
       "The previous toast interrupted the next recording")
@@ -173,7 +181,7 @@ let now = { ProcessInfo.processInfo.systemUptime }
       try require(board.string(forType: .string) == draft && EditTarget.capture()?.initial == original,
         "Clipboard does not hold the full rewrite, or the fixture did not swallow paste")
       overlay.finish(result)
-      try require(overlay.bar.accessibilityLabel() == "未确认写回，已复制到剪贴板",
+      try require(overlay.bar.accessibilityLabel() == "已保留到剪贴板",
         "Missing unverified rewrite notice")
       print("Swallowed rewrite: original untouched, complete clipboard draft, visible notice")
 
@@ -276,7 +284,7 @@ let now = { ProcessInfo.processInfo.systemUptime }
       guard case .pasteRequested = result, case .pasteRequested = second else {
         throw VoiceError("Expected two dispatched pastes")
       }
-      try await requireSilentDelivery(result)
+      try await requireDeliveryReceipt(result, "已发送粘贴请求")
       try require(received() == text + "下一句", "Drafts not delivered once in order")
       let restored = systemBoard.pasteboardItems ?? []
       try require(restored.count == 2 && restored[0].string(forType: .string) == "原剪贴板"
@@ -343,7 +351,7 @@ let now = { ProcessInfo.processInfo.systemUptime }
       overlay.show(.thinking)
       let success = try await DraftDelivery.deliver("Original editor text", clipboard: board)
       guard case .inserted = success else { throw VoiceError("First native draft was not inserted") }
-      try await requireSilentDelivery(success)
+      try await requireDeliveryReceipt(success, "整理完成")
       try require(
         board.string(forType: .string) == sample
           && clipboardData() == original,

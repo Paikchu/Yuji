@@ -1,7 +1,23 @@
-Speech recognition: Qwen3-ASR-0.6B, Qwen Team, Apache License 2.0.
-Local 4-bit weights: https://huggingface.co/mlx-community/Qwen3-ASR-0.6B-4bit
-Text editing and translation: Qwen3-4B-Instruct-2507, Qwen Team, Apache License 2.0.
-Local 4-bit weights: https://huggingface.co/mlx-community/Qwen3-4B-Instruct-2507-4bit
+Speech recognition: Qwen3-ASR-0.6B / Qwen3-ASR-1.7B, Qwen Team, Apache License 2.0.
+Local 4-bit weights:
+- https://huggingface.co/mlx-community/Qwen3-ASR-0.6B-4bit
+- https://huggingface.co/mlx-community/Qwen3-ASR-1.7B-4bit
+
+Text editing, analysis, translation and coding presets: Qwen3 / Qwen3-Coder / Qwen2.5-Coder, Qwen Team, Apache License 2.0.
+Local quantized MLX weights:
+- https://huggingface.co/mlx-community/Qwen3-4B-Instruct-2507-4bit
+- https://huggingface.co/mlx-community/Qwen3-8B-4bit
+- https://huggingface.co/mlx-community/Qwen3-14B-4bit
+- https://huggingface.co/mlx-community/Qwen2.5-Coder-14B-Instruct-4bit
+- https://huggingface.co/mlx-community/Qwen3-30B-A3B-Instruct-2507-4bit
+- https://huggingface.co/mlx-community/Qwen3-Coder-30B-A3B-Instruct-4bit
+- https://huggingface.co/mlx-community/Qwen3-32B-4bit
+- https://huggingface.co/mlx-community/Qwen3-30B-A3B-Instruct-2507-6bit
+- https://huggingface.co/mlx-community/Qwen3-Coder-30B-A3B-Instruct-6bit
+- https://huggingface.co/mlx-community/Qwen3-30B-A3B-Instruct-2507-8bit
+- https://huggingface.co/mlx-community/Qwen3-Coder-30B-A3B-Instruct-8bit
+- https://huggingface.co/mlx-community/Qwen3-32B-8bit
+
 The ASR front end and decoder in Sources/ASR are adapted from mlx-audio-swift
 by Prince Canuma et al. (MIT), revision c7755e2504181a771941bb6f9f26ea79b3cdfce3.
 Local adaptation removes remote loading, streaming APIs and forced alignment.

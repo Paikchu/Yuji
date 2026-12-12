@@ -15,6 +15,7 @@ check() {
 check legacy-dictation-fidelity Sources/{Language,DictationCorrection}.swift Verification/LegacyDictation/*.swift Verification/DictationFidelityChecks.swift
 check number-format Sources/ArabicNumerals.swift Verification/ArabicNumeralsChecks.swift
 check dictation-router -O script/dictation-router/DictationRouter.swift Verification/DictationRouterChecks.swift
+check voice-journey Sources/{Shortcut,BottomPanel,Overlay}.swift Verification/VoiceJourneyChecks.swift
 check skill-catalog Sources/{Shortcut,VoiceSkills}.swift Verification/SkillCatalogChecks.swift
 check file-history Sources/{Personalization,VoiceSkills,Language,Shortcut}.swift Verification/FileTaskHistoryChecks.swift
 check image-skill Sources/ImageSkill.swift Verification/ImageSkillChecks.swift

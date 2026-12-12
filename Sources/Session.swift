@@ -267,6 +267,22 @@ private enum CapturePurpose {
     NSWorkspace.shared.open(
       URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")!)
   }
+  func prepareForModelRemoval(role: ModelRole? = nil) async {
+    let pending = warmTask
+    warmTask = nil
+    pending?.cancel()
+    await pending?.value
+    if role == nil || role == .speech {
+      await speech.releaseModels()
+    }
+    if role == nil || role == .writer {
+      await writer.releaseModels()
+    }
+  }
+  private var shouldEagerWarmWriter: Bool {
+    MemoryProfile.shared.shouldEagerWarmWriter(
+      modelBytes: ModelLibrary.installedBytes(in: ModelLibrary.directory(.writer)))
+  }
   func modelsDidChange() {
     warm()
     if !permissionsReady { ui.settings(.permissions) }
@@ -274,9 +290,10 @@ private enum CapturePurpose {
   private func warm() {
     guard ModelLibrary.ready else { return }
     warmTask?.cancel()
+    let warmWriter = shouldEagerWarmWriter
     warmTask = Task {
       try? await speech.warm()
-      if !Task.isCancelled && MemoryProfile.shared.eagerWarmWriter {
+      if !Task.isCancelled && warmWriter {
         try? await writer.warm()
       }
       if !Task.isCancelled { scheduleIdle() }
@@ -482,9 +499,10 @@ private enum CapturePurpose {
       s.recognitionContext = EditTarget.capture(in: origin)?.precedingText ?? ""
     }
     warmTask?.cancel()
+    let warmWriter = shouldEagerWarmWriter
     warmTask = Task {
       try? await speech.warm()
-      if !Task.isCancelled && MemoryProfile.shared.eagerWarmWriter {
+      if !Task.isCancelled && warmWriter {
         try? await writer.warm()
       }
     }
@@ -516,8 +534,7 @@ private enum CapturePurpose {
     overlay.bar.sampleProvider = nil
     switch s.purpose {
     case .command: overlay.show(.rewriting)
-    case .voice: overlay.show(.thinking)
-    case .skill(let skill): overlay.show(.processing(skill.name + " · 生成中"))
+    case .voice, .skill: overlay.show(.thinking)
     }
     render(s.id) {
       defer { if self.finishingCapture === s { self.finishingCapture = nil } }
@@ -525,9 +542,15 @@ private enum CapturePurpose {
       await withCheckedContinuation { continuation in self.mic.end { continuation.resume() } }
       try Task.checkCancellation()
       if let tail = s.stream.chunk(final: true) { self.enqueue(tail, s) }
-      try await s.segments.last?.value
-      try Task.checkCancellation()
+      let total = s.segments.count
+      self.overlay.bar.reach(.recognizing(completed: 0, total: total))
+      for (index, segment) in s.segments.enumerated() {
+        try await segment.value
+        try Task.checkCancellation()
+        self.overlay.bar.reach(.recognizing(completed: index + 1, total: total))
+      }
       let raw = try Transcript.joined(s.parts)
+      self.overlay.bar.reach(.composing)
       let sourceText = raw.text
       switch s.purpose {
       case .command(let skills, _):
@@ -573,6 +596,7 @@ private enum CapturePurpose {
   private func rewrite(_ capture: Capture, instruction: String, raw: String) async throws {
     guard let selection = capture.selection else { throw VoiceError("请先选中要改写的文字") }
     overlay.show(.rewriting)
+    overlay.bar.reach(.composing)
     let record = lexicon.record(raw: raw, mode: .rewrite, app: capture.app)
     let text = try await writer.rewrite(selection.text, instruction: instruction)
     try Task.checkCancellation()
@@ -592,7 +616,6 @@ private enum CapturePurpose {
       runFiles(capture.files, skill: nil, request: raw)
     case .inline(let skill, let material):
       if skill.input == .file { activate(skill, capture: capture, request: raw); return }
-      overlay.show(.processing(skill.name + " · 生成中"))
       try await generate(skill, input: material, raw: raw, app: capture.app,
         caret: capture.caret, targetApp: capture.origin)
     case .skills(let matches) where matches.count == 1:
@@ -732,6 +755,7 @@ private enum CapturePurpose {
   ) async throws {
     try Task.checkCancellation()
     if let record { lexicon.saveDraft(text, id: record) }
+    overlay.bar.reach(.delivering)
     let delivery: DraftDelivery
     if let skillClipboardVersion {
       delivery = try await DraftDelivery.deliverSkill(

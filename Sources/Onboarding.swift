@@ -217,7 +217,7 @@ struct OnboardingView: View {
     case .permissions:
       setup { PermissionSetup(owner: owner, usesFn: keys.usesFn) }
     case .models:
-      setup(caption: modelsReady ? nil : "约 3 GB，下载后可断网使用。") {
+      setup(caption: modelsReady ? nil : modelDownloadCaption) {
         ModelSetup(owner: owner, settings: settings, ready: modelsReady)
       }
     case .done:
@@ -297,6 +297,27 @@ struct OnboardingView: View {
           .foregroundStyle(OnboardingInk.inkSoft)
       }
     }
+  }
+
+  private var modelDownloadCaption: String {
+    let selected = ModelRole.allCases.compactMap { role -> LibraryModel? in
+      settings.entries.first { $0.role == role && $0.id == settings.choices[role] }
+        .map { settings.enriched($0) }
+    }
+    var total: Int64 = 0
+    for model in selected {
+      if let bytes = model.downloadBytes, bytes > 0 {
+        total += bytes
+      } else if model.role == .speech {
+        total += model.repository?.contains("1.7B") == true ? 1_607_630_579 : 712_778_752
+      } else {
+        total += 2_278_969_697
+      }
+    }
+    let size = total > 0
+      ? ByteCountFormatter.string(fromByteCount: total, countStyle: .file)
+      : "3 GB"
+    return "约 \(size)，下载后可断网使用。也可稍后在设置中随时切换或清理模型。"
   }
 
   private var title: String {
@@ -671,6 +692,7 @@ private struct ModelSetup: View {
         modelCard(.speech)
         modelCard(.writer)
       }
+      .fixedSize(horizontal: false, vertical: true)
       status
     }
     .onAppear { if settings.entries.isEmpty { settings.reload() } }
@@ -678,17 +700,66 @@ private struct ModelSetup: View {
 
   private func modelCard(_ role: ModelRole) -> some View {
     let model = settings.entries.first { $0.role == role && $0.id == settings.choices[role] }
+      .map { settings.enriched($0) }
+    let writerModels = role == .writer
+      ? settings.entries.filter { $0.role == .writer }.map { settings.enriched($0) }
+      : []
     let name = model?.name ?? (role == .speech ? "Qwen3-ASR-0.6B" : "Qwen3-4B-Instruct")
     let downloaded = model.map { settings.isInstalled($0) } ?? false
     return VStack(alignment: .leading, spacing: 9) {
-      Text(role.title)
-        .font(.system(size: 10, weight: .medium))
-        .foregroundStyle(OnboardingInk.inkFaint)
+      HStack(spacing: 6) {
+        Text(role.title)
+          .font(.system(size: 10, weight: .medium))
+          .foregroundStyle(OnboardingInk.inkFaint)
+        Spacer(minLength: 0)
+        if role == .writer, writerModels.count > 1, !settings.running {
+          Menu {
+            ForEach(writerModels) { candidate in
+              let suffix = [
+                candidate.estimatedDownloadText,
+                candidate.recommendedMemoryGB.map { "\($0) GB+" },
+              ].compactMap { $0 }.joined(separator: " · ")
+              Button {
+                settings.choices[.writer] = candidate.id
+              } label: {
+                let label = suffix.isEmpty ? candidate.name : "\(candidate.name)（\(suffix)）"
+                if candidate.id == settings.choices[.writer] {
+                  Label(label, systemImage: "checkmark")
+                } else {
+                  Text(label)
+                }
+              }
+            }
+          } label: {
+            HStack(spacing: 3) {
+              Text("切换预设")
+              Image(systemName: "chevron.down").font(.system(size: 8, weight: .semibold))
+            }
+            .font(.system(size: 10, weight: .medium))
+            .foregroundStyle(OnboardingInk.green)
+          }
+          .menuStyle(.borderlessButton)
+          .fixedSize()
+        }
+      }
       Text(name)
         .font(.system(size: 13, weight: .semibold))
         .foregroundStyle(OnboardingInk.ink)
         .lineLimit(2)
         .fixedSize(horizontal: false, vertical: true)
+      if role == .writer, let model {
+        let details = [
+          model.estimatedDownloadText.map { "约 \($0)" },
+          model.recommendedMemoryGB.map { "建议 \($0) GB+ 内存" },
+        ].compactMap { $0 }.joined(separator: " · ")
+        if !details.isEmpty {
+          Text(details)
+            .font(.system(size: 10))
+            .foregroundStyle(
+              ModelLibrary.memoryFit(for: model) == .tight ? Color.orange : OnboardingInk.inkFaint)
+            .lineLimit(1)
+        }
+      }
       HStack(spacing: 5) {
         Image(systemName: downloaded ? "checkmark.circle.fill" : "arrow.down.circle")
         Text(downloaded ? "已下载" : "待下载")
@@ -697,7 +768,7 @@ private struct ModelSetup: View {
       .foregroundStyle(downloaded ? OnboardingInk.green : OnboardingInk.inkFaint)
     }
     .padding(15)
-    .frame(maxWidth: .infinity, alignment: .leading)
+    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     .background(
       RoundedRectangle(cornerRadius: 16, style: .continuous)
         .fill(OnboardingInk.card.opacity(0.75)))

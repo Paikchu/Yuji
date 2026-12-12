@@ -82,14 +82,17 @@ enum ModelProbe {
         config?["chat_template"] is String || config?["chat_template"] is [[String: Any]]
           || FileManager.default.fileExists(
             atPath: folder.appendingPathComponent("chat_template.jinja").path)
+          || FileManager.default.fileExists(
+            atPath: folder.appendingPathComponent("chat_template.json").path)
       else { throw VoiceError("文字模型缺少指令对话模板。") }
       let model = try await LLMModelFactory.shared.loadContainer(
         configuration: ModelConfiguration(directory: folder))
       let chat = ChatSession(
         model, instructions: "Answer briefly.",
-        generateParameters: .init(maxTokens: 12, temperature: 0))
-      let text = try await chat.respond(to: "Say OK.")
-      guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+        generateParameters: .init(maxTokens: 12, temperature: 0),
+        additionalContext: Writer.chatContext)
+      let text = Writer.cleanOutput(try await chat.respond(to: "Say OK."))
+      guard !text.isEmpty else {
         throw VoiceError("模型没有生成文字。")
       }
     }

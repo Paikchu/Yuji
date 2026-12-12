@@ -12,9 +12,135 @@
     "revision": "313d850181767edf09f00a9c289becca70e58cd0"
   },
   {
-    "name": "Qwen3-4B-Instruct-2507-4bit",
+    "name": "Qwen3-4B-Instruct-2507-4bit（轻量默认）",
     "role": "Writer",
     "repository": "mlx-community/Qwen3-4B-Instruct-2507-4bit",
-    "revision": "50d427756c6b1b2fe0c0a10f67fbda1fc8e82c1b"
+    "revision": "50d427756c6b1b2fe0c0a10f67fbda1fc8e82c1b",
+    "category": "general",
+    "summary": "响应最快、占用最低，适合日常听写整理、翻译与轻量改写。",
+    "downloadBytes": 2278969697,
+    "recommendedMemoryGB": 16,
+    "tags": ["轻量默认", "4-bit"]
+  },
+  {
+    "name": "Qwen3-8B-4bit（均衡进阶）",
+    "role": "Writer",
+    "repository": "mlx-community/Qwen3-8B-4bit",
+    "revision": "545dc4251c05440727734bcd94334791f6ab0192",
+    "category": "general",
+    "summary": "速度与理解力兼顾，适合 16 GB 内存提升改写、总结与技能表现。",
+    "downloadBytes": 4623782544,
+    "recommendedMemoryGB": 16,
+    "tags": ["均衡进阶", "4-bit"]
+  },
+  {
+    "name": "Qwen3-14B-4bit（强力分析）",
+    "role": "Writer",
+    "repository": "mlx-community/Qwen3-14B-4bit",
+    "revision": "a4d9b2df59d2c150bef02fcbe0d91046b7ca33a4",
+    "category": "analysis",
+    "summary": "24 GB 内存主力档，长文归纳、逻辑分析、复杂技能与代码理解明显增强。",
+    "downloadBytes": 8323868085,
+    "recommendedMemoryGB": 24,
+    "tags": ["综合分析", "4-bit"]
+  },
+  {
+    "name": "Qwen2.5-Coder-14B-Instruct-4bit（代码 · 24 GB）",
+    "role": "Writer",
+    "repository": "mlx-community/Qwen2.5-Coder-14B-Instruct-4bit",
+    "revision": "29efdbab55a161237ab1e432a3abaf6c7ae2b477",
+    "category": "code",
+    "summary": "面向 24 GB 内存的代码专精模型，擅长代码改写、排错、重构与文件技能脚本生成。",
+    "downloadBytes": 8321091319,
+    "recommendedMemoryGB": 24,
+    "tags": ["代码专精", "4-bit"]
+  },
+  {
+    "name": "Qwen3-30B-A3B-Instruct-2507-4bit（高速分析 · MoE）",
+    "role": "Writer",
+    "repository": "mlx-community/Qwen3-30B-A3B-Instruct-2507-4bit",
+    "revision": "e9675aa3ca5f900ccef55267914466d55ab325fa",
+    "category": "analysis",
+    "summary": "30B 总参仅激活 3B 的 MoE 指令模型，兼具大参数分析力与高速生成响应。",
+    "downloadBytes": 17197084801,
+    "recommendedMemoryGB": 32,
+    "tags": ["MoE 高速", "深度分析", "4-bit"]
+  },
+  {
+    "name": "Qwen3-Coder-30B-A3B-Instruct-4bit（高速代码 · MoE）",
+    "role": "Writer",
+    "repository": "mlx-community/Qwen3-Coder-30B-A3B-Instruct-4bit",
+    "revision": "6e302ea604ad9ab206367e2c501d1571023e7b6d",
+    "category": "code",
+    "summary": "30B-A3B 代码专精 MoE 模型，响应迅速，适合代码生成、重构、审查与 Python 文件技能。",
+    "downloadBytes": 17197087456,
+    "recommendedMemoryGB": 32,
+    "tags": ["MoE 高速", "代码专精", "4-bit"]
+  },
+  {
+    "name": "Qwen3-32B-4bit（深度分析）",
+    "role": "Writer",
+    "repository": "mlx-community/Qwen3-32B-4bit",
+    "revision": "bcaaf7f538adf166c1080a2befdb4f6019f66639",
+    "category": "analysis",
+    "summary": "32B 稠密主力模型，适合复杂分析、精细改写、多步逻辑与高质量代码输出。",
+    "downloadBytes": 18445872022,
+    "recommendedMemoryGB": 36,
+    "tags": ["稠密 32B", "深度分析", "4-bit"]
+  },
+  {
+    "name": "Qwen3-30B-A3B-Instruct-2507-6bit（高精度分析 · MoE）",
+    "role": "Writer",
+    "repository": "mlx-community/Qwen3-30B-A3B-Instruct-2507-6bit",
+    "revision": "f5ace4e14ed07217d0f3628ece83ca368f19ee70",
+    "category": "analysis",
+    "summary": "6-bit 更高精度量化，面向 48 GB 内存，在低延迟与高保真分析之间取得平衡。",
+    "downloadBytes": 24823761733,
+    "recommendedMemoryGB": 48,
+    "tags": ["MoE 高速", "高精度", "6-bit"]
+  },
+  {
+    "name": "Qwen3-Coder-30B-A3B-Instruct-6bit（高精度代码 · MoE）",
+    "role": "Writer",
+    "repository": "mlx-community/Qwen3-Coder-30B-A3B-Instruct-6bit",
+    "revision": "8730fb50f41e7f3ad7af9d10cb928274e479f071",
+    "category": "code",
+    "summary": "6-bit 高精度代码 MoE 模型，面向 48 GB 内存，降低量化损失、提升复杂代码准确率。",
+    "downloadBytes": 24823764388,
+    "recommendedMemoryGB": 48,
+    "tags": ["MoE 高速", "代码专精", "6-bit"]
+  },
+  {
+    "name": "Qwen3-30B-A3B-Instruct-2507-8bit（旗舰分析 · 8bit）",
+    "role": "Writer",
+    "repository": "mlx-community/Qwen3-30B-A3B-Instruct-2507-8bit",
+    "revision": "cc56d334b04419b9178729f2ced9e4003f18073b",
+    "category": "analysis",
+    "summary": "8-bit 接近无损精度，面向 64 GB+ 内存，兼顾 MoE 响应速度与顶级分析质量。",
+    "downloadBytes": 32456739634,
+    "recommendedMemoryGB": 64,
+    "tags": ["MoE 高速", "旗舰精度", "8-bit"]
+  },
+  {
+    "name": "Qwen3-Coder-30B-A3B-Instruct-8bit（旗舰代码 · 8bit）",
+    "role": "Writer",
+    "repository": "mlx-community/Qwen3-Coder-30B-A3B-Instruct-8bit",
+    "revision": "7c6ee1bbb5ee3051c4b3bc6553f24bdc2d01393a",
+    "category": "code",
+    "summary": "8-bit 接近无损代码 MoE 模型，面向 64 GB+ 工作站，提供最高稳定度的代码结果。",
+    "downloadBytes": 32456742289,
+    "recommendedMemoryGB": 64,
+    "tags": ["MoE 高速", "旗舰代码", "8-bit"]
+  },
+  {
+    "name": "Qwen3-32B-8bit（旗舰深度 · 8bit）",
+    "role": "Writer",
+    "repository": "mlx-community/Qwen3-32B-8bit",
+    "revision": "916c25b033bc96694567ad50c60ab4759a21bad2",
+    "category": "analysis",
+    "summary": "32B 稠密 8-bit 旗舰模型，面向 64 GB+ 大内存用户，提供最强深度分析与代码质量。",
+    "downloadBytes": 34826595614,
+    "recommendedMemoryGB": 64,
+    "tags": ["稠密 32B", "旗舰精度", "8-bit"]
   }
 ]
