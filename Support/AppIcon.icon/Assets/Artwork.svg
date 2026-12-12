@@ -1,153 +1,91 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000" width="1024" height="1024">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="1024" height="1024">
   <defs>
-    <clipPath id="iconMask">
-      <path d="M 0,235 C 0,48 48,0 235,0 L 765,0 C 952,0 1000,48 1000,235 L 1000,765 C 1000,952 952,1000 765,1000 L 235,1000 C 48,1000 0,952 0,765 Z"/>
+    <clipPath id="iconClip">
+      <rect x="0" y="0" width="512" height="512" rx="115.2" ry="115.2"/>
     </clipPath>
-    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#F4F1EB"/>
-      <stop offset="100%" stop-color="#ECE8DF"/>
+    <linearGradient id="upperWallGrad" x1="18%" y1="75%" x2="82%" y2="18%">
+      <stop offset="0%" stop-color="#14392D"/>
+      <stop offset="55%" stop-color="#1B4F3E"/>
+      <stop offset="100%" stop-color="#14392D"/>
     </linearGradient>
-    <linearGradient id="upperUnderGrad" x1="15%" y1="70%" x2="80%" y2="15%">
-      <stop offset="0%" stop-color="#1A4637"/>
-      <stop offset="55%" stop-color="#29624B"/>
-      <stop offset="100%" stop-color="#1E4E3D"/>
+    <linearGradient id="upperTopGrad" x1="12%" y1="15%" x2="88%" y2="85%">
+      <stop offset="0%" stop-color="#7AD0A2"/>
+      <stop offset="46%" stop-color="#4AA176"/>
+      <stop offset="100%" stop-color="#2C6E54"/>
     </linearGradient>
-    <linearGradient id="upperTopGrad" x1="10%" y1="20%" x2="90%" y2="80%">
-      <stop offset="0%" stop-color="#4A9572"/>
-      <stop offset="35%" stop-color="#75C49B"/>
-      <stop offset="70%" stop-color="#3E8665"/>
-      <stop offset="100%" stop-color="#275D47"/>
+    <linearGradient id="leftHookGrad" x1="25%" y1="10%" x2="80%" y2="95%">
+      <stop offset="0%" stop-color="#1D5240"/>
+      <stop offset="60%" stop-color="#153E31"/>
+      <stop offset="100%" stop-color="#113227"/>
     </linearGradient>
-    <linearGradient id="lowerDarkGrad" x1="10%" y1="30%" x2="90%" y2="85%">
-      <stop offset="0%" stop-color="#184334"/>
-      <stop offset="45%" stop-color="#215441"/>
-      <stop offset="80%" stop-color="#337157"/>
-      <stop offset="100%" stop-color="#255945"/>
+    <linearGradient id="lowerShadowGrad" x1="15%" y1="25%" x2="88%" y2="90%">
+      <stop offset="0%" stop-color="#13382C"/>
+      <stop offset="52%" stop-color="#1A4A3A"/>
+      <stop offset="100%" stop-color="#2A6E55"/>
     </linearGradient>
-    <linearGradient id="lowerInnerGrad" x1="0%" y1="20%" x2="100%" y2="80%">
-      <stop offset="0%" stop-color="#29634C"/>
-      <stop offset="45%" stop-color="#1D4B3B"/>
-      <stop offset="85%" stop-color="#3E8666"/>
-      <stop offset="100%" stop-color="#69B78F"/>
+    <linearGradient id="lowerBodyGrad" x1="10%" y1="20%" x2="92%" y2="80%">
+      <stop offset="0%" stop-color="#1A4A3A"/>
+      <stop offset="48%" stop-color="#2A6E55"/>
+      <stop offset="100%" stop-color="#489C73"/>
     </linearGradient>
-    <linearGradient id="rightBulbGrad" x1="50%" y1="0%" x2="50%" y2="100%">
-      <stop offset="0%" stop-color="#84CFA7"/>
-      <stop offset="50%" stop-color="#55A27D"/>
-      <stop offset="100%" stop-color="#2F6E54"/>
+    <linearGradient id="rightHookGrad" x1="45%" y1="0%" x2="55%" y2="100%">
+      <stop offset="0%" stop-color="#80D5A8"/>
+      <stop offset="55%" stop-color="#4BA177"/>
+      <stop offset="100%" stop-color="#2D7055"/>
     </linearGradient>
-    <linearGradient id="leftBulbGrad" x1="20%" y1="10%" x2="80%" y2="95%">
-      <stop offset="0%" stop-color="#245B46"/>
-      <stop offset="60%" stop-color="#1B4838"/>
-      <stop offset="100%" stop-color="#153B2D"/>
+    <linearGradient id="goldRidgeTop" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#EADCB2"/>
+      <stop offset="55%" stop-color="#CEBE8D"/>
+      <stop offset="100%" stop-color="#76C79B"/>
     </linearGradient>
-    <linearGradient id="goldRimGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#E5D5A6"/>
-      <stop offset="50%" stop-color="#D4C694"/>
-      <stop offset="100%" stop-color="#8BC4A1"/>
+    <linearGradient id="goldRidgeLeft" x1="0%" y1="10%" x2="100%" y2="90%">
+      <stop offset="0%" stop-color="#EADCB2"/>
+      <stop offset="65%" stop-color="#C9BB8C"/>
+      <stop offset="100%" stop-color="#6BB88F"/>
     </linearGradient>
-    <linearGradient id="goldRimRevGrad" x1="100%" y1="0%" x2="0%" y2="100%">
-      <stop offset="0%" stop-color="#C8D6A8"/>
-      <stop offset="50%" stop-color="#E4D2A0"/>
-      <stop offset="100%" stop-color="#9AC6A1"/>
+    <linearGradient id="goldRidgeRight" x1="100%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#EADCB2"/>
+      <stop offset="55%" stop-color="#D4C595"/>
+      <stop offset="100%" stop-color="#78C69C"/>
     </linearGradient>
-    <linearGradient id="barMintGrad" x1="0%" y1="0%" x2="0%" y2="100%">
-      <stop offset="0%" stop-color="#78C59D"/>
-      <stop offset="100%" stop-color="#377A5D"/>
-    </linearGradient>
-    <linearGradient id="barHangGrad" x1="0%" y1="0%" x2="0%" y2="100%">
-      <stop offset="0%" stop-color="#2E6B52"/>
-      <stop offset="100%" stop-color="#7BC9A1"/>
-    </linearGradient>
-    <linearGradient id="barGoldGreenGrad" x1="0%" y1="0%" x2="0%" y2="100%">
-      <stop offset="0%" stop-color="#DEC898"/>
-      <stop offset="45%" stop-color="#6CB78F"/>
-      <stop offset="100%" stop-color="#2A654D"/>
-    </linearGradient>
-    <linearGradient id="barGoldDarkGrad" x1="0%" y1="0%" x2="0%" y2="100%">
-      <stop offset="0%" stop-color="#DFCA9A"/>
-      <stop offset="48%" stop-color="#579F7B"/>
-      <stop offset="100%" stop-color="#1C4B3B"/>
-    </linearGradient>
-    <linearGradient id="barDeepGrad" x1="0%" y1="0%" x2="0%" y2="100%">
-      <stop offset="0%" stop-color="#4B9472"/>
-      <stop offset="100%" stop-color="#1B4737"/>
-    </linearGradient>
-    <linearGradient id="mintEdgeGrad" x1="0%" y1="0%" x2="100%" y2="0%">
-      <stop offset="0%" stop-color="#3E8264" stop-opacity="0.3"/>
-      <stop offset="50%" stop-color="#89D3AB"/>
-      <stop offset="100%" stop-color="#58A580" stop-opacity="0.4"/>
+    <linearGradient id="mintBottomRidge" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#4EA278" stop-opacity="0.35"/>
+      <stop offset="50%" stop-color="#85D4AA"/>
+      <stop offset="100%" stop-color="#4EA278" stop-opacity="0.45"/>
     </linearGradient>
   </defs>
-  <g clip-path="url(#iconMask)">
-  <g id="icon-artwork" transform="translate(500,500) scale(1.25) translate(-500,-500)">
-    <!-- Back-Left Hanging Soundwave Bars -->
-    <g id="bars-left-back">
-      <rect x="313" y="486" width="12" height="84" rx="6" fill="url(#barHangGrad)" opacity="0.92"/>
-      <rect x="336" y="496" width="12" height="106" rx="6" fill="url(#barHangGrad)"/>
-      <rect x="359" y="508" width="12" height="130" rx="6" fill="url(#barHangGrad)"/>
-      <rect x="382" y="518" width="12" height="72" rx="6" fill="url(#barHangGrad)" opacity="0.95"/>
+  <g clip-path="url(#iconClip)">
+    <rect width="512" height="512" fill="#F4F1EA"/>
+    <g id="ribbon-ring-artwork" transform="translate(256,256) scale(1.20) translate(-256,-256)">
+      <!-- 上方大弧内侧背光壁（营造翻折厚度与空间纵深） -->
+      <path d="M 88 262 C 88 188, 146 138, 212 138 C 258 138, 290 172, 316 214 C 274 180, 218 172, 166 200 C 140 214, 128 238, 126 264 Z" fill="url(#upperWallGrad)"/>
+
+      <!-- 上方大弧受光顶面（从左拱起至顶部偏左 x≈205, y≈132，再斜向右下方延伸） -->
+      <path d="M 88 262 C 86 184, 144 132, 212 132 C 270 132, 304 176, 336 222 C 356 250, 374 262, 398 262 L 388 296 C 348 298, 316 270, 284 222 C 254 176, 224 152, 178 154 C 132 156, 98 200, 88 262 Z" fill="url(#upperTopGrad)"/>
+
+      <!-- 上弧丝带外侧前缘：香槟金高光脊线 -->
+      <path d="M 152 148 C 204 138, 240 156, 268 196 C 296 234, 328 278, 378 294" fill="none" stroke="url(#goldRidgeTop)" stroke-width="5.2" stroke-linecap="round"/>
+
+      <!-- 左侧下勾（起点/暗面：圆润饱满水滴状向下回勾） -->
+      <path d="M 88 260 C 86 292, 98 305, 114 305 C 130 305, 138 292, 136 274 C 135 262, 138 256, 150 256 C 158 256, 166 260, 174 266 C 166 238, 150 214, 126 214 C 102 214, 88 236, 88 260 Z" fill="url(#leftHookGrad)"/>
+
+      <!-- 下方大弧最深底部阴影面（底部偏右最低点约 x≈295, y≈378） -->
+      <path d="M 88 260 C 98 220, 126 208, 158 214 C 196 220, 224 256, 252 294 C 278 328, 306 338, 340 330 C 376 322, 398 292, 400 258 L 434 258 C 432 332, 376 378, 308 378 C 254 378, 222 344, 192 302 C 172 274, 156 258, 136 256 C 116 254, 100 262, 88 260 Z" fill="url(#lowerShadowGrad)"/>
+
+      <!-- 下方大弧主体受光翡翠面 -->
+      <path d="M 94 254 C 108 224, 136 214, 164 222 C 198 232, 222 266, 248 302 C 274 338, 304 358, 348 352 C 388 346, 420 310, 428 266 C 412 298, 384 326, 340 330 C 300 334, 272 322, 246 286 C 218 248, 192 218, 154 212 C 124 208, 102 222, 94 254 Z" fill="url(#lowerBodyGrad)"/>
+
+      <!-- 下方大弧底部转折处：纤细明亮薄荷绿高光脊线 -->
+      <path d="M 240 296 C 266 338, 304 366, 354 360 C 386 356, 410 334, 424 304" fill="none" stroke="url(#mintBottomRidge)" stroke-width="4.2" stroke-linecap="round"/>
+
+      <!-- 右侧上勾（终点/亮面：薄荷玉绿圆润上扬终端） -->
+      <path d="M 384 244 C 382 220, 394 206, 410 208 C 424 210, 434 228, 432 256 C 430 294, 406 332, 370 354 C 352 365, 332 372, 310 375 C 352 362, 382 328, 390 286 C 392 270, 386 258, 384 244 Z" fill="url(#rightHookGrad)"/>
+
+      <!-- 左侧内弯折出顶缘：香槟金高光弧线 -->
+      <path d="M 90 258 C 102 218, 132 208, 166 218 C 192 226, 212 246, 228 272" fill="none" stroke="url(#goldRidgeLeft)" stroke-width="5.2" stroke-linecap="round"/>
+
+      <!-- 右侧终端底缘：香槟金收边高光弧线 -->
+      <path d="M 302 248 C 332 286, 366 308, 398 302 C 420 298, 430 276, 432 252" fill="none" stroke="url(#goldRidgeRight)" stroke-width="5.2" stroke-linecap="round"/>
     </g>
-
-    <!-- Back-Right Rising Soundwave Bars -->
-    <g id="bars-right-back">
-      <rect x="606" y="410" width="12" height="74" rx="6" fill="url(#barMintGrad)" opacity="0.92"/>
-      <rect x="629" y="362" width="12" height="132" rx="6" fill="url(#barMintGrad)"/>
-      <rect x="652" y="400" width="12" height="102" rx="6" fill="url(#barMintGrad)"/>
-      <rect x="675" y="430" width="12" height="82" rx="6" fill="url(#barMintGrad)" opacity="0.92"/>
-    </g>
-
-    <!-- Upper Arch Underside Shadow Band -->
-    <path d="M 222 504 C 222 388, 316 320, 426 322 C 498 324, 545 372, 586 436 C 518 386, 434 374, 352 414 C 312 434, 290 468, 286 508 Z" fill="url(#upperUnderGrad)"/>
-
-    <!-- Upper Arch Top Lit Ribbon Face -->
-    <path d="M 222 504 C 220 382, 315 314, 428 314 C 524 314, 576 378, 624 444 C 655 486, 682 504, 718 504 L 704 558 C 642 560, 594 518, 544 446 C 495 376, 448 342, 372 344 C 296 346, 240 412, 222 504 Z" fill="url(#upperTopGrad)"/>
-
-    <!-- Upper Ribbon Gold Ridge Trim -->
-    <path d="M 332 338 C 414 324, 468 348, 514 408 C 556 462, 608 532, 688 556" fill="none" stroke="url(#goldRimGrad)" stroke-width="7.5" stroke-linecap="round"/>
-
-    <!-- Left Bulbous Terminal & Deep Inner Fold -->
-    <path d="M 222 502 C 220 552, 238 572, 264 572 C 288 572, 300 552, 298 524 C 296 504, 298 494, 316 494 C 328 494, 342 500, 355 510 C 344 468, 318 432, 282 432 C 244 432, 222 464, 222 502 Z" fill="url(#leftBulbGrad)"/>
-
-    <!-- Lower Front Ribbon Main Body (Dark Outer + Sweeping Curve) -->
-    <path d="M 222 502 C 236 440, 282 422, 332 430 C 392 440, 434 494, 478 552 C 518 604, 562 618, 616 606 C 674 594, 712 548, 716 496 L 778 496 C 774 614, 686 686, 582 686 C 494 686, 444 632, 396 566 C 362 520, 336 496, 304 494 C 272 492, 244 504, 222 502 Z" fill="url(#lowerDarkGrad)"/>
-
-    <!-- Lower Front Ribbon Inner Sculpted Highlight Layer -->
-    <path d="M 232 492 C 254 446, 296 432, 342 444 C 394 458, 432 512, 474 568 C 516 624, 564 656, 632 648 C 696 640, 750 584, 766 512 C 742 562, 694 606, 622 612 C 556 618, 512 598, 472 544 C 428 484, 386 436, 326 428 C 278 422, 244 444, 232 492 Z" fill="url(#lowerInnerGrad)" opacity="0.88"/>
-
-    <!-- Subtle Mint Rim Along Bottom Arch -->
-    <path d="M 466 558 C 508 624, 568 668, 646 658 C 696 652, 734 618, 758 572" fill="none" stroke="url(#mintEdgeGrad)" stroke-width="6" stroke-linecap="round"/>
-
-    <!-- Right Bulbous Terminal (Soft Mint Highlight) -->
-    <path d="M 702 478 C 700 442, 718 426, 744 428 C 768 430, 780 456, 778 498 C 776 556, 738 614, 680 650 C 652 668, 622 678, 588 682 C 652 662, 700 610, 712 544 C 716 520, 704 502, 702 478 Z" fill="url(#rightBulbGrad)"/>
-
-    <!-- Left-Upper Fold Gold Highlight Rim -->
-    <path d="M 224 498 C 242 436, 290 420, 344 434 C 386 445, 418 476, 444 516" fill="none" stroke="url(#goldRimGrad)" stroke-width="8" stroke-linecap="round"/>
-
-    <!-- Right-Lower Fold Gold Highlight Rim -->
-    <path d="M 564 484 C 612 544, 666 578, 718 570 C 754 564, 774 530, 777 492" fill="none" stroke="url(#goldRimRevGrad)" stroke-width="8" stroke-linecap="round"/>
-
-    <!-- Subtle Signal Pointer Dots Inside Left & Right Folds -->
-    <g opacity="0.85">
-      <line x1="354" y1="500" x2="374" y2="500" stroke="#9AD6B3" stroke-width="4" stroke-linecap="round"/>
-      <circle cx="376" cy="500" r="6" fill="#A5DFBD"/>
-      <line x1="626" y1="500" x2="646" y2="500" stroke="#9AD6B3" stroke-width="4" stroke-linecap="round"/>
-      <circle cx="624" cy="500" r="6" fill="#A5DFBD"/>
-    </g>
-
-    <!-- Central Foreground Soundwave Equalizer Bars -->
-    <g id="bars-center">
-      <rect x="392" y="462" width="12" height="66" rx="6" fill="url(#barMintGrad)"/>
-      <rect x="412" y="440" width="12" height="110" rx="6" fill="url(#barMintGrad)"/>
-      <rect x="432" y="410" width="12" height="164" rx="6" fill="url(#barGoldGreenGrad)"/>
-      <rect x="452" y="434" width="12" height="118" rx="6" fill="url(#barGoldGreenGrad)"/>
-      <rect x="473" y="462" width="12" height="76" rx="6" fill="url(#barDeepGrad)"/>
-      <rect x="494" y="486" width="12" height="28" rx="6" fill="#1E4E3D"/>
-      <rect x="515" y="464" width="12" height="72" rx="6" fill="url(#barDeepGrad)"/>
-      <rect x="536" y="444" width="12" height="122" rx="6" fill="url(#barGoldDarkGrad)"/>
-      <rect x="557" y="420" width="12" height="166" rx="6" fill="url(#barGoldDarkGrad)"/>
-      <rect x="578" y="448" width="12" height="112" rx="6" fill="url(#barGoldDarkGrad)"/>
-      <rect x="598" y="472" width="12" height="58" rx="6" fill="url(#barGoldGreenGrad)"/>
-    </g>
-  </g>
   </g>
 </svg>

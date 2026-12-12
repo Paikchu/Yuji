@@ -108,10 +108,8 @@ struct OnboardingView: View {
 
   private var topBar: some View {
     HStack(spacing: 9) {
-      YujiMark()
-        .stroke(
-          OnboardingInk.green,
-          style: StrokeStyle(lineWidth: 4.2, lineCap: .round, lineJoin: .round))
+      Image(nsImage: NSApp.applicationIconImage)
+        .resizable()
         .frame(width: 25, height: 25)
       Text("语记")
         .font(.system(size: 14, weight: .semibold))
@@ -226,10 +224,8 @@ struct OnboardingView: View {
 
   private var welcome: some View {
     VStack(spacing: 20) {
-      YujiMark()
-        .stroke(
-          OnboardingInk.green,
-          style: StrokeStyle(lineWidth: 6.8, lineCap: .round, lineJoin: .round))
+      Image(nsImage: NSApp.applicationIconImage)
+        .resizable()
         .frame(width: 72, height: 72)
       Text("语记")
         .font(.system(size: 42, weight: .semibold))
@@ -1070,28 +1066,6 @@ private struct OnboardingGhostButton: ButtonStyle {
       .overlay(
         Capsule(style: .continuous)
           .strokeBorder(OnboardingInk.green.opacity(0.22), lineWidth: 1))
-  }
-}
-
-private struct YujiMark: Shape {
-  func path(in rect: CGRect) -> Path {
-    let scale = min(rect.width, rect.height) / 100
-    var path = Path()
-    path.move(to: CGPoint(x: 15, y: 56))
-    path.addCurve(
-      to: CGPoint(x: 39, y: 23), control1: CGPoint(x: 12, y: 38),
-      control2: CGPoint(x: 24, y: 23))
-    path.addCurve(
-      to: CGPoint(x: 80, y: 58), control1: CGPoint(x: 62, y: 23),
-      control2: CGPoint(x: 59, y: 58))
-    path.move(to: CGPoint(x: 85, y: 44))
-    path.addCurve(
-      to: CGPoint(x: 61, y: 77), control1: CGPoint(x: 88, y: 62),
-      control2: CGPoint(x: 76, y: 77))
-    path.addCurve(
-      to: CGPoint(x: 20, y: 42), control1: CGPoint(x: 38, y: 77),
-      control2: CGPoint(x: 41, y: 42))
-    return path.applying(CGAffineTransform(scaleX: scale, y: scale))
   }
 }
 
