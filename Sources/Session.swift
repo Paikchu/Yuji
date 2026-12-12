@@ -414,7 +414,7 @@ private enum CapturePurpose {
     case .voice(let mode, _): overlay.show(.listening(mode))
     case .command(_, .file(let path)):
       overlay.show(.listening(.rewrite, prompt: "说出技能名 · " + (path as NSString).lastPathComponent))
-    case .command: overlay.show(.listening(.rewrite, prompt: selection == nil ? "说出要做的事和内容" : "说出技能或改写要求"))
+    case .command: overlay.show(.listening(.rewrite, hint: selection == nil ? "说出要做的事和内容" : "说出技能或改写要求"))
     case .skill(let skill): overlay.show(.listening(.dictate, prompt: skill.name + " · 请说内容"))
     }
     traceControl("panel visible \(overlay.panel.isVisible) window \(overlay.panel.windowNumber)")
@@ -471,8 +471,7 @@ private enum CapturePurpose {
     overlay.bar.sampleProvider = nil
     switch s.purpose {
     case .command: overlay.show(.rewriting)
-    case .voice: overlay.show(.thinking)
-    case .skill(let skill): overlay.show(.processing(skill.name + " · 生成中"))
+    case .voice, .skill: overlay.show(.thinking)
     }
     render(s.id) {
       defer { if self.finishingCapture === s { self.finishingCapture = nil } }
@@ -480,9 +479,15 @@ private enum CapturePurpose {
       await withCheckedContinuation { continuation in self.mic.end { continuation.resume() } }
       try Task.checkCancellation()
       if let tail = s.stream.chunk(final: true) { self.enqueue(tail, s) }
-      try await s.segments.last?.value
-      try Task.checkCancellation()
+      let total = s.segments.count
+      self.overlay.bar.reach(.recognizing(completed: 0, total: total))
+      for (index, segment) in s.segments.enumerated() {
+        try await segment.value
+        try Task.checkCancellation()
+        self.overlay.bar.reach(.recognizing(completed: index + 1, total: total))
+      }
       let raw = try Transcript.joined(s.parts)
+      self.overlay.bar.reach(.composing)
       let sourceText = raw.text
       switch s.purpose {
       case .command(let skills, _):
@@ -528,6 +533,7 @@ private enum CapturePurpose {
   private func rewrite(_ capture: Capture, instruction: String, raw: String) async throws {
     guard let selection = capture.selection else { throw VoiceError("请先选中要改写的文字") }
     overlay.show(.rewriting)
+    overlay.bar.reach(.composing)
     let record = lexicon.record(raw: raw, mode: .rewrite, app: capture.app)
     let text = try await writer.rewrite(selection.text, instruction: instruction)
     try Task.checkCancellation()
@@ -546,7 +552,6 @@ private enum CapturePurpose {
       throw VoiceError("找不到这个技能")
     case .inline(let skill, let material):
       if skill.input == .file { activate(skill, capture: capture); return }
-      overlay.show(.processing(skill.name + " · 生成中"))
       try await generate(skill, input: material, raw: raw, app: capture.app,
         caret: capture.caret, targetApp: capture.origin)
     case .skills(let matches) where matches.count == 1:
@@ -654,6 +659,7 @@ private enum CapturePurpose {
   ) async throws {
     try Task.checkCancellation()
     if let record { lexicon.saveDraft(text, id: record) }
+    overlay.bar.reach(.delivering)
     let delivery: DraftDelivery
     if let skillClipboardVersion {
       delivery = try await DraftDelivery.deliverSkill(
