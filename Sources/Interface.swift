@@ -22,7 +22,7 @@ enum SettingsPane: String, CaseIterable, Identifiable {
     case .permissions: "hand.raised"
     case .models: "arrow.down.circle"
     case .shortcuts: "keyboard"
-    case .skills: "sparkles"
+    case .skills: "square.stack"
     case .dictionary: "text.book.closed"
     case .clipboard: "doc.on.clipboard"
     case .history: "clock.arrow.circlepath"
@@ -150,7 +150,9 @@ private struct SettingsView: View {
 
   private func paneRows(_ panes: [SettingsPane]) -> some View {
     ForEach(panes) { pane in
-      Label(pane.rawValue, systemImage: pane.symbol).tag(pane)
+      Label(pane.rawValue, systemImage: pane.symbol)
+        .font(.body)
+        .tag(pane)
     }
   }
 
@@ -187,25 +189,20 @@ struct HelpView: View {
   let onViewClipboardHistory: () -> Void
 
   var body: some View {
-    ScrollView {
-      VStack(alignment: .leading, spacing: 16) {
-        Text("使用与权限").font(.title2.weight(.semibold)).accessibilityAddTraits(.isHeader)
-        GroupBox("系统权限") {
-          VStack(alignment: .leading, spacing: 10) {
-            permissionRow("麦克风", icon: "mic", allowed: owner.microphoneAllowed, allow: owner.allowMic)
+    SettingsPage(.permissions) {
+      SettingsForm {
+        SettingsGroup("系统权限") {
+          permissionRow("麦克风", allowed: owner.microphoneAllowed, allow: owner.allowMic)
+          Divider()
+          permissionRow("辅助功能", allowed: owner.accessibilityAllowed, allow: owner.allowAX)
+          if owner.microphoneAllowed && owner.accessibilityAllowed && !owner.permissionsReady {
             Divider()
-            permissionRow("辅助功能", icon: "accessibility", allowed: owner.accessibilityAllowed, allow: owner.allowAX)
-            if owner.microphoneAllowed && owner.accessibilityAllowed && !owner.permissionsReady {
-              Divider()
-              HStack {
-                Text("快捷键尚未就绪").foregroundStyle(.secondary)
-                Spacer()
-                Button("重新检查") { owner.checkPermissions() }
-              }
-            }
+            HStack {
+              Text("快捷键尚未就绪").foregroundStyle(.secondary)
+              Spacer()
+              Button("重新检查") { owner.checkPermissions() }
+            }.settingsRow()
           }
-          .frame(maxWidth: .infinity, alignment: .leading)
-          .padding(4)
         }
         ClipboardCaptureSettingsView(
           manager: owner.clipboard,
@@ -214,25 +211,22 @@ struct HelpView: View {
           onEditShortcut: onEditShortcuts
         )
       }
-      .frame(maxWidth: .infinity, alignment: .topLeading)
-      .padding(24)
     }
   }
 
-  private func permissionRow(
-    _ title: String, icon: String, allowed: Bool, allow: @escaping () -> Void
-  ) -> some View {
+  private func permissionRow(_ title: String, allowed: Bool, allow: @escaping () -> Void) -> some View {
     HStack {
-      Label(title, systemImage: icon)
+      Text(title)
       Spacer()
       if allowed {
         Label("已开启", systemImage: "checkmark").foregroundStyle(.secondary)
       } else {
         Button("开启…", action: allow).accessibilityLabel("开启" + title + "权限")
       }
-    }
+    }.settingsRow()
   }
 }
+
 struct HistoryView: View {
   @ObservedObject var store: Lexicon
   @State private var rows: [RecognitionEntry] = []
@@ -240,56 +234,46 @@ struct HistoryView: View {
   @State private var selected: Int64?
   @State private var editing: RecognitionEntry?
   @State private var deleting: RecognitionEntry?
+
   var body: some View {
-    HSplitView {
-      VStack(alignment: .leading) {
-        List(rows.prefix(50), selection: $selected) { entry in
-          VStack(alignment: .leading, spacing: 4) {
-            Text(entry.latest).lineLimit(2)
-            Text(entry.date.formatted(date: .abbreviated, time: .shortened))
-              .font(.caption).foregroundStyle(.secondary)
-          }.tag(entry.id)
-        }
-        HStack {
-          Button("较新记录") {
-            pages.removeLast()
-            reload()
-          }.disabled(pages.count < 2)
-          Button("更早记录") {
-            if let last = rows.prefix(50).last {
-              pages.append(last.id)
-              reload()
-            }
-          }
-          .disabled(rows.count <= 50)
-        }.padding(8)
-      }.frame(minWidth: 165, idealWidth: 220)
-      if let entry = rows.first(where: { $0.id == selected }) {
-        VStack(alignment: .leading, spacing: 12) {
-          Text(entry.skill ?? (VoiceMode(rawValue: entry.mode) ?? .dictate).title).font(.headline)
-          ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-              passage(entry.skill != nil ? "输入" : entry.mode == "rewrite" ? "语音指令" : "识别原文", entry.raw)
-              if let draft = entry.draft { passage("成稿", draft) }
-              if let corrected = entry.corrected { passage("修改后", corrected) }
-            }.frame(maxWidth: .infinity, alignment: .leading)
-          }
-          HStack {
-            Button("纠正文字…") { editing = entry }
-            Button("复制") {
-              NSPasteboard.general.clearContents()
-              NSPasteboard.general.setString(entry.latest, forType: .string)
-            }
-            Spacer()
-            Button("删除…") { deleting = entry }
-          }
-        }.padding(16).frame(minWidth: 245)
-      } else {
-        Text("还没有识别记录").foregroundStyle(.secondary).frame(maxWidth: .infinity)
-      }
-    }
-    .overlay(alignment: .top) {
+    SettingsPage(.history) {
       if let error = store.storageError { Text(error).foregroundStyle(.red) }
+      if rows.isEmpty {
+        SettingsEmptyState(title: "还没有识别记录", hint: "完成一次听写后，可以在这里查看和纠正文字。")
+      } else {
+        SettingsSplit {
+          VStack(spacing: 0) {
+            List(rows.prefix(50), selection: $selected) { entry in
+              VStack(alignment: .leading, spacing: 4) {
+                Text(entry.latest).lineLimit(2)
+                Text(entry.date.formatted(date: .abbreviated, time: .shortened)).settingsNote()
+              }
+              .padding(.vertical, 5)
+              .tag(entry.id)
+            }
+            if pages.count > 1 || rows.count > 50 {
+              HStack(spacing: SettingsStyle.controlGap) {
+                Button("较新记录") {
+                  pages.removeLast()
+                  reload()
+                }.disabled(pages.count < 2)
+                Button("更早记录") {
+                  if let last = rows.prefix(50).last {
+                    pages.append(last.id)
+                    reload()
+                  }
+                }.disabled(rows.count <= 50)
+              }.padding(SettingsStyle.controlGap)
+            }
+          }
+        } detail: {
+          if let entry = rows.first(where: { $0.id == selected }) {
+            historyDetail(entry)
+          } else {
+            Text("选择一条记录查看内容").foregroundStyle(.secondary)
+          }
+        }
+      }
     }
     .onAppear { reload() }.onChange(of: store.historyRevision) { reload() }
     .sheet(item: $editing) { entry in CorrectionView(store: store, entry: entry) }
@@ -303,6 +287,29 @@ struct HistoryView: View {
       Button("取消", role: .cancel) {}
     }
   }
+
+  private func historyDetail(_ entry: RecognitionEntry) -> some View {
+    VStack(alignment: .leading, spacing: SettingsStyle.sectionGap) {
+      Text(entry.skill ?? (VoiceMode(rawValue: entry.mode) ?? .dictate).title).font(.headline)
+      ScrollView {
+        VStack(alignment: .leading, spacing: SettingsStyle.sectionGap) {
+          passage(entry.skill != nil ? "输入" : entry.mode == "rewrite" ? "语音指令" : "识别原文", entry.raw)
+          if let draft = entry.draft { passage("成稿", draft) }
+          if let corrected = entry.corrected { passage("修改后", corrected) }
+        }.frame(maxWidth: .infinity, alignment: .leading)
+      }
+      HStack(spacing: SettingsStyle.controlGap) {
+        Button("复制") {
+          NSPasteboard.general.clearContents()
+          NSPasteboard.general.setString(entry.latest, forType: .string)
+        }
+        Button("纠正文字…") { editing = entry }
+        Spacer()
+        Button("删除…", role: .destructive) { deleting = entry }
+      }
+    }
+  }
+
   private func reload() {
     rows = store.history(before: pages.last!)
     if rows.isEmpty && pages.count > 1 {
@@ -312,13 +319,15 @@ struct HistoryView: View {
     }
     if !rows.contains(where: { $0.id == selected }) { selected = rows.first?.id }
   }
+
   private func passage(_ title: String, _ value: String) -> some View {
     VStack(alignment: .leading, spacing: 5) {
-      Text(title).font(.caption).foregroundStyle(.secondary)
-      Text(value).textSelection(.enabled)
+      Text(title).settingsNote()
+      Text(value).lineSpacing(3).textSelection(.enabled)
     }
   }
 }
+
 private struct CorrectionView: View {
   @ObservedObject var store: Lexicon
   let entry: RecognitionEntry
@@ -341,24 +350,26 @@ private struct CorrectionView: View {
     return word
   }
   var body: some View {
-    VStack(alignment: .leading, spacing: 12) {
-      Text("纠正文字").font(.headline)
-      TextEditor(text: $text).font(.body).frame(minHeight: 110)
+    SettingsSheet("纠正文字") {
+      TextEditor(text: $text).settingsEditor().accessibilityLabel("纠正文字")
       if let name { Toggle("将「" + name + "」记入个人词典", isOn: $remember) }
       HStack {
         Spacer()
-        Button("取消") { dismiss() }
+        Button("取消") { dismiss() }.keyboardShortcut(.cancelAction)
         Button("保存") {
           store.correct(
             id: entry.id, original: entry.latest, corrected: text, app: entry.app,
             learn: entry.mode == "dictate", preferredName: remember ? name : nil)
           dismiss()
-        }.disabled(
+        }
+        .keyboardShortcut(.defaultAction)
+        .disabled(
           text == entry.latest || text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
       }
-    }.frame(width: 420).padding()
+    }
   }
 }
+
 struct DictionaryView: View {
   @ObservedObject var store: Lexicon
   @State private var filter = ""
@@ -372,44 +383,56 @@ struct DictionaryView: View {
     }
   }
   var body: some View {
-    VStack(alignment: .leading, spacing: 12) {
-      HStack {
+    SettingsPage(.dictionary) {
+      SettingsSearchField(prompt: "搜索词典", query: $filter)
+    } content: {
+      HStack(spacing: SettingsStyle.controlGap) {
         TextField("添加人名、产品名或缩写", text: $word).onSubmit(add)
         Button("添加", action: add).disabled(word.trimmingCharacters(in: .whitespaces).isEmpty)
       }
-      TextField("搜索词典", text: $filter)
-      List(visible, selection: $selected) { t in
-        HStack {
-          VStack(alignment: .leading) {
-            Text(t.word)
-            if !t.heard.isEmpty {
-              Text("曾识别为 " + t.heard).font(.caption).foregroundStyle(.secondary)
+      if visible.isEmpty {
+        SettingsEmptyState(title: filter.isEmpty ? "词典里还没有词" : "没有匹配的词",
+          hint: filter.isEmpty ? "可以在上方添加词语，也可以导入 CSV 文件。" : nil)
+      } else {
+        List(visible, selection: $selected) { term in
+          HStack {
+            VStack(alignment: .leading, spacing: 4) {
+              Text(term.word)
+              if !term.heard.isEmpty { Text("曾识别为 " + term.heard).settingsNote() }
             }
+            Spacer()
+            Text(term.manual ? "手动添加" : "从修改中学到").settingsNote()
           }
-          Spacer()
-          Text(t.manual ? "手动添加" : "从修改中学到").foregroundStyle(.secondary).font(.caption)
-        }.tag(t.id)
-      }.onChange(of: selected) { _, i in edit = store.terms.first(where: { $0.id == i })?.word ?? ""
+          .frame(minHeight: 30)
+          .tag(term.id)
+        }
+        .listStyle(.inset)
+        .scrollContentBackground(.hidden)
+        .settingsSurface()
       }
-      if let selected {
-        HStack {
+      if let selected, visible.contains(where: { $0.id == selected }) {
+        HStack(spacing: SettingsStyle.controlGap) {
           TextField("正确写法", text: $edit)
           Button("保存") { store.rename(selected, edit) }
-          Button("删除") {
+          Button("删除", role: .destructive) {
             store.delete(selected)
             self.selected = nil
           }
         }
       }
       if let msg = store.storageError { Text(msg).foregroundStyle(.red) }
-      HStack {
+      HStack(spacing: SettingsStyle.controlGap) {
         Button("导入 CSV…", action: loadFile)
-        Menu("学习记录") { Button("清除写作风格偏好") { store.forgetStyle() } }
+        Menu("学习记录") { Button("清除写作风格偏好") { store.forgetStyle() } }.fixedSize()
         Spacer()
-        Text("\(store.terms.count) 个词").foregroundStyle(.secondary)
+        Text("\(store.terms.count) 个词").settingsNote()
       }
-    }.padding(18)
+    }
+    .onChange(of: selected) { _, id in
+      edit = store.terms.first(where: { $0.id == id })?.word ?? ""
+    }
   }
+
   private func add() {
     store.add([word])
     word = ""

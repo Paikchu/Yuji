@@ -10,8 +10,10 @@ struct SkillSettings: View {
   @State private var deleting = false
 
   var body: some View {
-    HSplitView {
-      VStack(alignment: .leading, spacing: 8) {
+    SettingsPage(.skills) {
+      Button("新建技能…") { edit(VoiceSkill()) }.disabled(store.readOnly)
+    } content: {
+      SettingsSplit {
         List(store.editorSkills, selection: $selected) { skill in
           HStack {
             Text(skill.name).lineLimit(1)
@@ -26,67 +28,64 @@ struct SkillSettings: View {
             }
           }.tag(skill.id)
         }
-        Button { edit(VoiceSkill()) } label: {
-          Label("新建技能", systemImage: "plus")
-        }.disabled(store.readOnly).padding([.leading, .bottom], 10)
-      }
-      .frame(minWidth: 150, idealWidth: 185)
-      VStack(alignment: .leading, spacing: 14) {
-        if let notice = store.storageNotice {
-          Label(notice, systemImage: "exclamationmark.triangle")
-            .foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
-        }
-        if let selected, let skill = store.editorSkills.first(where: { $0.id == selected }) {
-          Text(skill.name).font(.title2.bold())
-          if let preparation = store.preparations[selected] {
-            if store[selected] != nil {
-              Text("修改期间已暂停调用。放弃修改可恢复上一个版本。").font(.callout)
-            }
-            if let issue = preparation.issue {
-              Text(issue).foregroundStyle(.secondary).textSelection(.enabled)
-                .fixedSize(horizontal: false, vertical: true)
-              HStack {
-                Button("重新生成") { save(skill) }
-                Button("修改要求…") { edit(skill) }
-                Button(store[selected] == nil ? "删除草稿" : "放弃修改") { discard(selected) }
+      } detail: {
+        VStack(alignment: .leading, spacing: 14) {
+          if let notice = store.storageNotice {
+            Label(notice, systemImage: "exclamationmark.triangle")
+              .foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
+          }
+          if let selected, let skill = store.editorSkills.first(where: { $0.id == selected }) {
+            Text(skill.name).font(.title2.bold())
+            if let preparation = store.preparations[selected] {
+              if store[selected] != nil {
+                Text("修改期间已暂停调用。放弃修改可恢复上一个版本。").font(.callout)
+              }
+              if let issue = preparation.issue {
+                Text(issue).foregroundStyle(.secondary).textSelection(.enabled)
+                  .fixedSize(horizontal: false, vertical: true)
+                HStack {
+                  Button("重新生成") { save(skill) }
+                  Button("修改要求…") { edit(skill) }
+                  Button(store[selected] == nil ? "删除草稿" : "放弃修改") { discard(selected) }
+                }
+              } else {
+                HStack {
+                  Text("正在生成功能，完成后会自动保存。").foregroundStyle(.secondary)
+                  Spacer()
+                  Button("停止生成") { store.pause(selected) }
+                }
               }
             } else {
+              ShortcutRow(keys: keys, action: .skill(skill.id), shortcut: skill.shortcut)
+              if skill.input == .file {
+                Text(skill.needsGeneration
+                  ? "请点「编辑」生成功能，原有名称和指令已保留。"
+                  : "在 Finder 中选中一个文件，再按快捷键或用 \(voiceShortcut) 说出技能名称。结果另存到原文件夹。")
+                  .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+              }
+            }
+            Text(store.preparations[selected] == nil ? "AI 指令" : "待生效的指令").font(.headline)
+            ScrollView {
+              Text(skill.instruction).textSelection(.enabled)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            if store.preparations[selected] == nil {
               HStack {
-                Text("正在生成功能，完成后会自动保存。").foregroundStyle(.secondary)
+                Button("编辑…") { edit(skill) }
                 Spacer()
-                Button("停止生成") { store.pause(selected) }
+                Button("删除…", role: .destructive) { keys.endEditing(); deleting = true }
               }
             }
           } else {
-            ShortcutRow(keys: keys, action: .skill(skill.id), shortcut: skill.shortcut)
-            if skill.input == .file {
-              Text(skill.needsGeneration
-                ? "请点「编辑」生成功能，原有名称和指令已保留。"
-                : "在 Finder 中选中一个文件，再按快捷键或用 \(voiceShortcut) 说出技能名称。结果另存到原文件夹。")
-                .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-            }
+            Text("保存常用的 AI 指令").font(.title2.bold())
+            Text("用 \(voiceShortcut) 说出要求，语记会按整句话匹配技能。也可以为技能设置专属快捷键。")
+              .foregroundStyle(.secondary)
+            Spacer()
           }
-          Text(store.preparations[selected] == nil ? "AI 指令" : "待生效的指令").font(.headline)
-          ScrollView {
-            Text(skill.instruction).textSelection(.enabled)
-              .frame(maxWidth: .infinity, alignment: .leading)
-          }
-          if store.preparations[selected] == nil {
-            HStack {
-              Button("编辑…") { edit(skill) }
-              Spacer()
-              Button("删除…", role: .destructive) { keys.endEditing(); deleting = true }
-            }
-          }
-        } else {
-          Text("保存常用的 AI 指令").font(.title2.bold())
-          Text("用 \(voiceShortcut) 说出要求，语记会按整句话匹配技能。也可以为技能设置专属快捷键。")
-            .foregroundStyle(.secondary)
-          Spacer()
         }
+        .frame(minWidth: 285, maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .padding(18)
       }
-      .frame(minWidth: 285, maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-      .padding(18)
     }
     .onAppear { if selected == nil { selected = store.editorSkills.first?.id } }
     .onChange(of: selected) { keys.endEditing() }
@@ -154,7 +153,7 @@ private struct SkillEditor: View {
   }
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 10) {
+    SettingsSheet(store[skill.id] == nil ? "新建技能" : "编辑技能") {
       TextField("名称", text: $skill.name, prompt: Text(input == .file ? "压缩图片" : "项目周报"))
       Picker("处理对象", selection: $input) {
         Text("文字处理").tag(VoiceSkill.Input.text)
@@ -187,7 +186,7 @@ private struct SkillEditor: View {
         .disabled(SkillRoute.normalized(name).isEmpty || duplicate
           || skill.instruction.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
       }
-    }.frame(width: 475).padding()
+    }
       .onChange(of: input) { error = nil }
   }
 }
