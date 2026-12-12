@@ -59,6 +59,7 @@ struct VoiceError: LocalizedError {
 
     let merge = "将选中的多个 TXT 文件按顺序合并成一个 TXT 文件，每份之间用一个换行符分隔，末尾不加换行。"
     let files = ["第一份", "B", "第三份"]
+    try accepts("按顺序合并文本", ["a\n", "b\n"], "a\nb")
     try accepts(merge, files, "第一份\nB\n第三份")
     try rejects(merge, files, "第一份\n第三份")
     try rejects(merge, files, "B\n第一份\n第三份")

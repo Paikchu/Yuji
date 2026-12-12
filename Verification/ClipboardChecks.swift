@@ -467,6 +467,8 @@ import Foundation
       throw ClipboardError("Could not seed legacy clipboard")
     }
     legacy.togglePin(oldEntry.id)
+    try FileManager.default.createDirectory(at: ClipboardStore.versionedDatabaseURL(in: migrationRoot)
+      .deletingLastPathComponent(), withIntermediateDirectories: true)
     try ClipboardStore.migrateLegacyClipboard(in: migrationRoot)
     let currentURL = ClipboardStore.versionedDatabaseURL(in: migrationRoot)
     let migrated = ClipboardStore(at: currentURL, maxEntries: 25)
@@ -485,6 +487,15 @@ import Foundation
     try check(openedAgain.entries.count == 25 && !openedAgain.loadPayload(for: oldEntry.id).isEmpty,
       "Legacy cleanup or repeated migration affected expanded history")
 
+    let damaged = tempDir.appendingPathComponent("damaged")
+    let damagedStore = ClipboardStore(at: damaged.appendingPathComponent("Clipboard.sqlite"))
+    _ = damagedStore.saveVoiceEntry(text: largeText, mode: .dictate,
+      targetAppBundleID: "", targetAppName: "", recognitionID: nil)
+    try FileManager.default.removeItem(at: damagedStore.blobsDirectory)
+    try ClipboardStore.migrateLegacyClipboard(in: damaged)
+    let recovered = ClipboardStore(at: ClipboardStore.versionedDatabaseURL(in: damaged))
+    try check(recovered.saveVoiceEntry(text: "new", mode: .dictate,
+      targetAppBundleID: "", targetAppName: "", recognitionID: nil) != nil, "missing blob blocked new writes")
     print("PASS")
   }
 

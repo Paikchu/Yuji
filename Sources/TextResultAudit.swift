@@ -37,7 +37,7 @@ enum TextResultAudit {
   private static func verifyLines(_ request: String, _ input: Data, _ output: String) throws -> [String] {
     let distinct = #"去重(?:复的?行)?|(?:移除|删除|去掉|去除|过滤)重复的?行|\b(?:deduplicate|dedup|remove duplicate lines)\b"#
     let blank = #"(?:移除|删除|去掉|去除|过滤|去)(?:首尾空格和)?空白?行|\bremove (?:blank|empty) lines\b"#
-    let trim = #"(?:移除|删除|去掉|去除|去)首尾空格|\btrim (?:each )?line[s]?\b"#
+    let trim = #"(?:移除|删除|去掉|去除|过滤|去)首尾空格|\btrim (?:each )?line[s]?\b"#
     let insensitive = #"忽略大小写|不区分大小写|\b(?:case[- ]insensitive(?:ly)?|ignoring case)\b"#
     let lines = #"(?:按|逐)行(?:处理)?|每行一项|保留第一次出现的(?:顺序|拼写(?:和原顺序)?)|保留(?:原来的|原有|原)?顺序|\blines\b"#
     let dedup = matches(request, distinct)
@@ -90,32 +90,40 @@ enum TextResultAudit {
     let singleBreak = matches(request, newline)
     let noTrailingBreak = matches(request, noEnd)
     let separators = (singleBreak ? ["\n"] : ["", "\n", "\n\n", "|", " ", ",", "\n---\n"]).map { Data($0.utf8) }
-    var remaining = Data(normalized(output).utf8)
+    let result = Data(normalized(output).utf8)
     let failure = FileAuditFailure("合并结果未按顺序保留每份原文或分隔方式不符")
+    var offsets: Set<Int> = [0]
     for (index, input) in inputs.enumerated() {
       try Task.checkCancellation()
       guard input.count <= 32_000_000, let source = decoded(input), !source.isEmpty else { return [] }
-      var part = Data(source.utf8)
-      if (singleBreak || (noTrailingBreak && index == inputs.count - 1)) && part.last == 10 {
-        part.removeLast()
+      let part = Data(source.utf8)
+      var trimmed = part
+      while trimmed.last == 10 { trimmed.removeLast() }
+      let gaps = index == 0 ? [Data()] : separators
+      var next = Set<Int>()
+      for offset in offsets {
+        for gap in gaps where result.dropFirst(offset).starts(with: gap) {
+          let start = offset + gap.count
+          let tail = result.dropFirst(start)
+          if !singleBreak && tail.starts(with: part) { next.insert(start + part.count) }
+          if (singleBreak || trimmed.count < part.count) && tail.starts(with: trimmed) {
+            next.insert(start + trimmed.count)
+          }
+        }
       }
-      if index > 0 {
-        guard let separator = separators.first(where: { gap in
-          remaining.starts(with: gap) && remaining.dropFirst(gap.count).prefix(part.count) == part
-        }) else { throw failure }
-        remaining = remaining.dropFirst(separator.count)
-      }
-      guard remaining.prefix(part.count) == part else { throw failure }
-      remaining = remaining.dropFirst(part.count)
+      guard !next.isEmpty else { throw failure }
+      offsets = next
     }
-    guard remaining.isEmpty || (!noTrailingBreak && remaining == Data([10])) else { throw failure }
+    guard !(noTrailingBreak && result.last == 10),
+      offsets.contains(result.count) || (!noTrailingBreak && result.last == 10 && offsets.contains(result.count - 1))
+    else { throw failure }
     return ["合并内容和顺序"]
   }
 
   private static func decoded(_ data: Data) -> String? {
     guard !data.contains(0), !data.starts(with: "%PDF-".utf8),
           let value = String(data: data, encoding: .utf8) else { return nil }
-    return normalized(value)
+    return normalized(value.hasPrefix("\u{FEFF}") ? String(value.dropFirst()) : value)
   }
 
   private static func normalized(_ text: String) -> String {

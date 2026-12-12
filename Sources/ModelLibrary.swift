@@ -356,9 +356,9 @@ enum ModelLibrary {
         let knownID = isCurrent ? legacyDefaultID(for: role, in: defaults) : nil
         let id = knownID ?? "\(set.lastPathComponent):\(role.rawValue)"
         let active = isCurrent && selected[role] == nil
-        if models[id] != nil && !active { continue }
-        models[id] = LocalModel(
-          id: id, name: catalog[id]?.name ?? "旧版\(role.title)模型 · \(set.lastPathComponent.prefix(8))",
+        let key = models[id] == nil ? id : "\(set.lastPathComponent):\(role.rawValue)"
+        models[key] = LocalModel(
+          id: id, name: catalog[id].map { $0.name + "（旧版）" } ?? "旧版\(role.title)模型 · \(set.lastPathComponent.prefix(8))",
           directory: folder, activeRole: active ? role : nil,
           roleHint: role, storage: storage, removableModel: nil, isCustomCatalogEntry: false)
       }
@@ -542,7 +542,7 @@ enum ModelLibrary {
     } else if local.storage == .legacySet {
       pruneEmptyLegacySet(local.directory.deletingLastPathComponent(), under: sets)
     }
-    try removeSelectionEntries(matchingIDs: [local.id], from: selectionFile)
+    if local.storage == .library { try removeSelectionEntries(matchingIDs: [local.id], from: selectionFile) }
     if deleteFromCatalog, fm.fileExists(atPath: catalogFile.path),
       let data = try? Data(contentsOf: catalogFile),
       var entries = try? JSONDecoder().decode([LibraryModel].self, from: data)
@@ -896,15 +896,21 @@ actor ModelInstaller {
       else { throw VoiceError("仓库根目录需要 config.json 和 MLX safetensors 权重。") }
       try fm.createDirectory(at: parts, withIntermediateDirectories: true)
       let legacy = ModelLocation.active().appendingPathComponent(model.role.rawValue)
-      let ordered = files.sorted(by: {
-        ($0.name == "config.json" ? 0 : 1, $0.name) < ($1.name == "config.json" ? 0 : 1, $1.name)
-      })
+      func priority(_ name: String) -> Int {
+        if name == "config.json" { return 0 }
+        return name.hasSuffix(".safetensors") ? 2 : 1
+      }
+      let ordered = files.sorted { (priority($0.name), $0.name) < (priority($1.name), $1.name) }
       let totalBytes = ordered.reduce(Int64(0)) { $0 + $1.bytes }
       let shardNames = ordered.map(\.name).filter { $0.hasSuffix(".safetensors") }
       let shardCount = shardNames.count
       var completedBytes: Int64 = 0
       for file in ordered {
         try Task.checkCancellation()
+        if file.name == shardNames.first {
+          if model.role == .writer { try ModelProbe.validateWriterTokenizer(in: stage) }
+          else { try SpeechTokenizer.prepare(in: stage) }
+        }
         let destination = stage.appendingPathComponent(file.name)
         let saved = parts.appendingPathComponent(file.digest)
         let old = legacy.appendingPathComponent(file.name)

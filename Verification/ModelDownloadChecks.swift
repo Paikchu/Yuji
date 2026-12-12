@@ -11,6 +11,7 @@ struct VoiceError: LocalizedError {
 final class FixtureConnection: URLProtocol {
   static var payload = Data()
   static var cutoff: Int?
+  static var rangeOffset = 0
   static var acceptsRanges = true
   static var statusCode: Int?
   static var nextStatusCodes: [Int] = []
@@ -55,7 +56,7 @@ final class FixtureConnection: URLProtocol {
       return
     }
     if let range = request.value(forHTTPHeaderField: "Range"), Self.acceptsRanges {
-      let start = Int(range.dropFirst("bytes=".count).split(separator: "-").first!)!
+      let start = Int(range.dropFirst("bytes=".count).split(separator: "-").first!)! + Self.rangeOffset
       let headers = [
         "Accept-Ranges": "bytes", "Content-Range": "bytes \(start)-\(size - 1)/\(size)",
         "Content-Length": "\(size - start)",
@@ -130,6 +131,10 @@ final class FixtureConnection: URLProtocol {
         report: { updates.append($0) }, configuration: config)
     }
 
+    let empty = ResumableDownload(name: "empty", label: "empty", url: url, expected: 0,
+      partial: partial, verify: { try Data(contentsOf: $0).isEmpty }, report: { _ in }, configuration: config)
+    try await empty.start()
+    try require(try Data(contentsOf: partial).isEmpty, "empty file validated locally")
     FixtureConnection.payload = payload
     FixtureConnection.requests = []
     FixtureConnection.cutoff = 1500
@@ -143,6 +148,13 @@ final class FixtureConnection: URLProtocol {
     try require(try Data(contentsOf: partial).count == 1500, "received bytes are persisted")
 
     FixtureConnection.cutoff = nil
+    FixtureConnection.rangeOffset = 20
+    do {
+      try await download().start()
+      fatalError("incorrect range accepted")
+    } catch is VoiceError {}
+    try require(try Data(contentsOf: partial) == payload.prefix(1500), "wrong 206 offset preserves good bytes")
+    FixtureConnection.rangeOffset = 0
     updates = []
     try await download().start()
     try require(

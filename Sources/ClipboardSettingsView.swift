@@ -62,6 +62,7 @@ struct ClipboardCaptureSettingsView: View {
   let onViewHistory: () -> Void
   let onEditShortcut: () -> Void
 
+  @State private var storageBytes: Int64 = 0
   @State private var confirmingClear = false
   @State private var pendingHistoryLimit: Int?
   @State private var confirmingHistoryLimit = false
@@ -114,7 +115,7 @@ struct ClipboardCaptureSettingsView: View {
       Divider()
       HStack(spacing: SettingsStyle.controlGap) {
         let sizeText = ByteCountFormatter.string(
-          fromByteCount: manager.store.totalStorageBytes(), countStyle: .file)
+          fromByteCount: storageBytes, countStyle: .file)
         Text("共 \(manager.store.entries.count) 条 · \(sizeText)").settingsNote()
         Spacer()
         Button("查看历史", action: onViewHistory)
@@ -124,6 +125,10 @@ struct ClipboardCaptureSettingsView: View {
       if let error = manager.store.storageError {
         Text(error).font(SettingsStyle.note).foregroundStyle(.red).settingsRow()
       }
+    }
+    .task(id: manager.store.entries) {
+      let bytes = await manager.store.totalStorageBytes()
+      if !Task.isCancelled { storageBytes = bytes }
     }
     .alert("清空剪贴板历史？", isPresented: $confirmingClear) {
       Button("清空", role: .destructive) { manager.store.clearAll() }

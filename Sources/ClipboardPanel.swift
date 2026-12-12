@@ -29,6 +29,8 @@ private final class ClipboardFloatingPanel: NSPanel {
     super.init()
   }
 
+  deinit { if let keyMonitor { NSEvent.removeMonitor(keyMonitor) } }
+
   func toggle() {
     if isVisible {
       close(restoreFocus: true)
@@ -169,7 +171,7 @@ private final class ClipboardFloatingPanel: NSPanel {
   private func installKeyMonitor() {
     removeKeyMonitor()
     keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
-      guard let self, self.isVisible else { return event }
+      guard let self, self.isVisible, event.window === self.panel else { return event }
       return self.handleKeyDown(event) ? nil : event
     }
   }
@@ -186,12 +188,13 @@ private final class ClipboardFloatingPanel: NSPanel {
     if let editor = panel?.firstResponder as? NSTextView, editor.hasMarkedText() {
       return false
     }
-    let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
+    let flags = event.modifierFlags.intersection([.shift, .control, .command, .option])
+    let character = event.characters(byApplyingModifiers: [])?.lowercased()
     let keyCode = event.keyCode
     let list = filteredEntries()
 
     // Esc
-    if keyCode == 53 {
+    if keyCode == 53 && flags.isEmpty {
       if !state.query.isEmpty {
         state.query = ""
       } else {
@@ -201,17 +204,17 @@ private final class ClipboardFloatingPanel: NSPanel {
     }
 
     // Up / Down or Ctrl+P / Ctrl+N
-    if keyCode == 125 || (keyCode == 45 && flags == .control) {
+    if (keyCode == 125 && flags.isEmpty) || (character == "n" && flags == .control) {
       moveSelection(delta: 1)
       return true
     }
-    if keyCode == 126 || (keyCode == 35 && flags == .control) {
+    if (keyCode == 126 && flags.isEmpty) || (character == "p" && flags == .control) {
       moveSelection(delta: -1)
       return true
     }
 
     // Enter / Return
-    if keyCode == 36 || keyCode == 76 {
+    if (keyCode == 36 || keyCode == 76), flags.isEmpty || flags == .shift || flags == .option {
       guard let entry = selectedEntry(in: list) else { return true }
       if flags.contains(.shift) {
         copy(entry, asPlainText: false)
@@ -224,13 +227,13 @@ private final class ClipboardFloatingPanel: NSPanel {
     // Cmd shortcuts
     if flags.contains(.command) && !flags.contains(.control) {
       // Cmd+1..9
-      let numberKeys: [UInt16] = [18, 19, 20, 21, 23, 22, 26, 28, 25]
-      if !flags.contains(.option), let idx = numberKeys.firstIndex(of: keyCode), idx < list.count {
-        paste(list[idx], asPlainText: false)
+      if flags == .command, let character, let number = Int(character),
+        (1...9).contains(number), number <= list.count {
+        paste(list[number - 1], asPlainText: false)
         return true
       }
       // Cmd+C
-      if keyCode == 8 {
+      if character == "c", !flags.contains(.shift) {
         if let tv = panel?.firstResponder as? NSTextView, tv.selectedRange().length > 0 {
           return false
         }
@@ -478,6 +481,7 @@ struct ClipboardEntryDetailView: View {
   @ObservedObject var manager: ClipboardManager
   let entry: ClipboardEntry
   @State private var showFormats = false
+  @State private var preview = ClipboardStore.Preview()
 
   var body: some View {
     VStack(alignment: .leading, spacing: SettingsStyle.sectionGap) {
@@ -496,6 +500,12 @@ struct ClipboardEntryDetailView: View {
         Button("删除", role: .destructive) { manager.store.delete(entry.id) }
           .help("删除此条记录")
       }
+    }
+    .task(id: entry) {
+      preview = ClipboardStore.Preview()
+      do { try await Task.sleep(for: .milliseconds(60)) } catch { return }
+      let loaded = await manager.store.preview(for: entry)
+      if !Task.isCancelled { preview = loaded }
     }
   }
 
@@ -521,7 +531,7 @@ struct ClipboardEntryDetailView: View {
   }
 
   private var formatDetails: some View {
-    let reps = manager.store.representationInfos(for: entry.id)
+    let reps = preview.formats
     return DisclosureGroup(isExpanded: $showFormats) {
       ScrollView {
         VStack(alignment: .leading, spacing: 6) {
@@ -549,7 +559,7 @@ struct ClipboardEntryDetailView: View {
   }
 
   @ViewBuilder private var contentPreview: some View {
-    if entry.contentKind == .image, let image = manager.store.loadPreviewImage(for: entry.id) {
+    if entry.contentKind == .image, let image = preview.image {
       ScrollView([.horizontal, .vertical]) {
         Image(nsImage: image)
           .resizable().scaledToFit()
@@ -557,7 +567,7 @@ struct ClipboardEntryDetailView: View {
           .clipShape(RoundedRectangle(cornerRadius: 6))
       }
     } else if entry.contentKind == .file {
-      let urls = manager.store.loadFileURLs(for: entry.id)
+      let urls = preview.urls
       ScrollView {
         VStack(alignment: .leading, spacing: SettingsStyle.controlGap) {
           ForEach(urls, id: \.self) { url in
@@ -576,7 +586,7 @@ struct ClipboardEntryDetailView: View {
           }
         }
       }
-    } else if entry.contentKind == .richText, let attr = manager.store.loadRTFPreview(for: entry.id) {
+    } else if entry.contentKind == .richText, let attr = preview.richText {
       SafeAttributedPreview(attributedString: attr)
     } else {
       ScrollView {

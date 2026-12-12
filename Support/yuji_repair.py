@@ -52,7 +52,8 @@ def repair(source, tree):
                     return source
                 if (isinstance(node, ast.ImportFrom) and node.module == "yuji_progress"
                         and not node.level and not item.asname and item.name in ("progress", "track")):
-                    progress_imports.add(item.name)
+                    if node in tree.body:
+                        progress_imports.add(item.name)
                 else:
                     bindings.add(item.asname or item.name.split(".")[0])
         elif isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
@@ -67,7 +68,7 @@ def repair(source, tree):
             used.add(node.value.id)
 
     changed = False
-    helpers = progress_imports - bindings
+    helpers = {"progress", "track"} - bindings
     called = set()
     for node in ast.walk(tree):
         # A blanket rejection hides the error that the next attempt needs. Preserve specific

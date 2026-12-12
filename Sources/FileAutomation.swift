@@ -28,7 +28,7 @@ enum FileScriptLoop {
 
   /// Bound the caller's wait even if an inference backend does not cooperate with cancellation.
   /// The worker may validate copies, but it cannot publish files.
-  static func prepare(instruction: String, many: Bool, timeout: Duration = timeLimit,
+  static func prepare(instruction: String, many: Bool, inputTypes: String = "", timeout: Duration = timeLimit,
     attempt: @escaping Attempt = { _, _ in }, generate: @escaping Generate,
     trial: @escaping @Sendable (PythonScript) async throws -> AuditedFile? = { _ in nil }
   ) async throws -> Verified {
@@ -37,7 +37,7 @@ enum FileScriptLoop {
     let (stream, continuation) = AsyncStream<Result<Verified, Error>>.makeStream(bufferingPolicy: .bufferingOldest(1))
     let worker = Task {
       do {
-        let value = try await verify(instruction: instruction, many: many, attempt: attempt,
+        let value = try await verify(instruction: instruction, many: many, inputTypes: inputTypes, attempt: attempt,
                                      generate: generate, trial: trial)
         continuation.yield(.success(value))
       } catch { continuation.yield(.failure(error)) }
@@ -54,7 +54,7 @@ enum FileScriptLoop {
     throw CancellationError()
   }
 
-  private static func verify(instruction: String, many: Bool, attempt: Attempt, generate: Generate,
+  private static func verify(instruction: String, many: Bool, inputTypes: String, attempt: Attempt, generate: Generate,
     trial: @Sendable (PythonScript) async throws -> AuditedFile?
   ) async throws -> Verified {
     var feedback = ""
@@ -72,7 +72,7 @@ enum FileScriptLoop {
       var code = draft
       var stage = "source validation"
       do {
-        let candidate = try PythonScript(draft, instruction: instruction)
+        let candidate = try PythonScript(draft, instruction: instruction, inputTypes: inputTypes)
         guard candidate.combinesFiles == many else {
           throw VoiceError(many ? "合并文件需要 def process_many(files)" : "逐个处理需要 def process(data)")
         }
@@ -91,6 +91,7 @@ enum FileScriptLoop {
       catch let issue as ScriptPackageIssue { throw issue }
       catch {
         try Task.checkCancellation()
+        if stage == "real input and output audit", error is VoiceError { throw error }
         // System I/O errors may include a private path and cannot be fixed by rewriting Python.
         guard error is VoiceError || error is FileAuditFailure || error is ScriptDiagnostic else { throw error }
         let issue = error.localizedDescription
@@ -201,7 +202,7 @@ enum FileBatch {
     do {
       if tasks > 1 {
         let verified = try await FileScriptLoop.prepare(instruction: instruction, many: false,
-          attempt: attempt, generate: generate)
+          inputTypes: inputTypes(files), attempt: attempt, generate: generate)
         result.program = verified.script
         result.repairedAudit = verified.repairedAudit
         result.repairedDraft = verified.repairedDraft
@@ -222,7 +223,7 @@ enum FileBatch {
             } else {
               // Keep the exact audited bytes within the original generation budget. Never execute twice to save.
               let verified = try await FileScriptLoop.prepare(instruction: instruction, many: many,
-                attempt: attempt, generate: generate) { script in
+                inputTypes: inputTypes(files), attempt: attempt, generate: generate) { script in
                 await begin(input, 1, 1)
                 return try await transform(script, copy: copy, files: files, progress: progress)
               }

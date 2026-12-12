@@ -23,6 +23,12 @@ enum DraftDelivery {
       let id = UUID()
       var cancellations = 0
       voice.show(.listening(.dictate))
+      voice.hide()
+      voice.showNotice("麦克风不可用", style: .failure)
+      try! await Task.sleep(for: .milliseconds(200))
+      precondition(voice.panel.isVisible && voice.panel.alphaValue == 1)
+      print("PASS immediate notice survives interrupted fade")
+      voice.show(.listening(.dictate))
       try! await Task.sleep(for: .milliseconds(280))
       if let source = voice.fileHandoff {
         precondition(source.size == NSSize(width: 108, height: 28))

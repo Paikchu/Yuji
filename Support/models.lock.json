@@ -13,7 +13,7 @@
       "tokenizer_config.json": "4942d005604266809309cabc9f4e9cb89ce855d59b14681fdc0e1cc62ea26c4c",
       "vocab.json": "ca10d7e9fb3ed18575dd1e277a2579c16d108e32f27439684afa0e10b1440910"
     },
-    "tokenizer_semantic_sha256": "d1148f85fa807f07db1960a37655ab72f2f46b849667bbab2e8bde504ac52c01"
+    "tokenizer_semantic_sha256": "22b34777493b8c11b0de54f88ca4077f0de851a1a04c67ba2242dc5deee20fb1"
   },
   "Writer": {
     "repository": "mlx-community/Qwen3-4B-Instruct-2507-4bit",

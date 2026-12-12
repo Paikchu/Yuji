@@ -73,6 +73,7 @@ import SwiftUI
 
   // Temporary presentation only. The underlying file may still advance while the toast is visible.
   func packageDownload(name: String, fraction: Double?) {
+    if running == nil, case .finished(.cancelled) = state.phase, panel.isVisible { return }
     let first = state.download == nil
     let changed = state.download?.name != name
     let value = fraction.flatMap { $0.isFinite && (0...1).contains($0) ? $0 : nil }
@@ -176,8 +177,9 @@ struct FileProgress {
     switch stage {
     case .reported(let fraction) where fraction.isFinite && fraction > (reported ?? 0) && fraction <= 1:
       reported = fraction
-    case .saving where reported != nil:
-      reported = 1
+    case .saving where auditing || reported != nil:
+      auditing = false
+      if reported != nil { reported = 1 }
     default: return false
     }
     return true

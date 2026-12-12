@@ -32,6 +32,25 @@ struct VoiceError: LocalizedError {
     precondition(OfficeDocument.prompt(for: plain, many: false, inputTypes: "txt") == nil)
     print("PASS Office aliases, format conflicts and plain text routing")
 
+    let mixed = OfficeDocument.prompt(for: plain, many: true, inputTypes: "docx, txt")
+    precondition(mixed?.contains("docx.Document") == true)
+    let readXLS = try PythonScript("""
+      # output: txt
+      import xlrd
+      def process(data):
+          sheet = xlrd.open_workbook(file_contents=data).sheet_by_index(0)
+          return sheet.cell_value(0, 0).encode()
+      """, instruction: "提取文字", inputTypes: "xls")
+    try await readXLS.preflight()
+    let readDocs = try PythonScript("""
+      # output: txt
+      import io, docx
+      def process_many(files):
+          return ' '.join(docx.Document(io.BytesIO(data)).paragraphs[0].text for data in files).encode()
+      """, instruction: "按顺序合并成 TXT", inputTypes: "docx")
+    try await readDocs.preflight()
+    print("PASS XLS and ordered DOCX binary preflight")
+
     let conversion = try PythonScript("""
       # output: xlsx
       from yuji_progress import track
@@ -104,6 +123,19 @@ struct VoiceError: LocalizedError {
       try await OfficeDocument.validate(workbook, as: .docx)
       fatalError("Wrong Office type accepted")
     } catch is VoiceError {}
+    let external = try await PythonSandbox.run("""
+      import io, zipfile
+      def process(data):
+          out = io.BytesIO(data)
+          with zipfile.ZipFile(out, 'a') as book:
+              book.writestr('xl/_rels/test.RELS', b'<Relationships><Relationship TargetMode="External"/></Relationships>')
+          return out.getvalue()
+      """, input: workbook)
+    do {
+      try await OfficeDocument.validate(external, as: .xlsx)
+      fatalError("Uppercase external relationship accepted")
+    } catch is VoiceError {}
+    print("PASS uppercase Office relationship rejected")
     let active = try await PythonSandbox.run("""
       import io, zipfile
       def process(data):

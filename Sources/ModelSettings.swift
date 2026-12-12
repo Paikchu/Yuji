@@ -12,6 +12,7 @@ import SwiftUI
   @Published private(set) var progress: Double?
   enum Operation { case preparing, removing }
   @Published private(set) var operation: Operation?
+  private var progressID: UUID?
   var running: Bool { operation != nil }
 
   private(set) var activeIDs: [ModelRole: String] = [:]
@@ -164,7 +165,11 @@ import SwiftUI
           progress = nil
           while true {
             do {
+              let id = UUID()
+              progressID = id
+              defer { progressID = nil }
               try await installer.install(model) { text, fraction in
+                guard self.progressID == id else { return }
                 self.operationMessage = text
                 self.progress = fraction
               }
@@ -271,11 +276,11 @@ import SwiftUI
     }
     operation = .removing
     operationMessage = "正在清除所有已下载模型…"
-    let models = entries
     job = Task {
       await owner.prepareForModelRemoval()
       let result: String
       do {
+        let models = try ModelLibrary.entries()
         let freed = try ModelLibrary.clearDownloadedModels(models)
         let freedText = freed > 0
           ? "，共释放 \(ByteCountFormatter.string(fromByteCount: freed, countStyle: .file))"
@@ -294,7 +299,7 @@ import SwiftUI
     }
   }
 
-  func cancel() { job?.cancel() }
+  func cancel() { progressID = nil; job?.cancel() }
 }
 
 struct ModelSettingsView: View {
@@ -599,7 +604,7 @@ struct ModelSettingsView: View {
             .disabled(settings.running || selectedModels.count != ModelRole.allCases.count)
         }
       }
-      if let value = settings.progress {
+      if settings.running, let value = settings.progress {
         HStack {
           ProgressView(value: value)
           Text(value, format: .percent.precision(.fractionLength(0)))
@@ -650,8 +655,8 @@ struct ModelSettingsView: View {
         if settings.localModels.isEmpty {
           Text("还没有安装模型").settingsNote().settingsRow()
         } else {
-          ForEach(settings.localModels) { local in
-            if local.id != settings.localModels.first?.id { Divider() }
+          ForEach(settings.localModels, id: \.directory) { local in
+            if local.directory != settings.localModels.first?.directory { Divider() }
             HStack(spacing: SettingsStyle.controlGap) {
               Text(local.name).lineLimit(1).truncationMode(.middle).help(local.name)
               if local.storage == .legacySet {

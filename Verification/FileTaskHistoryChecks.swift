@@ -28,6 +28,9 @@ struct VoiceError: Error {
     sqlite3_close(db)
 
     let lex = Lexicon(at: url)
+    let manual = Term(id: 42, word: "Yuji", heard: "雨季", app: "mail", cues: [], count: 2, manual: true)
+    let vocabulary = Vocabulary(terms: [manual], styles: [])
+    precondition(vocabulary.hints(app: "notes", text: "无关内容", includeManual: true) == "Preferred spelling: Yuji")
     let request = "把这些文件合并成一个文本"
     let summary = "已保存 1 个结果，1 个文件处理失败"
     let audit = "已检查 1 份结果的格式和可读性。\n还核对了合并内容和顺序。"

@@ -16,6 +16,9 @@ enum OfficeDocument {
     }
     let body: String
     switch input {
+    case "xls":
+      // Minimal BIFF2 worksheet with one LABEL record, readable by xlrd.
+      return Data([0x09,0,4,0,2,0,0x10,0, 4,0,12,0,0,0,0,0,0,0,0,4,65,66,67,68, 10,0,0,0])
     case "xlsx":
       body = """
         import xlsxwriter
@@ -149,12 +152,13 @@ enum OfficeDocument {
                       if any(token in value for token in ['macroenabled', 'vbaproject', 'activex', 'oleobject']):
                           return b'bad'
                   for e in entries:
-                      if e.filename.endswith('.rels'):
+                      path = e.filename.casefold()
+                      if path.endswith('.rels'):
                           links = XML.fromstring(archive.read(e), forbid_dtd=True)
                           if any(link.get('TargetMode', '').casefold() == 'external' for link in links):
                               return b'bad'
                       # openpyxl's streaming reader omits charts and pictures.
-                      if kind == 'xlsx' and e.filename.startswith('xl/drawings/') and e.filename.endswith('.xml'):
+                      if kind == 'xlsx' and path.startswith('xl/drawings/') and path.endswith('.xml'):
                           content |= has_content(XML.fromstring(archive.read(e), forbid_dtd=True))
               stream = io.BytesIO(data)
               if kind == 'xlsx':
@@ -214,9 +218,9 @@ extension OfficeDocument {
   /// Keep the short text and image prompts unchanged unless the request actually involves Office.
   static func prompt(for requirements: FileRequirements, many: Bool, inputTypes: String) -> String? {
     let knownInputs = inputTypes.components(separatedBy: ", ")
-    let source = requirements.inputFormat ?? (knownInputs.count == 1 ? knownInputs.first : nil)
+    let sources = inputTypes.isEmpty ? [requirements.inputFormat ?? ""] : knownInputs
     let output = requirements.format
-    let officeInput = ["xls", "xlsx", "docx", "pptx"].contains(source ?? "")
+    let officeInput = sources.contains { ["xls", "xlsx", "docx", "pptx"].contains($0) }
     guard officeInput || output.map(isOffice) == true else { return nil }
     let target = output?.rawValue ?? "EXT"
     var prompt = """
@@ -228,22 +232,27 @@ extension OfficeDocument {
       Use import io and in-memory streams only. Return bytes. Never create paths, external links,
       macros, shell commands or downloads. No comments after the first line. Do not catch exceptions.
       """
-    switch source {
-    case "xlsx":
-      prompt += "\nRead XLSX with openpyxl.load_workbook(io.BytesIO(data), read_only=True, data_only=True). Use sheet.iter_rows(values_only=True)."
-    case "xls":
-      prompt += "\nRead legacy XLS with xlrd.open_workbook(file_contents=data) and sheet.row_values(i)."
-    case "docx":
-      prompt += "\nRead DOCX with docx.Document(io.BytesIO(data)). Use p.text for p in doc.paragraphs."
-    case "pptx":
-      prompt += "\nRead PPTX with pptx.Presentation(io.BytesIO(data)). Iterate slides and shapes where shape.has_text_frame."
-    case "csv":
-      prompt += "\nRead CSV with csv.reader(io.StringIO(data.decode('utf-8-sig'), newline='')). Preserve quoted fields."
-    case "json": prompt += "\nParse JSON with json.loads(data.decode('utf-8-sig'))."
-    case "pdf": prompt += "\nUse pypdf.PdfReader(io.BytesIO(data)). Read page.extract_text() or ''."
-    case "jpg", "jpeg", "png", "webp", "heic", "heif": prompt += "\nPass each image as io.BytesIO(data)."
-    default:
-      if !officeInput { prompt += "\nFor text input read data.decode('utf-8-sig').splitlines()." }
+    if sources.count > 1 {
+      prompt += "\nDetect each format from bytes. Inspect ZIP member names for Office types."
+    }
+    for source in sources {
+      switch source {
+      case "xlsx":
+        prompt += "\nRead XLSX with openpyxl.load_workbook(io.BytesIO(data), read_only=True, data_only=True). Use sheet.iter_rows(values_only=True)."
+      case "xls":
+        prompt += "\nRead legacy XLS with xlrd.open_workbook(file_contents=data) and sheet.row_values(i)."
+      case "docx":
+        prompt += "\nRead DOCX with docx.Document(io.BytesIO(data)). Use p.text for p in doc.paragraphs."
+      case "pptx":
+        prompt += "\nRead PPTX with pptx.Presentation(io.BytesIO(data)). Iterate slides and shapes where shape.has_text_frame."
+      case "csv":
+        prompt += "\nRead CSV with csv.reader(io.StringIO(data.decode('utf-8-sig'), newline='')). Preserve quoted fields."
+      case "json": prompt += "\nParse JSON with json.loads(data.decode('utf-8-sig'))."
+      case "pdf": prompt += "\nUse pypdf.PdfReader(io.BytesIO(data)). Read page.extract_text() or ''."
+      case "jpg", "jpeg", "png", "webp", "heic", "heif": prompt += "\nPass each image as io.BytesIO(data)."
+      default:
+        if !officeInput || sources.count > 1 { prompt += "\nFor text input read data.decode('utf-8-sig').splitlines()." }
+      }
     }
     switch output {
     case .xlsx:

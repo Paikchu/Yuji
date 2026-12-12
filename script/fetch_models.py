@@ -45,7 +45,7 @@ def fetch(model, folder, name, expected, verify):
 def speech_tokenizer(folder):
     config = json.loads((folder / "tokenizer_config.json").read_text())
     vocab = json.loads((folder / "vocab.json").read_text())
-    merges = [s for s in (folder / "merges.txt").read_text().splitlines() if s and not s.startswith("#")]
+    merges = [s for s in (folder / "merges.txt").read_text().splitlines() if s and not s.startswith("#version: ")]
     added = [dict(id=int(index), **token) for index, token in
              sorted(config["added_tokens_decoder"].items(), key=lambda item: int(item[0]))]
     template = json.loads((ROOT / "Support/SpeechBPETemplate.json").read_text())

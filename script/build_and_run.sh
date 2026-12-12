@@ -8,14 +8,18 @@ mkdir -p "$WORK" "$OUTPUT"
 if [[ "${YUJI_USE_CHECKED_PROJECT:-0}" != 1 ]]; then xcodegen generate; fi
 xcodebuild -project Yuji.xcodeproj -scheme Yuji -configuration Release -destination 'platform=macOS,arch=arm64' -derivedDataPath "$WORK/build" -clonedSourcePackagesDirPath "$WORK/packages" -onlyUsePackageVersionsFromResolvedFile -jobs "${YUJI_BUILD_JOBS:-6}" build
 APP="$OUTPUT/语记.app"
-mkdir -p "$APP"
+rm -rf "$APP"
 ditto "$WORK/build/Build/Products/Release/Yuji.app" "$APP"
+if [[ -z "${YUJI_RELEASE_VERSION:-}" ]]; then
+  latest="$(git tag --merged HEAD --sort=-version:refname --list 'v[0-9]*' 2>/dev/null | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | head -n 1 || true)"
+  YUJI_RELEASE_VERSION="${latest#v}"
+fi
 if [[ -n "${YUJI_RELEASE_VERSION:-}" ]]; then
   /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $YUJI_RELEASE_VERSION" "$APP/Contents/Info.plist"
   /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $YUJI_RELEASE_VERSION" "$APP/Contents/Info.plist"
 fi
 RES="$APP/Contents/Resources"
-# ditto merges into previous build outputs, including the old bundled weights.
+# Exclude obsolete resources even when Xcode reused its build directory.
 rm -rf "$RES/Models"
 rm -f "$RES/DictationRouter.json"
 mkdir -p "$RES/Licenses"

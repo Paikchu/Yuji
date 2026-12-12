@@ -272,7 +272,7 @@ enum VoiceTaskCheck {
     let fixture = try JSONDecoder().decode(Fixture.self, from: data)
     let writer = Writer()
     let speech = SpeechEngine()
-    _ = try await writer.container()
+    try await writer.warm()
     var failures = 0
     for scenario in fixture.cases {
       let file = scenario.finderFile == true || scenario.expectedFormat != nil
@@ -369,6 +369,12 @@ enum PipelineCheck {
   }
 
   static func run() async throws {
+    let window = hanningWindow(size: 400)
+    for length in [0, 1, 27, 81, 133, 160, 200, 201] {
+      let frames = stft(audio: MLXArray.zeros([length]), window: window, nFft: 400, hopLength: 160)
+      eval(frames)
+      try check(frames.shape == [1 + length / 160, 201], "Invalid short audio spectrum")
+    }
     let verbatim = [
       "那你平时怎么跟local交流啊？",
       "Please calculate the sum of 0.7 and 0.8 and round the result to one decimal place.",
@@ -709,7 +715,14 @@ enum PipelineCheck {
     try check(found.map(\.activeRole) == [.speech, .writer, nil], "Wrong active models in mixed storage")
     try check(found.compactMap(\.removableModel) == [large], "Legacy sets must not use library removal")
     try seed(library.appendingPathComponent(small.id))
-    try check(scan().count == 3, "Two copies of one model should share a row")
+    let copies = scan().filter { $0.id == small.id }
+    try check(copies.count == 2 && Set(copies.map(\.directory)).count == 2,
+      "Both physical copies must be visible")
+    let activeLegacy = ModelLibrary.localModels(entries: defaults, defaults: defaults, selected: [:],
+      library: library, sets: sets, activeSet: current).filter { $0.id == small.id }
+    try check(activeLegacy.count == 2 && activeLegacy.contains { $0.storage == .legacySet && $0.isActive }
+      && activeLegacy.contains { $0.storage == .library && !$0.isActive && $0.canRemove },
+      "An active legacy set must not hide the removable library copy")
     try fm.removeItem(at: current.appendingPathComponent("Writer/tokenizer.json"))
     try check(!scan().contains { $0.id == writer.id }, "Incomplete models must not appear installed")
   }

@@ -25,7 +25,10 @@ struct PythonScript: Sendable {
   private let checkOrderedText: Bool
   private let checkPDFPages: Bool
 
-  init(_ source: String, instruction: String) throws {
+  private let inputTypes: String
+
+  init(_ source: String, instruction: String, inputTypes: String = "") throws {
+    self.inputTypes = inputTypes
     var lines = source.trimmingCharacters(in: .whitespacesAndNewlines)
       .replacingOccurrences(of: "\r\n", with: "\n").components(separatedBy: "\n")
     if lines.count > 2, ["```python", "```py", "```"].contains(lines.first?.lowercased()),
@@ -50,7 +53,14 @@ struct PythonScript: Sendable {
     self.format = format
     self.instruction = instruction
     code = lines.joined(separator: "\n")
-    requirements = try FileRequirements(instruction)
+    var constraints = try FileRequirements(instruction)
+    if !inputTypes.isEmpty {
+      constraints.inputFormat = inputTypes.contains(",") ? nil : inputTypes
+      constraints.textInput = inputTypes.components(separatedBy: ", ").allSatisfy {
+        ["txt", "md", "json", "csv"].contains($0)
+      }
+    }
+    requirements = constraints
     try requirements.verifyFormat(format)
   }
 
@@ -65,19 +75,51 @@ struct PythonScript: Sendable {
                         additionalCount: 2, load: { index, _ in samples[index + 1] })
       return
     }
+    if inputTypes.contains(", ") {
+      var samples: [Data] = []
+      for type in inputTypes.components(separatedBy: ", ") {
+        var source = requirements
+        source.inputFormat = type
+        if let sample = try await OfficeDocument.fixture(for: source, code: code) {
+          samples.append(sample)
+        } else {
+          switch type {
+          case "pdf": samples.append(try Self.testPDF())
+          case "json": samples.append(Data(#"[{"name":"Alice","value":12}]"#.utf8))
+          case "txt", "md", "csv": samples.append(Data("name,value\nAlice,12\n".utf8))
+          default: samples.append(try Self.testImage(width: 48))
+          }
+        }
+      }
+      if combinesFiles {
+        _ = try await run(on: samples[0], sample: true, requireProgress: requireProgress,
+          additionalCount: samples.count - 1, load: { index, _ in samples[index + 1] })
+      } else {
+        for sample in samples { try await test(sample, requireProgress: requireProgress) }
+      }
+      return
+    }
     if let sample = try await OfficeDocument.fixture(for: requirements, code: code) {
       try await test(sample, requireProgress: requireProgress)
       return
     }
-    if requirements.inputFormat == "pdf" || (code.contains("pypdf") && !code.contains("Image.open")) {
+    if requirements.inputFormat == "pdf" || (requirements.inputFormat == nil && code.contains("pypdf") && !code.contains("Image.open")) {
       try await test(Self.testPDF(), requireProgress: requireProgress)
     } else if code.contains("import qrcode") || code.contains("from qrcode") {
       try await test(Data("https://example.com".utf8), requireProgress: requireProgress)
     } else if !requirements.textInput && (format.imageType != nil || format == .pdf ||
-      ["png", "jpg", "webp", "heic", "heif"].contains(requirements.inputFormat ?? "")) {
+      ["png", "jpg", "jpeg", "webp", "heic", "heif"].contains(requirements.inputFormat ?? "")) {
       // An explicit fixed size may legitimately be impossible on a large noisy input.
       let dimensions = requirements.keepDimensions || requirements.width != nil || requirements.height != nil
-      for width in dimensions || requirements.byteLimit == nil ? [48] : [48, 1800] {
+      var size = 48
+      if requirements.shrinkOnly {
+        let exactWidth = requirements.widthIsMaximum ? 0 : requirements.width ?? 0
+        let exactHeight = requirements.heightIsMaximum ? 0 : requirements.height ?? 0
+        size = max(size, exactWidth, (exactHeight * 3 + 1) / 2)
+        // Avoid allocating oversized synthetic images. The real copy is still audited.
+        if size > 4096 { return }
+      }
+      for width in dimensions || requirements.byteLimit == nil ? [size] : [48, 1800] {
         try await test(Self.testImage(width: width), requireProgress: requireProgress)
       }
     } else if requirements.inputFormat == nil || requirements.textInput {
@@ -124,7 +166,8 @@ struct PythonScript: Sendable {
   }
 
   private func test(_ sample: Data, requireProgress: Bool) async throws {
-    if checkOrderedText, requirements.inputFormat == nil || requirements.inputFormat == "txt" || requirements.inputFormat == "md" {
+    if checkOrderedText, String(data: sample, encoding: .utf8) != nil, !sample.starts(with: "%PDF-".utf8),
+      requirements.inputFormat == nil || requirements.inputFormat == "txt" || requirements.inputFormat == "md" {
       let output = try await run(on: Data("YujiAlpha71".utf8), sample: true, requireProgress: requireProgress,
         additionalCount: 1, load: { _, _ in Data("YujiBeta92".utf8) }).data
       let text = String(decoding: output, as: UTF8.self).lowercased()
@@ -165,7 +208,7 @@ struct PythonScript: Sendable {
 
   func repairingDraft() async throws -> PythonScript {
     let fixed = try await PythonSandbox.repair(code)
-    return fixed == code ? self : try PythonScript(fixed, instruction: instruction)
+    return fixed == code ? self : try PythonScript(fixed, instruction: instruction, inputTypes: inputTypes)
   }
 
   func execute(on copy: Data, requireProgress: Bool = false, additionalCount: Int = 0,
@@ -190,7 +233,7 @@ struct PythonScript: Sendable {
     }
     var payload = Data()
     var textRanges: [Range<Int>] = []
-    var expectedPages = 0
+    var expectedPages: Int? = 0
     var stack = combinesFiles && requirements.verticalStack ? ImageResultAudit.VerticalStack() : nil
     if combinesFiles {
       guard additionalCount > 0 else { throw VoiceError("合并操作需要选择至少两个文件") }
@@ -201,8 +244,10 @@ struct PythonScript: Sendable {
         let bytes = index == 0 ? copy : try load(index - 1, limit - payload.count)
         let image = try index == 0 ? source : ImageInfo(bytes)
         try stack?.append(image)
-        if checkPDFPages {
-          expectedPages += try image == nil ? Self.pdfPages(bytes) : 1
+        if checkPDFPages, let count = expectedPages {
+          if image != nil { expectedPages = count + 1 }
+          else if bytes.starts(with: "%PDF-".utf8) { expectedPages = count + (try Self.pdfPages(bytes)) }
+          else { expectedPages = nil }
         }
         let part = try normalized(bytes, image)
         guard part.count <= limit - payload.count - 4 else { throw VoiceError("合并的文件合计不能超过 100 MB") }
@@ -234,7 +279,7 @@ struct PythonScript: Sendable {
   }
 
   private func audit(_ data: Data, copy: Data, source: ImageInfo?, sample: Bool,
-    expectedPages: Int, stack: ImageResultAudit.VerticalStack?, textInputs: [Data.SubSequence]
+    expectedPages: Int?, stack: ImageResultAudit.VerticalStack?, textInputs: [Data.SubSequence]
   ) async throws -> AuditedFile {
     var checks: [String] = []
     if data.isEmpty {
@@ -250,7 +295,7 @@ struct PythonScript: Sendable {
                                                   input: sample || combinesFiles ? nil : copy)
     } else if format == .pdf {
       let pages = try Self.pdfPages(data)
-      if checkPDFPages {
+      if checkPDFPages, let expectedPages {
         guard pages == expectedPages else { throw FileAuditFailure("合并后的 PDF 页数不符，未保存文件") }
         checks.append("合并前后总页数")
       }

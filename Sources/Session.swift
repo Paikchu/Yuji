@@ -131,7 +131,8 @@ private enum CapturePurpose {
       case .changed: .warning
       case .failed: .failure
       }
-      self?.overlay.showNotice(message, style: style)
+      guard let self, active == nil, working == nil else { return }
+      overlay.showNotice(message, style: style)
     }
     clipboard.startMonitoring()
     keys.toggle = { [weak self] action in self?.trigger(action) }
@@ -178,7 +179,7 @@ private enum CapturePurpose {
     }
     Task {
       await Task.yield()
-      warm()
+      if !busy { warm() }
     }
   }
   func menuNeedsUpdate(_ menu: NSMenu) {
@@ -224,6 +225,7 @@ private enum CapturePurpose {
   }
   func checkPermissions() {
     let trusted = AXIsProcessTrusted()
+    if !trusted { keys.uninstall() }
     let keyStatus = trusted && keys.install()
     keysInstalled = keyStatus
     if traceControls && keyStatus != permissionsReady {
@@ -282,7 +284,10 @@ private enum CapturePurpose {
       if !Task.isCancelled && warmWriter {
         try? await writer.warm()
       }
-      if !Task.isCancelled { scheduleIdle() }
+      if !Task.isCancelled {
+        warmTask = nil
+        if active == nil && working == nil { scheduleIdle() }
+      }
     }
   }
   private func scheduleIdle() {
@@ -292,13 +297,13 @@ private enum CapturePurpose {
     let profile = MemoryProfile.shared
     writerSleepJob = Timer.scheduledTimer(withTimeInterval: profile.writerIdleSeconds, repeats: false) { [weak self] _ in
       MainActor.assumeIsolated {
-        guard let self, !self.busy else { return }
+        guard let self, !self.busy, self.warmTask == nil else { return }
         Task { await self.writer.releaseModels() }
       }
     }
     speechSleepJob = Timer.scheduledTimer(withTimeInterval: profile.speechIdleSeconds, repeats: false) { [weak self] _ in
       MainActor.assumeIsolated {
-        guard let self, !self.busy else { return }
+        guard let self, !self.busy, self.warmTask == nil else { return }
         Task { await self.speech.releaseModels() }
       }
     }
@@ -384,7 +389,7 @@ private enum CapturePurpose {
       if let selection {
         startCapture(.rewrite(selection), in: origin)
       } else {
-        let target = caret?.range?.length == 0 ? caret : nil
+        let target = caret?.isEditable == true && caret?.range?.length == 0 ? caret : nil
         startCapture(.compose(caret: target, clipboardVersion: NSPasteboard.general.changeCount), in: origin)
       }
     }
@@ -440,14 +445,7 @@ private enum CapturePurpose {
     if case .voice = purpose {
       s.recognitionContext = EditTarget.capture(in: origin)?.precedingText ?? ""
     }
-    warmTask?.cancel()
-    let warmWriter = shouldEagerWarmWriter
-    warmTask = Task {
-      try? await speech.warm()
-      if !Task.isCancelled && warmWriter {
-        try? await writer.warm()
-      }
-    }
+    warm()
     meter = Timer(timeInterval: 0.1, repeats: true) { [weak self, weak s] _ in
       MainActor.assumeIsolated {
         guard let self, let s else { return }
@@ -498,6 +496,9 @@ private enum CapturePurpose {
       switch s.purpose {
       case .files(let files):
         guard try await self.writer.isFileOperation(sourceText) else {
+          if Writer.needsLanguageModel(sourceText) {
+            throw VoiceError("翻译或改写请先选中文字，再按语音任务快捷键")
+          }
           throw VoiceError("未执行文件操作，请直接说出处理要求")
         }
         try Task.checkCancellation()
@@ -530,15 +531,7 @@ private enum CapturePurpose {
       catch {
         guard working == id else { return }
         working = nil
-        if filePanel.running == id {
-          if let empty = error as? EmptyFileResult {
-            filePanel.finish(id, .empty(empty.localizedDescription))
-          } else {
-            filePanel.finish(id, error is CancellationError ? .cancelled : .failed(error.localizedDescription))
-          }
-        } else {
-          overlay.showNotice(error.localizedDescription, style: .failure)
-        }
+        overlay.showNotice(error.localizedDescription, style: .failure)
         scheduleIdle()
       }
     }
@@ -558,7 +551,7 @@ private enum CapturePurpose {
       self?.cancel()
     }
     overlay.hide()
-    render(id) {
+    renderTask = Task {
       let writer = self.writer
       let many = FileScriptLoop.combines(instruction)
       let inputTypes = FileBatch.inputTypes(files)
@@ -637,6 +630,7 @@ private enum CapturePurpose {
 
   private func cancelCapture() {
     warmTask?.cancel()
+    warmTask = nil
     active?.cancel()
     finishingCapture?.cancel()
     if active != nil || finishingCapture != nil { mic.end() }
@@ -647,12 +641,6 @@ private enum CapturePurpose {
   func cancel() {
     if let id = working, filePanel.running == id {
       renderTask?.cancel()
-      if finishingCapture?.id == id {
-        cancelCapture()
-        working = nil
-        filePanel.finish(id, .cancelled)
-        scheduleIdle()
-      }
       return
     }
     selectionTask?.cancel()

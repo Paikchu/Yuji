@@ -877,7 +877,7 @@ public class Qwen3ASRModel: Module {
         context: String = "",
         language: String? = nil
     ) -> String {
-        let systemContext = context.isEmpty ? "" : context
+        let systemContext = context.replacingOccurrences(of: "<|", with: "< |")
 
         let assistantPrefix: String
         if let langName = normalizeLanguageName(language) {
@@ -1152,7 +1152,7 @@ public class Qwen3ASRModel: Module {
         guard FileManager.default.fileExists(atPath:modelDir.appendingPathComponent("tokenizer.json").path) else {throw VoiceError("语音分词器不完整，请在模型管理中重新准备模型。")}
 
         // Load tokenizer
-        model.tokenizer = try await AutoTokenizer.from(modelFolder: modelDir)
+        model.tokenizer = try await SpeechTokenizer.load(from: modelDir)
 
         // Load and apply weights inside a local scope so raw safetensor buffers are released before eval.
         try {

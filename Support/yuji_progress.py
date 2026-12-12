@@ -20,7 +20,12 @@ def progress(done: int, total: int) -> None:
 
 def track(items):
     """Yield items, counting each completed iteration even if its output is filtered out."""
-    total = len(items)
+    try:
+        total = len(items)
+    except TypeError:
+        yield from items
+        progress(1, 1)
+        return
     for done, item in enumerate(items, 1):
         yield item
         progress(done, total)

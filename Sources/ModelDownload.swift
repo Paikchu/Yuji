@@ -40,7 +40,11 @@ final class ResumableDownload: NSObject, URLSessionDataDelegate, @unchecked Send
   private let report: @MainActor (DownloadUpdate) -> Void
   private let configuration: URLSessionConfiguration
   private let fm: FileManager
-  private let lock = NSLock()
+  private let queue: OperationQueue = {
+    let queue = OperationQueue()
+    queue.maxConcurrentOperationCount = 1
+    return queue
+  }()
 
   private var session: URLSession?
   private var task: URLSessionTask?
@@ -78,13 +82,19 @@ final class ResumableDownload: NSObject, URLSessionDataDelegate, @unchecked Send
   }
 
   func start() async throws {
-    guard expected > 0 else { throw VoiceError("模型文件信息不完整，请重试。") }
+    guard expected >= 0 else { throw VoiceError("模型文件信息不完整，请重试。") }
     try Task.checkCancellation()
     // Read the size from the file handle: URL resource values can be cached and
     // would otherwise resume from a stale offset after an interruption.
     if !fm.fileExists(atPath: partial.path) { fm.createFile(atPath: partial.path, contents: nil) }
     let file = try FileHandle(forUpdating: partial)
     let size = Int64(try file.seekToEnd())
+    if expected == 0 {
+      defer { try? file.close() }
+      try file.truncate(atOffset: 0)
+      guard try verify(partial) else { throw VoiceError("空文件校验失败。") }
+      return
+    }
     if size == expected {
       let complete: Bool
       do { complete = try verify(partial) } catch { try? file.close(); throw error }
@@ -94,30 +104,29 @@ final class ResumableDownload: NSObject, URLSessionDataDelegate, @unchecked Send
       }
     }
     if size >= expected {
-      file.truncateFile(atOffset: 0)
+      try file.truncate(atOffset: 0)
       try file.seek(toOffset: 0)
     }
     written = size >= expected ? 0 : size
     handle = file
-    session = URLSession(configuration: configuration, delegate: self, delegateQueue: nil)
+    session = URLSession(configuration: configuration, delegate: self, delegateQueue: queue)
     let progress = min(1, Double(written) / Double(expected))
     Task { @MainActor in
       report(DownloadUpdate(message: "\(label) · \(Int(progress * 100))%", fraction: progress))
     }
     try await withTaskCancellationHandler {
       try await withCheckedThrowingContinuation { continuation in
-        lock.lock()
-        self.continuation = continuation
-        let active = !cancelled
-        lock.unlock()
-        guard active else {
-          finish(.failure(CancellationError()))
-          return
+        queue.addOperation { [self] in
+          self.continuation = continuation
+          if cancelled { finish(.failure(CancellationError())) }
+          else { launch(rangeFrom: written) }
         }
-        launch(rangeFrom: written)
       }
     } onCancel: {
-      abort()
+      queue.addOperation { [self] in
+        cancelled = true
+        finish(.failure(CancellationError()))
+      }
     }
   }
 
@@ -126,37 +135,28 @@ final class ResumableDownload: NSObject, URLSessionDataDelegate, @unchecked Send
     if offset > 0 { request.setValue("bytes=\(offset)-", forHTTPHeaderField: "Range") }
     guard let session else { return }
     let task = session.dataTask(with: request)
-    lock.lock()
     self.task = task
-    let active = !cancelled
-    lock.unlock()
-    guard active else { task.cancel(); return }
     task.resume()
   }
 
-  private func abort() {
-    lock.lock()
-    cancelled = true
-    let task = self.task
-    lock.unlock()
-    task?.cancel()
-    finish(.failure(CancellationError()))
-  }
-
+  // All terminal paths run on the same serial queue as delegate writes.
   private func finish(_ result: Result<Void, Error>) {
-    lock.lock()
-    guard let continuation else { lock.unlock(); return }
+    guard let continuation else { return }
     self.continuation = nil
-    lock.unlock()
+    task = nil
+    session?.invalidateAndCancel()
+    session = nil
+    try? handle?.close()
+    handle = nil
     switch result {
     case .success: continuation.resume()
     case .failure(let error): continuation.resume(throwing: error)
     }
   }
 
-  private func restart() {
-    handle?.truncateFile(atOffset: 0)
-    try? handle?.seek(toOffset: 0)
+  private func restart() throws {
+    try handle?.truncate(atOffset: 0)
+    try handle?.seek(toOffset: 0)
     written = 0
     lastSync = 0
     percent = -1
@@ -181,6 +181,7 @@ final class ResumableDownload: NSObject, URLSessionDataDelegate, @unchecked Send
     _ session: URLSession, dataTask: URLSessionDataTask, didReceive response: URLResponse,
     completionHandler: @escaping (URLSession.ResponseDisposition) -> Void
   ) {
+    guard dataTask === task else { completionHandler(.cancel); return }
     guard let http = response as? HTTPURLResponse, http.url?.scheme == "https" else {
       completionHandler(.cancel)
       fail(VoiceError("模型下载失败，请检查网络后重试。"), clearPartial: true)
@@ -220,12 +221,24 @@ final class ResumableDownload: NSObject, URLSessionDataDelegate, @unchecked Send
         fail(VoiceError("模型下载失败，服务器返回的文件大小不一致。"), clearPartial: true)
         return
       }
-      if range.start != written { restart() }
-    } else if http.statusCode == 200 {
-      restart()
-    } else {
+      guard range.start == written || range.start == 0 else {
+        completionHandler(.cancel)
+        fail(VoiceError("服务器返回的续传位置不正确，请重试。"))
+        return
+      }
+      if range.start == written {
+        responded = true
+        completionHandler(.allow)
+        return
+      }
+    } else if http.statusCode != 200 {
       completionHandler(.cancel)
       fail(VoiceError("模型下载失败，请检查网络后重试。"), clearPartial: true)
+      return
+    }
+    do { try restart() } catch {
+      completionHandler(.cancel)
+      fail(error)
       return
     }
     responded = true
@@ -233,11 +246,11 @@ final class ResumableDownload: NSObject, URLSessionDataDelegate, @unchecked Send
   }
 
   func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive data: Data) {
-    lock.lock()
-    let current = self.task
-    let active = dataTask === current && !cancelled && responded && continuation != nil
-    lock.unlock()
-    guard active, let handle else { return }
+    guard dataTask === task, responded, let handle else { return }
+    guard Int64(data.count) <= expected - written else {
+      fail(VoiceError("模型下载超过预期大小，请重试。"), clearPartial: true)
+      return
+    }
     do {
       try handle.write(contentsOf: data)
       written += Int64(data.count)
@@ -253,33 +266,21 @@ final class ResumableDownload: NSObject, URLSessionDataDelegate, @unchecked Send
         report(DownloadUpdate(message: "\(label) · \(next)%", fraction: fraction))
       }
     } catch {
-      lock.lock()
-      let continuation = self.continuation
-      self.continuation = nil
-      lock.unlock()
-      task?.cancel()
-      continuation?.resume(throwing: error)
+      fail(error)
     }
   }
 
   func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
-    lock.lock()
-    let current = self.task
-    let wasCancelled = cancelled
-    lock.unlock()
-    guard task === current else { return }
-    try? handle?.synchronize()
-    try? handle?.close()
-    handle = nil
-    session.finishTasksAndInvalidate()
+    guard task === self.task else { return }
+    do {
+      try handle?.synchronize()
+      try handle?.close()
+      handle = nil
+    } catch { fail(error); return }
     if let error {
       fail(
-        wasCancelled || (error as? URLError)?.code == .cancelled
+        (error as? URLError)?.code == .cancelled
           ? CancellationError() : error)
-      return
-    }
-    if wasCancelled {
-      fail(CancellationError())
       return
     }
     guard written == expected else {

@@ -326,7 +326,7 @@ final class VoiceBar: NSView {
     updateBackingScale()
     if activeRunning {
       stopDisplayLink()
-      startDisplayLink()
+      if window != nil { startDisplayLink() }
     }
   }
 
@@ -457,7 +457,7 @@ final class VoiceBar: NSView {
   }
 
   private func startDisplayLink() {
-    guard displayLink == nil else { return }
+    guard window != nil, displayLink == nil else { return }
     let link = self.displayLink(target: DisplayLinkProxy(self), selector: #selector(DisplayLinkProxy.tick(_:)))
     link.preferredFrameRateRange = CAFrameRateRange(minimum: 60, maximum: 120, preferred: 120)
     link.add(to: .main, forMode: .common)
@@ -819,7 +819,10 @@ final class VoiceBar: NSView {
     showingNotice = if case .notice = p { true } else { false }
     restoreBar()
     willShow?(panel.frame)
-    panel.alphaValue = 1
+    NSAnimationContext.runAnimationGroup { context in
+      context.duration = 0
+      panel.animator().alphaValue = 1
+    }
     bar.configure(p, animate: true)
     if !panel.isVisible { panel.orderFrontRegardless() }
   }

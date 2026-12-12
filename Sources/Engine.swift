@@ -28,29 +28,29 @@ actor SpeechEngine {
     revision: "78a389c776a5483b2d0d4ea5494e11012e0d6159"
   ).id
   private var loadedDirectory: URL?
-  private var loading: Task<Qwen3ASRModel, Error>?
+  private var loaded: Qwen3ASRModel?
   private func model() async throws -> Qwen3ASRModel {
     let directory = ModelLibrary.directory(.speech)
-    if loadedDirectory == directory, let loading { return try await loading.value }
+    if loadedDirectory == directory, let loaded { return loaded }
+    let calibrated = directory.resolvingSymlinksInPath().lastPathComponent == Self.calibratedModelID
+    let model = try await Qwen3ASRModel.fromModelDirectory(directory, useCalibratedDecoder: calibrated)
     loadedDirectory = directory
-    let task = Task {
-      let calibrated = directory.resolvingSymlinksInPath().lastPathComponent == Self.calibratedModelID
-      return try await Qwen3ASRModel.fromModelDirectory(directory, useCalibratedDecoder: calibrated)
-    }
-    loading = task
-    do { return try await task.value } catch {
-      loading = nil
-      loadedDirectory = nil
-      throw error
-    }
+    loaded = model
+    return model
   }
   func warm() async throws {
     try await MLXExecutor.shared.run {
       _ = try await self.model()
     }
   }
-  func releaseModels() {
-    loading = nil
+  func releaseModels() async {
+    await Task {
+      try? await MLXExecutor.shared.run { await self.unload() }
+    }.value
+  }
+  private func unload() {
+    Stream().synchronize()
+    loaded = nil
     loadedDirectory = nil
     GPU.clearCache()
   }
@@ -98,7 +98,7 @@ private final class WriterSystemPrefixes: @unchecked Sendable {
   private var seeds: [String: Seed] = [:]
 
   func respond(_ text: String, instructions: String, owner: ModelContainer, context: ModelContext,
-    parameters: GenerateParameters) async throws -> String {
+    parameters: GenerateParameters, reusePrefix: Bool) async throws -> String {
     if self.owner !== owner {
       self.owner = owner
       seeds.removeAll()
@@ -109,16 +109,12 @@ private final class WriterSystemPrefixes: @unchecked Sendable {
           chat: [.system(instructions), .user(user)],
           additionalContext: Writer.chatContext))
     }
-    var cache = try context.model.newCache(parameters: parameters)
-    guard context.model is Qwen3Model || context.model is Qwen3MoEModel || context.model is Qwen2Model,
-      cache.allSatisfy({ $0 is KVCacheSimple })
-    else {
-      return try await ChatSession(
-        context, instructions: instructions, generateParameters: parameters,
-        additionalContext: Writer.chatContext
-      ).respond(to: text)
-    }
     let full = try await input(text)
+    var cache = try context.model.newCache(parameters: parameters)
+    guard reusePrefix,
+      context.model is Qwen3Model || context.model is Qwen3MoEModel || context.model is Qwen2Model,
+      cache.allSatisfy({ $0 is KVCacheSimple })
+    else { return try generate(full, cache: cache, parameters: parameters, context: context) }
     if seeds[instructions] == nil {
       // Never seed from a user transcript. Refuse reuse unless the real input has the same token prefix.
       let a = try await input("AX").text.tokens.asArray(Int32.self)
@@ -141,12 +137,27 @@ private final class WriterSystemPrefixes: @unchecked Sendable {
     } else {
       prompt = full
     }
+    return try generate(prompt, cache: cache, parameters: parameters, context: context)
+  }
+
+  // The streaming convenience API starts an independent producer. Iterate here so
+  // cancellation cannot release the MLX executor before the last GPU work drains.
+  private func generate(_ input: LMInput, cache: [KVCache], parameters: GenerateParameters,
+    context: ModelContext) throws -> String {
+    try Task.checkCancellation()
+    defer { Stream().synchronize() }
+    let iterator = try TokenIterator(input: input, model: context.model, cache: cache, parameters: parameters)
+    let tokenizer = context.tokenizer
+    let stops = Set(context.configuration.extraEOSTokens.compactMap { tokenizer.convertTokenToId($0) })
+    var decoder = NaiveStreamingDetokenizer(tokenizer: tokenizer)
+    let processor = ToolCallProcessor()
     var response = ""
-    for await part in try MLXLMCommon.generate(input: prompt, cache: cache, parameters: parameters,
-      context: context) {
-      if let chunk = part.chunk { response += chunk }
+    for token in iterator {
+      try Task.checkCancellation()
+      if token == tokenizer.unknownTokenId || token == tokenizer.eosTokenId || stops.contains(token) { break }
+      decoder.append(token: token)
+      if let chunk = decoder.next(), let text = processor.processChunk(chunk) { response += text }
     }
-    Stream().synchronize()
     return response
   }
 }
@@ -154,31 +165,31 @@ private final class WriterSystemPrefixes: @unchecked Sendable {
 actor Writer {
   private var fixedSystemPrefixes = WriterSystemPrefixes()
   private var loadedDirectory: URL?
-  private var loading: Task<ModelContainer, Error>?
-  func container() async throws -> ModelContainer {
+  private var loaded: ModelContainer?
+  private func container() async throws -> ModelContainer {
     let directory = ModelLibrary.directory(.writer)
-    if loadedDirectory == directory, let loading { return try await loading.value }
+    if loadedDirectory == directory, let loaded { return loaded }
+    let model = try await LLMModelFactory.shared.loadContainer(
+      from: directory, using: LocalTokenizerLoader())
     fixedSystemPrefixes = WriterSystemPrefixes()
     loadedDirectory = directory
-    let task = Task {
-      try await LLMModelFactory.shared.loadContainer(
-        from: directory, using: LocalTokenizerLoader())
-    }
-    loading = task
-    do { return try await task.value } catch {
-      loading = nil
-      loadedDirectory = nil
-      throw error
-    }
+    loaded = model
+    return model
   }
   func warm() async throws {
     try await MLXExecutor.shared.run {
       _ = try await self.container()
     }
   }
-  func releaseModels() {
+  func releaseModels() async {
+    await Task {
+      try? await MLXExecutor.shared.run { await self.unload() }
+    }.value
+  }
+  private func unload() {
+    Stream().synchronize()
     fixedSystemPrefixes = WriterSystemPrefixes()
-    loading = nil
+    loaded = nil
     loadedDirectory = nil
     GPU.clearCache()
   }
@@ -201,18 +212,10 @@ actor Writer {
     try await MLXExecutor.shared.run {
       let model = try await self.container()
       let parameters = GenerateParameters(maxTokens: maxTokens ?? min(8192, max(512, text.utf8.count * 2)), temperature: 0)
-      let response: String
-      if fixedSystemPrompt {
-        let store = await self.fixedSystemPrefixes
-        response = try await model.perform { context in
-          try await store.respond(text, instructions: instructions, owner: model,
-            context: context, parameters: parameters)
-        }
-      } else {
-        response = try await ChatSession(
-          model, instructions: instructions, generateParameters: parameters,
-          additionalContext: Self.chatContext
-        ).respond(to: text)
+      let store = await self.fixedSystemPrefixes
+      let response = try await model.perform { context in
+        try await store.respond(text, instructions: instructions, owner: model,
+          context: context, parameters: parameters, reusePrefix: fixedSystemPrompt)
       }
       let output = Self.cleanOutput(response)
       try Task.checkCancellation()
@@ -234,19 +237,27 @@ actor Writer {
       options: .regularExpression) != nil
   }
 
+  static func needsLanguageModel(_ request: String) -> Bool {
+    request.range(of: #"(?i)翻译|翻成|译成|改写|润色|\b(?:translate|rewrite|paraphrase)\b"#,
+      options: .regularExpression) != nil
+  }
+
   func isFileOperation(_ request: String) async throws -> Bool {
     guard !Self.normalized(request).isEmpty, !Self.isReportedSpeech(request),
-      request.range(of: #"(?i)^(?:请|先|请先|暂时|请暂时)?(?:不用|别用|取消|停止|算了|不要(?:用|使用|运行|执行|压缩|处理|修改|转)|别执行|别压缩|别处理|我打算|他说|她说|do not|don't|cancel)|这几个字|这个词|取消操作|停止处理"#,
+      !Self.needsLanguageModel(request),
+      request.range(of: #"(?i)^(?:请|先|请先|暂时|请暂时)?(?:取消|停止|算了|我打算|他说|她说|cancel|(?:不用|别用|不要|别执行|别压缩|别处理|do not|don't)[^，,。；;]*$)|这几个字|这个词|取消操作|停止处理"#,
         options: .regularExpression) == nil else { return false }
     let answer = try await complete(request, """
       输入对象已确定为 Finder 选中的文件。判断用户是否在下达操作指令。
-      用户可以省略操作对象。转换格式、编辑文字、改写、翻译、提取或合并都可以针对文件内容。
+      用户可以省略操作对象。仅支持离线脚本能完成的格式转换、排序、去重、提取或合并。语言翻译、润色或改写输出 0。
       即使只说操作和目标，只要有明确要求就输出 1。
       闲聊、引用、假设、取消、删除原件或没有具体操作，输出 0。只能回答 1 或 0。
       把这些照片都转成 PNG → 1
       去重并保留原来的拼写 → 1
-      翻成日语 → 1
-      改写成正式的语气 → 1
+      翻成日语 → 0
+      改写成正式的语气 → 0
+      不用合并，逐个转成 PNG → 1
+      不要修改尺寸，压缩到 150KB → 1
       统一压缩到150KB → 1
       合并成一份，按原顺序排列 → 1
       他说要压缩图片 → 0
@@ -259,7 +270,7 @@ actor Writer {
   func compose(_ request: String) async throws -> String? {
     let spoken = Self.normalized(request)
     guard !spoken.isEmpty, !Self.isReportedSpeech(request),
-      spoken.range(of: #"^(?:请|先|暂时)*(?:取消|算了|停止|不用(?:再)?(?:翻|写|改|处理)|别(?:翻|写|改)|我说的是|cancel|nevermind)"#,
+      request.trimmingCharacters(in: .whitespacesAndNewlines).lowercased().range(of: #"^(?:请|先|暂时)*(?:取消|算了|停止|(?:不用(?:再)?(?:翻|写|改|处理)|别(?:翻|写|改))[^，,。；;]*$|我说的是|cancel|nevermind)"#,
         options: .regularExpression) == nil else { return nil }
     // A language or a reference to an absent document does not supply the text to translate.
     let missingSource = #"""
@@ -267,9 +278,7 @@ actor Writer {
       (?:(?:这|那|上|刚才)?(?:份|篇|段|句)?(?:文档|文件|文章|文字|原文|内容|话))?
       (?:翻译|翻|译|转|转换) (?:一下)? (?:成|为|到)? (?:[\p{Han}]{1,5}(?:语|文))? (?:吧|好吗)? $
       """#
-    let describesPlan = ["我需要", "我要", "我想"].contains { spoken.hasPrefix($0) }
-    let subject = describesPlan ? Self.normalized(String(request.prefix { !"，,。！？!?".contains($0) })) : spoken
-    guard subject.range(of: missingSource, options: .regularExpression) == nil else { return nil }
+    guard spoken.range(of: missingSource, options: .regularExpression) == nil else { return nil }
     // Without a selection the request must supply enough material to write the result.
     let intent = try await complete(request, """
       判断用户是否明确要求你现在生成一段文字，而且已经给出必要的题目或素材。只能回答 1 或 0。
@@ -296,6 +305,8 @@ actor Writer {
       如果缺少必要的原文、只是转述或闲聊、取消、要求处理文件或执行外部操作，只输出 NEEDS_INPUT。不要声称已完成外部操作。
       示例
       帮我把明天见翻成英语。 → See you tomorrow.
+      别写太长，帮我起草请假邮件 → 您好，我想申请休假，时间为【请假时间】。烦请批准，谢谢！
+      未提供的日期、时长、姓名、事由等一律省略或用【待填写】占位，禁止自行补全。
       写一句通知，周五下午三点开会。 → 请大家周五下午三点参加会议。
       把这段写得更客气。 → NEEDS_INPUT
       转为英文 → NEEDS_INPUT
@@ -317,7 +328,8 @@ actor Writer {
   func pythonSource(_ instruction: String, many: Bool, inputTypes: String = "", feedback: String) async throws -> String {
     let requirements = try FileRequirements(instruction)
     let limit = requirements.byteLimit
-    let isText = instruction.range(of: #"(?i)文本|文字|名[单單]|按行|utf-?8|\b(txt|csv|json|markdown|text)\b"#,
+    let isText = inputTypes.components(separatedBy: ", ").contains { ["txt", "csv", "md", "json"].contains($0) }
+      || instruction.range(of: #"(?i)文本|文字|名[单單]|按行|utf-?8|\b(txt|csv|json|markdown|text)\b"#,
       options: .regularExpression) != nil
     let output = requirements.format?.rawValue ?? "EXT"
     var prompt = """
@@ -349,26 +361,34 @@ actor Writer {
     } else if isText {
       prompt += """
 
-        For line tasks use rows = data.decode('utf-8').splitlines() then for row in track(rows):
+        For line tasks use rows = data.decode('utf-8-sig').splitlines() then for row in track(rows):
         track(rows) automatically reports every input row. Do not filter rows before track.
-        For case-insensitive matching, compare row.strip().casefold() keys but keep the original spelling
-        of row.strip() for output unless asked to change it.
+        For case-insensitive matching, compare row.casefold() keys and keep the original row.
+        Only strip surrounding whitespace before comparison and output if requested.
         For non-loop transformations call progress(done, total) after each completed operation with
         integer counts, e.g. progress(1, 3) after decode, then 2 and 3.
         """
       if requirements.format == .csv {
         prompt += """
 
-          For CSV output, import csv and io. Set buf = io.StringIO(newline='') and writer = csv.writer(buf).
-          Write the requested header and rows with writer.writerow([...]) and return buf.getvalue().encode('utf-8').
-          Never pass a list to csv.writer.
+          For CSV output adapt this example to the requested columns, filters and headers.
+          import csv, io
+          def process(data):
+              rows = data.decode("utf-8-sig").splitlines()
+              buf = io.StringIO(newline="")
+              writer = csv.writer(buf)
+              writer.writerow(["value"])
+              for row in track(rows):
+                  if row.strip():
+                      writer.writerow([row])
+              return buf.getvalue().encode("utf-8")
           """
       }
     } else {
       prompt += """
 
         For images use ImageOps.exif_transpose(Image.open(io.BytesIO(data))). For JPEG composite
-        transparency over white and convert to RGB. Save with format="JPEG".
+        transparency over \(requirements.whiteBackground ? "white" : "the user-specified background color") and convert to RGB. Save with format="JPEG".
         """
       if let limit, requirements.format == .jpg || requirements.format == nil {
         let rounds = requirements.keepDimensions ? 1 : 16
@@ -408,6 +428,14 @@ actor Writer {
         examples = """
           Use import qrcode, io. Generate a QR code for the supplied content with qrcode.make(data.decode('utf-8').strip()).
           Save it to a BytesIO in the requested image format. Never fetch any URL in the content.
+          """
+      } else if pdf && isText && requirements.format == .pdf {
+        target = "pdf"
+        examples = """
+          Input is UTF-8 text. Decode each input with utf-8-sig. Use PIL Image, ImageDraw, ImageFont
+          to lay out readable text on white pages. Wrap long lines and paginate without truncating.
+          Save RGB pages into io.BytesIO() with format="PDF", save_all=True and append_images.
+          Never try to read the input as an image or a PDF. Return UNSUPPORTED if glyphs are unavailable.
           """
       } else if pdf && many && (requirements.format == nil || requirements.format == .pdf) {
         target = "pdf"
@@ -483,7 +511,7 @@ actor Writer {
       request += "\nSelected input formats: \(inputTypes). Never assume access to paths."
     }
     if isText && !many && !pdf && !qr && !encoding && office == nil {
-      request += "\nInput is bytes. First decode data.decode('utf-8') before any string processing. " +
+      request += "\nInput is bytes. First decode data.decode('utf-8-sig') before any string processing. " +
         "Work only with str objects. Return the final string encoded as UTF-8 bytes."
     }
     if requirements.keepDimensions { request += "\nKeep original dimensions. Only adjust quality. Raise ValueError if impossible." }

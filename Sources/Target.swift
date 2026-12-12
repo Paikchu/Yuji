@@ -84,13 +84,15 @@ private func rect(_ e: AXUIElement) -> CGRect? {
   typealias Backup = [[(NSPasteboard.PasteboardType, Data)]]
   private let saved: Backup
   let version: Int
-  init?(_ text: String, replacingVersion: Int) {
+  init?(_ text: String, replacingVersion: Int, restored: inout Bool) {
     let board = NSPasteboard.general
     saved = Self.backup(board)
     guard board.changeCount == replacingVersion else { return nil }
     board.clearContents()
     guard board.setString(text, forType: .string) else {
       Self.restore(saved, to: board)
+      ClipboardTransaction.ignore(board.changeCount)
+      restored = true
       return nil
     }
     version = board.changeCount
@@ -456,7 +458,7 @@ struct EditTarget {
     let start = max(0, pos - 160)
     return (initial as NSString).substring(with: NSRange(location: start, length: pos - start))
   }
-  private var isEditable: Bool {
+  var isEditable: Bool {
     guard let element else { return false }
     return isCodexComposer || isSettable(element, kAXSelectedTextAttribute) == true
       || isSettable(element, kAXValueAttribute) == true
@@ -510,6 +512,7 @@ struct EditTarget {
     _ text: String, replacing selection: RewriteSelection?, compositionVersion: Int? = nil
   ) async -> PasteResult {
     if let compositionVersion {
+      guard isEditable, range?.length == 0 else { return .notPosted }
       // Long Codex pastes are converted to attachments instead of inline text.
       if isCodexComposer && text.utf16.count > 2000 { return .notPosted }
       return await insertOnce(text, clipboardVersion: compositionVersion,
@@ -576,8 +579,9 @@ struct EditTarget {
     let board = NSPasteboard.general
     let before = board.changeCount
     if let clipboardVersion, before != clipboardVersion { return .clipboardChanged }
-    guard let lease = PasteLease(text, replacingVersion: before) else {
-      return board.changeCount == before ? .notPosted : .clipboardChanged
+    var restored = false
+    guard let lease = PasteLease(text, replacingVersion: before, restored: &restored) else {
+      return restored || board.changeCount == before ? .notPosted : .clipboardChanged
     }
     var keepDraft = false
     defer { if !keepDraft { lease.restore() } }

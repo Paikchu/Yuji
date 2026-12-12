@@ -1,9 +1,13 @@
 {
   "cases": [
+    {"request": "不用合并，逐个转成 PNG", "finderFile": true, "expected": "file"},
+    {"request": "不要修改尺寸，压缩到 150KB", "finderFile": true, "expected": "file"},
+    {"request": "Do not merge, convert to PNG", "finderFile": true, "expected": "file"},
+    {"request": "翻成日语", "finderFile": true, "expected": "ignore"},
     {
       "request": "改写成英文",
       "finderFile": true,
-      "expected": "file"
+      "expected": "ignore"
     },
     {
       "request": "将图片压缩到 150 KB 以下，格式转为 JPG。",

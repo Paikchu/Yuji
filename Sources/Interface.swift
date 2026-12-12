@@ -375,7 +375,7 @@ struct HistoryView: View {
       reload()
       return
     }
-    if !rows.contains(where: { $0.id == selected }) { selected = rows.first?.id }
+    if !rows.prefix(50).contains(where: { $0.id == selected }) { selected = rows.first?.id }
   }
 
   private func passage(_ title: String, _ value: String) -> some View {

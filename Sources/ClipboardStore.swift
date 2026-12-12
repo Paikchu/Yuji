@@ -162,12 +162,19 @@ struct ClipboardPayloadItem: Equatable {
           options: .regularExpression) != nil else {
           throw ClipboardError("剪贴板迁移遇到无效文件名。旧版历史未更改。")
         }
-        try fm.copyItem(at: legacyBlobs.appendingPathComponent(name), to: stageBlobs.appendingPathComponent(name))
+        do {
+          try fm.copyItem(at: legacyBlobs.appendingPathComponent(name), to: stageBlobs.appendingPathComponent(name))
+        } catch let error as CocoaError where error.code == .fileNoSuchFile || error.code == .fileReadNoSuchFile {
+          NSLog("旧版剪贴板缺少附件，已跳过该附件。")
+        }
       }
     }
 
     do {
-      try fm.moveItem(at: stage, to: target.deletingLastPathComponent())
+      let folder = target.deletingLastPathComponent()
+      // rmdir only succeeds for an empty directory, even if another process is migrating.
+      _ = rmdir(folder.path)
+      try fm.moveItem(at: stage, to: folder)
     } catch {
       // Another instance may have published a complete store while we copied.
       guard fm.fileExists(atPath: target.path) else { throw error }
@@ -196,7 +203,10 @@ struct ClipboardPayloadItem: Equatable {
     thumbnailCache.countLimit = 120
 
     do {
-      if customURL == nil { try Self.migrateLegacyClipboard(in: Self.applicationSupport) }
+      if customURL == nil {
+        do { try Self.migrateLegacyClipboard(in: Self.applicationSupport) }
+        catch { NSLog("旧版剪贴板迁移失败，保留原库并启用新库。%@", error.localizedDescription) }
+      }
       try FileManager.default.createDirectory(
         at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
       try FileManager.default.createDirectory(
@@ -209,6 +219,7 @@ struct ClipboardPayloadItem: Equatable {
       guard sqlite3_open(url.path, &db) == SQLITE_OK else {
         throw ClipboardError("无法打开剪贴板数据库。")
       }
+      sqlite3_busy_timeout(db, 1000)
       try execute("PRAGMA journal_mode = WAL")
       try execute("PRAGMA foreign_keys = ON")
       try execute("PRAGMA secure_delete = ON")
@@ -508,65 +519,62 @@ struct ClipboardPayloadItem: Equatable {
   // MARK: - Reads & Previews
 
   func loadPayload(for entryID: Int64) -> [ClipboardPayloadItem] {
+    do { return try Self.loadPayload(db, entryID, blobsDirectory: blobsDirectory) }
+    catch { storageError = error.localizedDescription; return [] }
+  }
+
+  private nonisolated static func loadPayload(_ db: OpaquePointer?, _ entryID: Int64, blobsDirectory: URL) throws -> [ClipboardPayloadItem] {
     var grouped: [Int: [(uti: String, data: Data)]] = [:]
-    do {
-      try query(
-        """
-        SELECT item_index, uti, inline_data, blob_key
-        FROM clipboard_representations
-        WHERE entry_id = ?
-        ORDER BY item_index ASC, type_order ASC
-        """,
-        [.int64(entryID)]
-      ) { stmt in
-        let itemIdx = Int(sqlite3_column_int(stmt, 0))
-        let uti = String(cString: sqlite3_column_text(stmt, 1))
-        let data: Data?
-        if sqlite3_column_type(stmt, 2) != SQLITE_NULL {
-          let bytes = sqlite3_column_blob(stmt, 2)
-          let count = Int(sqlite3_column_bytes(stmt, 2))
-          data = bytes.map { Data(bytes: $0, count: count) } ?? Data()
-        } else if let keyPtr = sqlite3_column_text(stmt, 3) {
-          let key = String(cString: keyPtr)
-          data = try? Data(contentsOf: self.blobsDirectory.appendingPathComponent(key))
-        } else {
-          data = nil
-        }
-        if let data {
-          grouped[itemIdx, default: []].append((uti, data))
-        }
+    try query(db,
+      """
+      SELECT item_index, uti, inline_data, blob_key
+      FROM clipboard_representations
+      WHERE entry_id = ?
+      ORDER BY item_index ASC, type_order ASC
+      """,
+      [.int64(entryID)]
+    ) { stmt in
+      let itemIdx = Int(sqlite3_column_int(stmt, 0))
+      let uti = String(cString: sqlite3_column_text(stmt, 1))
+      let data: Data?
+      if sqlite3_column_type(stmt, 2) != SQLITE_NULL {
+        let bytes = sqlite3_column_blob(stmt, 2)
+        let count = Int(sqlite3_column_bytes(stmt, 2))
+        data = bytes.map { Data(bytes: $0, count: count) } ?? Data()
+      } else if let keyPtr = sqlite3_column_text(stmt, 3) {
+        let key = String(cString: keyPtr)
+        data = try? Data(contentsOf: blobsDirectory.appendingPathComponent(key))
+      } else {
+        data = nil
       }
-    } catch {
-      storageError = error.localizedDescription
+      if let data {
+        grouped[itemIdx, default: []].append((uti, data))
+      }
     }
     return grouped.keys.sorted().map { idx in
-      ClipboardPayloadItem(itemIndex: idx, representations: grouped[idx] ?? [])
+    ClipboardPayloadItem(itemIndex: idx, representations: grouped[idx] ?? [])
     }
   }
 
-  func representationInfos(for entryID: Int64) -> [ClipboardRepresentationInfo] {
+  private nonisolated static func representationInfos(_ db: OpaquePointer?, _ entryID: Int64) throws -> [ClipboardRepresentationInfo] {
     var infos: [ClipboardRepresentationInfo] = []
-    do {
-      try query(
-        """
-        SELECT id, item_index, type_order, uti, byte_size
-        FROM clipboard_representations
-        WHERE entry_id = ?
-        ORDER BY item_index ASC, type_order ASC
-        """,
-        [.int64(entryID)]
-      ) { stmt in
-        infos.append(
-          ClipboardRepresentationInfo(
-            id: sqlite3_column_int64(stmt, 0),
-            itemIndex: Int(sqlite3_column_int(stmt, 1)),
-            typeOrder: Int(sqlite3_column_int(stmt, 2)),
-            uti: String(cString: sqlite3_column_text(stmt, 3)),
-            byteSize: Int(sqlite3_column_int(stmt, 4))
-          ))
-      }
-    } catch {
-      storageError = error.localizedDescription
+    try query(db,
+      """
+      SELECT id, item_index, type_order, uti, byte_size
+      FROM clipboard_representations
+      WHERE entry_id = ?
+      ORDER BY item_index ASC, type_order ASC
+      """,
+      [.int64(entryID)]
+    ) { stmt in
+      infos.append(
+        ClipboardRepresentationInfo(
+          id: sqlite3_column_int64(stmt, 0),
+          itemIndex: Int(sqlite3_column_int(stmt, 1)),
+          typeOrder: Int(sqlite3_column_int(stmt, 2)),
+          uti: String(cString: sqlite3_column_text(stmt, 3)),
+          byteSize: Int(sqlite3_column_int(stmt, 4))
+        ))
     }
     return infos
   }
@@ -580,9 +588,8 @@ struct ClipboardPayloadItem: Equatable {
     return image
   }
 
-  func loadPreviewImage(for entryID: Int64) -> NSImage? {
-    let items = loadPayload(for: entryID)
-    let preferred = ["public.png", "public.jpeg", "public.tiff", "com.compuserve.gif", "public.heic", "com.adobe.pdf"]
+  private nonisolated static func loadPreviewImage(_ items: [ClipboardPayloadItem]) -> NSImage? {
+    let preferred = ["public.png", "public.jpeg", "public.tiff", "com.compuserve.gif", "org.webmproject.webp", "public.heic", "com.adobe.pdf"]
     for uti in preferred {
       for item in items {
         if let rep = item.representations.first(where: { $0.uti == uti }),
@@ -595,8 +602,7 @@ struct ClipboardPayloadItem: Equatable {
     return nil
   }
 
-  func loadRTFPreview(for entryID: Int64) -> NSAttributedString? {
-    let items = loadPayload(for: entryID)
+  private nonisolated static func loadRTFPreview(_ items: [ClipboardPayloadItem]) -> NSAttributedString? {
     for item in items {
       if let rtfd = item.representations.first(where: { $0.uti == "com.apple.flat-rtfd" }),
         let attr = NSAttributedString(rtfd: rtfd.data, documentAttributes: nil)
@@ -612,14 +618,48 @@ struct ClipboardPayloadItem: Equatable {
     return nil
   }
 
-  func loadFileURLs(for entryID: Int64) -> [URL] {
-    let items = loadPayload(for: entryID)
+  private nonisolated static func loadFileURLs(_ items: [ClipboardPayloadItem]) -> [URL] {
     let reps = items.flatMap { item in
       item.representations.enumerated().map { idx, rep in
         CapturedRepresentation(itemIndex: item.itemIndex, typeOrder: idx, uti: rep.uti, data: rep.data)
       }
     }
     return ClipboardPlatformDetector.extractFileURLs(from: reps)
+  }
+
+  // Construct previews on a separate read-only connection. AppKit values are immutable after handoff.
+  struct Preview: @unchecked Sendable {
+    var formats: [ClipboardRepresentationInfo] = []
+    var image: NSImage?
+    var richText: NSAttributedString?
+    var urls: [URL] = []
+  }
+
+  func preview(for entry: ClipboardEntry) async -> Preview {
+    let database = databaseURL, blobs = blobsDirectory
+    do {
+      return try await Task.detached(priority: .userInitiated) {
+        var reader: OpaquePointer?
+        defer { if let reader { sqlite3_close(reader) } }
+        guard sqlite3_open_v2(database.path, &reader, SQLITE_OPEN_READONLY, nil) == SQLITE_OK else {
+          throw ClipboardError("无法读取剪贴板预览。")
+        }
+        sqlite3_busy_timeout(reader, 1000)
+        var result = Preview(formats: try Self.representationInfos(reader, entry.id))
+        guard [.image, .richText, .file].contains(entry.contentKind) else { return result }
+        let items = try Self.loadPayload(reader, entry.id, blobsDirectory: blobs)
+        switch entry.contentKind {
+        case .image: result.image = Self.loadPreviewImage(items)
+        case .richText: result.richText = Self.loadRTFPreview(items)
+        case .file: result.urls = Self.loadFileURLs(items)
+        default: break
+        }
+        return result
+      }.value
+    } catch {
+      storageError = error.localizedDescription
+      return Preview()
+    }
   }
 
   // MARK: - Management
@@ -717,7 +757,14 @@ struct ClipboardPayloadItem: Equatable {
     }
   }
 
-  func totalStorageBytes() -> Int64 {
+  func totalStorageBytes() async -> Int64 {
+    let database = databaseURL, blobs = blobsDirectory
+    return await Task.detached(priority: .utility) {
+      Self.storageBytes(databaseURL: database, blobsDirectory: blobs)
+    }.value
+  }
+
+  private nonisolated static func storageBytes(databaseURL: URL, blobsDirectory: URL) -> Int64 {
     var total: Int64 = 0
     if let attrs = try? FileManager.default.attributesOfItem(atPath: databaseURL.path),
       let size = attrs[.size] as? NSNumber
@@ -770,6 +817,7 @@ struct ClipboardPayloadItem: Equatable {
       ) { stmt in
         list.append(Self.decodeEntry(stmt))
       }
+      if storageError != nil { storageError = nil }
       entries = list
     } catch {
       storageError = error.localizedDescription
@@ -936,6 +984,12 @@ struct ClipboardPayloadItem: Equatable {
 
   private func query(
     _ sql: String, _ params: [SQLParam] = [], _ onRow: ((OpaquePointer) -> Void)? = nil
+  ) throws {
+    try Self.query(db, sql, params, onRow)
+  }
+
+  private nonisolated static func query(_ db: OpaquePointer?, _ sql: String,
+    _ params: [SQLParam], _ onRow: ((OpaquePointer) -> Void)?
   ) throws {
     var stmt: OpaquePointer?
     guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK, let stmt else {

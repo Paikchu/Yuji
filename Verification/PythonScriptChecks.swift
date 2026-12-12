@@ -152,6 +152,41 @@ struct VoiceError: LocalizedError {
     precondition(rotatedInput.width == 800 && rotatedInput.height == 600)
     let compressed = try FileRequirements("请压缩到 50 KB")
     precondition(compressed.byteLimit == 50000)
+    for request in ["把 Excel 列宽设为 20", "生成一个 3×3 的 Excel 表格", "TXT 每行宽度限制为 80"] {
+      let rules = try FileRequirements(request)
+      precondition(!rules.requiresImage)
+    }
+    let combined = try FileRequirements("多张 PNG 图片合并成一个 PDF")
+    precondition(combined.format == .pdf && combined.inputFormat == "png")
+    let color = try FileRequirements("红底转 JPG")
+    precondition(!color.whiteBackground)
+    let resize = try PythonScript("""
+      # output: png
+      from PIL import Image
+      import io
+      def process(data):
+          out = io.BytesIO()
+          Image.open(io.BytesIO(data)).resize((800, 600)).save(out, 'PNG')
+          return out.getvalue()
+      """, instruction: "把图片缩小到 800x600", inputTypes: "png")
+    try await resize.preflight()
+    let rows = try PythonScript("""
+      # output: txt
+      import csv, io
+      def process(data):
+          return ','.join(row[0] for row in track(csv.reader(io.StringIO(data.decode())), desc='rows')).encode()
+      """, instruction: "提取第一列", inputTypes: "csv")
+    let repaired = try await rows.repairingDraft()
+    try await repaired.preflight(requireProgress: true)
+    let localImport = try PythonScript("""
+      # output: txt
+      def process(data):
+          from yuji_progress import progress
+          progress(1, 1)
+          return data
+      """, instruction: "", inputTypes: "txt")
+    try await localImport.repairingDraft().preflight(requireProgress: true)
+    print("PASS document layout, cross-format merge, exact downsizing and iterator progress")
     let png = try PythonScript.testImage(width: 900)
     let im = CGImageSourceCreateImageAtIndex(CGImageSourceCreateWithData(png as CFData, nil)!, 0, nil)!
     func encode(_ image: CGImage, _ type: UTType) -> Data {

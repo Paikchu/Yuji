@@ -11,6 +11,8 @@ struct VoiceError: Error {
   static func checkFractions() {
     var first = FileProgress(index: 1, total: 10)
     precondition(first.fraction == nil && !first.advance(.saving))
+    first.auditing = true
+    precondition(first.advance(.saving) && !first.auditing && first.fraction == nil)
     var fourth = FileProgress(index: 4, total: 10)
     precondition(fourth.fraction == 0.3)
     precondition(fourth.advance(.reported(0.6)) && fourth.fraction == 0.36)
@@ -123,6 +125,7 @@ struct VoiceError: Error {
       precondition(cancellations == 1 && !hud.isKeyWindow && NSWorkspace.shared.frontmostApplication == front)
       print("PASS cancel button delivered exactly once without taking focus")
       panel.finish(next, .cancelled)
+      panel.packageDownload(name: "pypdf", fraction: 0.8)
       panel.packageDownloadEnded()
       precondition(hud.isVisible && hud.ignoresMouseEvents)
       try! await Task.sleep(for: .milliseconds(3200))

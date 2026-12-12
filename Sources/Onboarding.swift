@@ -60,7 +60,14 @@ struct OnboardingView: View {
   let onFinish: () -> Void
 
   @State private var step: OnboardingStep = .welcome
-  @State private var modelsReady = ModelLibrary.ready
+  private var modelsReady: Bool {
+    !settings.running && ModelRole.allCases.allSatisfy { role in
+      guard let choice = settings.choices[role], settings.activeIDs[role] == choice,
+        let model = settings.entries.first(where: { $0.id == choice && $0.role == role })
+      else { return false }
+      return settings.isInstalled(model)
+    }
+  }
 
   var body: some View {
     ZStack(alignment: .top) {
@@ -83,14 +90,6 @@ struct OnboardingView: View {
       .padding(.bottom, 24)
     }
     .frame(minWidth: Self.windowSize.width, minHeight: Self.windowSize.height)
-    .task(id: step) {
-      guard step == .models else { return }
-      modelsReady = ModelLibrary.ready
-      while !modelsReady && !Task.isCancelled {
-        do { try await Task.sleep(nanoseconds: 400_000_000) } catch { return }
-        modelsReady = ModelLibrary.ready
-      }
-    }
   }
 
   // MARK: 骨架
@@ -620,11 +619,15 @@ private struct PermissionSetup: View {
         icon: "accessibility", title: "辅助功能", caption: "把成稿写进光标处",
         granted: accessibility
       ) { owner.allowAX() }
+      if mic && accessibility && !owner.permissionsReady {
+        Text("快捷键监听未启动，请检查辅助功能权限。")
+        Button("重新检查") { owner.checkPermissions() }
+      }
       if usesFn { FnKeyHint() }
     }
     .task {
-      owner.checkPermissions()
       while !Task.isCancelled {
+        owner.checkPermissions()
         mic = AVCaptureDevice.authorizationStatus(for: .audio) == .authorized
         accessibility = AXIsProcessTrusted()
         do { try await Task.sleep(nanoseconds: 500_000_000) } catch { return }

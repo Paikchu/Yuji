@@ -7,6 +7,7 @@ import Sparkle
   private lazy var updater = SPUUpdater(
     hostBundle: .main, applicationBundle: .main, userDriver: driver, delegate: self)
   private var deferredInstall: (() -> Void)?
+  private var committed = false
   private(set) var relaunching = false
 
   init(owner: VoiceApp) { self.owner = owner }
@@ -46,15 +47,15 @@ import Sparkle
     install()
   }
   func updaterWillRelaunchApplication(_ updater: SPUUpdater) {
+    committed = true
     relaunching = true
   }
   func updater(
     _ updater: SPUUpdater, didFinishUpdateCycleFor updateCheck: SPUUpdateCheck, error: Error?
   ) {
-    if error != nil {
-      relaunching = false
-      deferredInstall = nil
-    }
+    deferredInstall = nil
+    if error != nil { committed = false }
+    relaunching = committed
   }
 
   private func inform(_ title: String, _ detail: String) {

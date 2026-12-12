@@ -1,5 +1,6 @@
 import AppKit
 import Combine
+import Carbon
 import IOKit.hidsystem
 
 @MainActor final class Hotkeys: ObservableObject {
@@ -36,6 +37,14 @@ import IOKit.hidsystem
   private var modifiersUsed = false
   private var recordedKey: Shortcut?
 
+  private var observers: [(NotificationCenter, NSObjectProtocol)] = []
+  private var secureInput = false
+
+  deinit {
+    for (center, token) in observers { center.removeObserver(token) }
+    if let tap { CFMachPortInvalidate(tap) }
+  }
+
   init(defaults: UserDefaults = .standard) {
     self.defaults = defaults
     bindings =
@@ -43,6 +52,20 @@ import IOKit.hidsystem
         try? JSONDecoder().decode(ShortcutBindings.self, from: $0)
       } ?? ShortcutBindings()
     register()
+    func observe(_ center: NotificationCenter, _ name: Notification.Name) {
+      let token = center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+        MainActor.assumeIsolated { self?.resetGesture() }
+      }
+      observers.append((center, token))
+    }
+    for name in [NSWorkspace.willSleepNotification, NSWorkspace.didWakeNotification,
+      NSWorkspace.sessionDidResignActiveNotification, NSWorkspace.sessionDidBecomeActiveNotification,
+      NSWorkspace.screensDidSleepNotification, NSWorkspace.screensDidWakeNotification] {
+      observe(NSWorkspace.shared.notificationCenter, name)
+    }
+    for name in ["com.apple.screenIsLocked", "com.apple.screenIsUnlocked"] {
+      observe(DistributedNotificationCenter.default(), Notification.Name(name))
+    }
   }
 
   private func register() {
@@ -201,12 +224,13 @@ import IOKit.hidsystem
   }
 
   private func keyDown(_ key: CGKeyCode, flags: CGEventFlags, repeated: Bool) -> Bool {
-    if repeated || !pressed.insert(.keyboard(key)).inserted {
-      return swallowed.contains(key) || recording
-    }
+    if repeated { return swallowed.contains(key) || recording }
+    // A fresh physical press supersedes a release hidden by secure input.
+    pressed.insert(.keyboard(key))
+    swallowed.remove(key)
     modifiersUsed = true
     let consume: Bool
-    if key == 53 {
+    if key == 53, activeModifiers(in: flags)?.isEmpty == true {
       if recording {
         endEditing()
         consume = true
@@ -253,6 +277,22 @@ import IOKit.hidsystem
     }
     if event.getIntegerValueField(.eventSourceUserData) == editorShortcutEvent { return false }
     let key = CGKeyCode(event.getIntegerValueField(.keyboardEventKeycode))
+    // Keep the releasing modifier until modifier() evaluates the chord.
+    let changing = type == .flagsChanged ? ShortcutModifier(rawValue: key) : nil
+    let stale = held.filter { $0 != changing && !event.flags.contains($0.flag) }
+    if !stale.isEmpty {
+      held.subtract(stale)
+      modifiersUsed = true
+      recordedKey = nil
+    }
+    if tap != nil, type == .flagsChanged {
+      for case .keyboard(let code) in pressed
+      where !CGEventSource.keyState(.combinedSessionState, key: code) {
+        pressed.remove(.keyboard(code))
+        swallowed.remove(code)
+        if recordedKey?.key == code { recordedKey = nil }
+      }
+    }
     switch type {
     case .flagsChanged:
       if let mod = ShortcutModifier(rawValue: key) {
@@ -284,8 +324,21 @@ import IOKit.hidsystem
     return false
   }
 
+  func uninstall() {
+    guard let tap else { return }
+    CFMachPortInvalidate(tap)
+    self.tap = nil
+    resetGesture()
+  }
+
   func install() -> Bool {
-    if tap != nil { return true }
+    let secure = IsSecureEventInputEnabled()
+    if secure != secureInput {
+      secureInput = secure
+      resetGesture()
+    }
+    if let tap, CFMachPortIsValid(tap), CGEvent.tapIsEnabled(tap: tap) { return true }
+    uninstall()
     let events: [CGEventType] = [
       .flagsChanged, .keyDown, .keyUp, Self.systemDefined,
       .leftMouseDown, .rightMouseDown, .otherMouseDown,
@@ -309,7 +362,8 @@ import IOKit.hidsystem
         let source = CFMachPortCreateRunLoopSource(kCFAllocatorDefault, tap, 0)
         CFRunLoopAddSource(CFRunLoopGetMain(), source, .commonModes)
         CGEvent.tapEnable(tap: tap, enable: true)
-        return true
+        if CGEvent.tapIsEnabled(tap: tap) { return true }
+        uninstall()
       }
     }
     return false

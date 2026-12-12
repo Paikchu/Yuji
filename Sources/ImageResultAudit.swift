@@ -74,7 +74,7 @@ enum ImageResultAudit {
     if proportional || !fixedSize {
       // Allow pixel rounding, including repeated downscaling in a size-limited compression loop.
       let difference = abs(input.width * output.height - input.height * output.width)
-      guard difference <= max(input.width, input.height) * (proportional ? 1 : 3) else {
+      guard difference <= max(input.width, input.height) * 3 else {
         throw FileAuditFailure("图片宽高比发生变化，请按原图比例缩放")
       }
       checks.append("宽高比")

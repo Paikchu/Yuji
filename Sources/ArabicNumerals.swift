@@ -117,6 +117,11 @@ enum ArabicNumerals {
       }
       return replacing(m, groups)
     }
+    let decimal = pattern("(?:利率|阈值|数值|比例|系数|参数|价格|比率)(?:改为|改成|设为|设置为|为|是)?(?<value>" + hanNumber + ")")
+    process(decimal) { m in
+      guard let raw = group(m, "value"), raw.contains("点"), let number = converted(raw) else { return nil }
+      return replacing(m, [("value", number)])
+    }
     var previousClockEnd: Int?
     process(clock) { m in
       guard let raw = group(m, "hour"), let hour = converted(raw), (0...23).contains(Int(hour) ?? -1) else { return nil }

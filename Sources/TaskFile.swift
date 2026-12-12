@@ -144,6 +144,29 @@ struct TaskFile: Sendable {
         }
         return url.deletingLastPathComponent().appendingPathComponent(name, isDirectory: false)
       }
+      if errno == ENOTSUP || errno == EINVAL {
+        let destination = url.deletingLastPathComponent().appendingPathComponent(name)
+        if linkat(directory, temporary, directory, name, 0) == 0 { return destination }
+        if errno == EEXIST { continue }
+        // FAT does not support hard links. Reserve a fresh name before writing.
+        let output = openat(directory, name, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0o600)
+        if output < 0 && errno == EEXIST { continue }
+        guard output >= 0 else { throw VoiceError("无法创建结果文件，请检查写入权限") }
+        defer { close(output) }
+        do {
+          let file = FileHandle(fileDescriptor: output, closeOnDealloc: false)
+          try file.write(contentsOf: data)
+          try file.synchronize()
+          return destination
+        } catch {
+          var created = stat(), current = stat()
+          if fstat(output, &created) == 0, fstatat(directory, name, &current, AT_SYMLINK_NOFOLLOW) == 0,
+            current.st_dev == created.st_dev, current.st_ino == created.st_ino {
+            unlinkat(directory, name, 0)
+          }
+          throw error
+        }
+      }
       if errno != EEXIST { throw VoiceError("无法另存结果，请检查磁盘空间和文件夹权限") }
     }
     throw VoiceError("同名文件过多，请更换文件夹")

@@ -159,6 +159,9 @@ public func stft(
 
     let padded: MLXArray
     switch padMode {
+    case .reflect where audioLen <= padding:
+        // No full reflection is available. Keep at least one complete FFT frame.
+        padded = MLX.concatenated([MLXArray.zeros([padding]), audio, MLXArray.zeros([nFft - padding])])
     case .reflect:
         // Reflect padding: reverse slices at both ends
         let prefixSlice = audio[1..<(min(padding + 1, audioLen))]

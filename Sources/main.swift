@@ -103,7 +103,7 @@ if arguments.first == "--overlay-replay", arguments.count == 3 {
       let replay = try OverlayReplay(arguments[1], arguments[2])
       app.delegate = replay
       withExtendedLifetime(replay) { app.run() }
-    } catch { fputs(error.localizedDescription, stderr) }
+    } catch { fputs(error.localizedDescription, stderr); exit(1) }
   }
   exit(0)
 }
@@ -111,6 +111,17 @@ MainActor.assumeIsolated {
   let application = NSApplication.shared
   let delegate = VoiceApp()
   application.setActivationPolicy(.accessory)
+  let menu = NSMenu()
+  let appMenu = NSMenu()
+  menu.addItem(withTitle: "", action: nil, keyEquivalent: "").submenu = appMenu
+  appMenu.addItem(withTitle: "退出语记", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+  let edit = NSMenu(title: "编辑")
+  menu.addItem(withTitle: "", action: nil, keyEquivalent: "").submenu = edit
+  for (title, action, key) in [("撤销", "undo:", "z"), ("重做", "redo:", "Z"),
+    ("剪切", "cut:", "x"), ("复制", "copy:", "c"), ("粘贴", "paste:", "v"), ("全选", "selectAll:", "a")] {
+    edit.addItem(withTitle: title, action: Selector(action), keyEquivalent: key)
+  }
+  application.mainMenu = menu
   application.delegate = delegate
   withExtendedLifetime(delegate) { application.run() }
 }

@@ -55,6 +55,13 @@ enum ModelLocation {
     guard let data = try? Data(contentsOf: res.appendingPathComponent("YujiModels.json")) else {
       return included
     }
-    return store(data)
+    let current = store(data)
+    // The corrected BPE sidecar changes the manifest digest, not the pinned weights.
+    if current.lastPathComponent == "b354a796415cfe4f809bece318a9a2daa19364ab7ea04e0152bdad520b7f6048",
+      !FileManager.default.fileExists(atPath: current.path) {
+      let previous = root.appendingPathComponent("84f4ad4c886a815a5398480ae0a0e7ea5eb383ca9c96783c6aae8cb73c53e597")
+      if FileManager.default.fileExists(atPath: previous.path) { return previous }
+    }
+    return current
   }
 }

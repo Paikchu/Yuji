@@ -432,12 +432,12 @@ import ImageIO
     let id = bundleID.lowercased()
     return ignoredBundleIDs.contains { $0.lowercased() == id }
       || ["com.agilebits.", "com.1password.", "com.bitwarden.", "com.dashlane.",
-          "com.apple.passwords", "org.keepassxc.", "com.lastpass.", "com.keepersecurity."]
+          "com.apple.keychainaccess", "com.apple.passwords", "org.keepassxc.", "com.lastpass.", "com.keepersecurity."]
         .contains { id.hasPrefix($0) }
   }
 
   private func makeThumbnailPNG(from reps: [CapturedRepresentation]) -> Data? {
-    let imageTypes = ["public.png", "public.jpeg", "public.tiff", "com.compuserve.gif", "public.heic"]
+    let imageTypes = ["public.png", "public.jpeg", "public.tiff", "com.compuserve.gif", "org.webmproject.webp", "public.heic"]
     for uti in imageTypes {
       guard let data = reps.first(where: { $0.uti == uti })?.data,
         let source = CGImageSourceCreateWithData(data as CFData, nil)

@@ -75,7 +75,7 @@ struct Vocabulary {
     let relevant = terms.filter { t in
       // Offer manual spellings even when ASR missed the word. Learned substitutions
       // still need matching context. Rank actual mentions ahead of suggestions.
-      (includeManual && t.manual && t.heard.isEmpty)
+      (includeManual && t.manual)
         || text.localizedCaseInsensitiveContains(t.word)
         || (!t.heard.isEmpty && text.localizedCaseInsensitiveContains(t.heard)
           && (!t.cues.isDisjoint(with: context)
@@ -84,7 +84,7 @@ struct Vocabulary {
     let candidates = ranked(relevant, app: app, text: text, tokens: context).prefix(12)
     return
       (candidates.map { t in
-        t.heard.isEmpty
+        t.heard.isEmpty || (includeManual && t.manual)
           ? "Preferred spelling: " + t.word
           : "In this context the user previously corrected " + t.heard + " to " + t.word
       } + styles).joined(separator: "\n")
@@ -104,6 +104,7 @@ final class Lexicon: ObservableObject {
       try FileManager.default.createDirectory(
         at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
       guard sqlite3_open(url.path, &db) == SQLITE_OK else { throw VoiceError("无法打开本地词典。") }
+      sqlite3_busy_timeout(db, 1000)
       try execute(
         "CREATE TABLE IF NOT EXISTS terms(id INTEGER PRIMARY KEY, word TEXT UNIQUE COLLATE NOCASE, heard TEXT NOT NULL DEFAULT '', app TEXT NOT NULL DEFAULT '', cues TEXT NOT NULL DEFAULT '', evidence INTEGER DEFAULT 1, manual INTEGER DEFAULT 0)"
       )
@@ -150,7 +151,10 @@ final class Lexicon: ObservableObject {
       }
     }
   }
-  private func execute(_ sql: String, _ values: [String] = []) throws { try query(sql, values) }
+  private func execute(_ sql: String, _ values: [String] = []) throws {
+    try query(sql, values)
+    if storageError != nil { storageError = nil }
+  }
   func record(raw: String, mode: VoiceMode, app: String) -> Int64? {
     do {
       try execute(

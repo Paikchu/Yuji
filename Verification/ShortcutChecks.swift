@@ -28,8 +28,10 @@ import IOKit.hidsystem
       event.setIntegerValueField(.keyboardEventAutorepeat, value: repeatKey ? 1 : 0)
       return keys.handle(type, event)
     }
+    var currentFlags = CGEventFlags()
     func mod(_ modifier: ShortcutModifier, _ down: Bool) {
-      _ = send(.flagsChanged, modifier.rawValue, down ? modifier.flag : [])
+      if down { currentFlags.insert(modifier.flag) } else { currentFlags.remove(modifier.flag) }
+      _ = send(.flagsChanged, modifier.rawValue, currentFlags)
     }
     func volume(_ down: Bool) {
       let state = down ? NX_KEYDOWN : NX_KEYUP
@@ -40,8 +42,8 @@ import IOKit.hidsystem
       precondition(!keys.handle(event.type, event))
     }
     func tap(_ code: CGKeyCode, _ expected: Bool) {
-      precondition(send(.keyDown, code) == expected)
-      precondition(send(.keyUp, code) == expected)
+      precondition(send(.keyDown, code, currentFlags) == expected)
+      precondition(send(.keyUp, code, currentFlags) == expected)
     }
     func expect(_ expected: [ShortcutAction], line: UInt = #line) {
       RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.005))
@@ -62,6 +64,11 @@ import IOKit.hidsystem
     mod(.fn, false)
     volume(false)
     expect([])
+    _ = send(.flagsChanged, 55, ShortcutModifier.leftCommand.flag)
+    // Simulate a lost Command release before the next Fn press.
+    mod(.fn, true)
+    mod(.fn, false)
+    expect([.voice(.dictate)])
     // Shift was already down when the tap started. Its side may be unknown.
     for shift in [CGEventFlags.maskShift, .maskShift.union(ShortcutModifier.leftShift.flag)] {
       _ = send(.flagsChanged, 63, shift.union(.maskSecondaryFn))
@@ -154,6 +161,9 @@ import IOKit.hidsystem
     tap(0, false)
     mod(.leftShift, false)
     expect([])
+    precondition(!send(.keyDown, 53, [.maskCommand, .maskAlternate]))
+    precondition(!send(.keyUp, 53))
+    precondition(cancelled == 0)
     tap(53, true)
     precondition(cancelled == 1)
     keys.restoreDefaults()
