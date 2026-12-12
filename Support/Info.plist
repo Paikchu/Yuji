@@ -43,7 +43,7 @@
 	<key>SUEnableAutomaticChecks</key>
 	<false/>
 	<key>SUFeedURL</key>
-	<string>https://github.com/Paikchu/Yuji/releases/latest/download/appcast.xml</string>
+	<string>https://github.com/PodStrat/Yuji/releases/latest/download/appcast.xml</string>
 	<key>SUPublicEDKey</key>
 	<string>4jG/1BgP/7NfNZbmP1qy8/v1cj95+ivCddRlfc0Vayw=</string>
 	<key>SURequireSignedFeed</key>

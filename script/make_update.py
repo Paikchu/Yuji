@@ -24,7 +24,7 @@ if not release_notes and notes_path.is_file():
     release_notes = notes_path.read_text(encoding="utf-8").strip()
 if not release_notes:
     raise SystemExit(f"Missing release notes for {version}: fill in {notes_path} or set YUJI_RELEASE_SUMMARY")
-base = "https://github.com/Paikchu/Yuji/releases/download/v" + version + "/"
+base = "https://github.com/PodStrat/Yuji/releases/download/v" + version + "/"
 assets.mkdir(parents=True, exist_ok=True)
 sparkle_version = "2.10.1"
 tools_sha = "1a856d2a9edb8e628de88121d7be04cf0e2167f8641650b78fca00b14244cf27"
@@ -103,7 +103,7 @@ with tempfile.TemporaryDirectory(prefix='yuji-update-') as tmp:
     item = ET.SubElement(channel,"item")
     ET.SubElement(item,"title").text = "语记 "+version
     ET.SubElement(item, "description", {f"{{{ns}}}format": "markdown"}).text = release_notes
-    ET.SubElement(item, f"{{{ns}}}fullReleaseNotesLink").text = f"https://github.com/Paikchu/Yuji/releases/tag/v{version}"
+    ET.SubElement(item, f"{{{ns}}}fullReleaseNotesLink").text = f"https://github.com/PodStrat/Yuji/releases/tag/v{version}"
     for name,value in [("version",build),("shortVersionString",version),("minimumSystemVersion",info["LSMinimumSystemVersion"])]:
         ET.SubElement(item,f"{{{ns}}}{name}").text = value
     ET.SubElement(item,"enclosure",{"url":base+package.name,"type":"application/octet-stream",
