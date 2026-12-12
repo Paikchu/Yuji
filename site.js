@@ -76,6 +76,60 @@ function createRibbons(canvas) {
   return draw;
 }
 
+// Keep the Finder preview, file task and saved result in sync.
+const fileExamples = {
+  sheet: {
+    inputs: ["报名表.csv"], extension: "xlsx", size: "18 KB",
+    command: "把报名表转成 Excel，保留表头和每一行内容。", receipt: "已另存为 Excel，表头和数据都保留"
+  },
+  notes: {
+    inputs: ["上午.txt", "下午.txt"], extension: "txt", size: "12 KB",
+    command: "把两份会议记录合成一份，按顺序换行。", receipt: "已将两份记录合为一份文档"
+  },
+  photo: {
+    inputs: ["风景.png"], extension: "jpg", size: "142 KB",
+    command: "把照片转成 JPG，压到 150 KB 以下。", receipt: "已另存为 JPG，大小为 142 KB"
+  }
+};
+for (const sample of Object.values(fileExamples)) {
+  sample.output = sample.inputs[0].split(".")[0] + " - 处理后." + sample.extension;
+}
+
+function setupFileExamples(chapter, reset) {
+  const host = chapter.querySelector(".bar-host");
+  const grid = chapter.querySelector(".finder-grid");
+  const caption = chapter.querySelector(".demo-description");
+  function choose(key) {
+    const sample = fileExamples[key];
+    host.dataset.example = key;
+    const comma = sample.command.indexOf("，") + 1;
+    const clauses = ["“" + sample.command.slice(0, comma), sample.command.slice(comma) + "”"];
+    caption.replaceChildren(...clauses.map(words => {
+      const clause = document.createElement("span");
+      clause.textContent = words;
+      return clause;
+    }));
+    host.querySelector(".delivery-note span").textContent = sample.receipt;
+    const files = [...sample.inputs, sample.output];
+    grid.replaceChildren(...files.map(file => {
+      const item = document.createElement("div");
+      const icon = document.createElement("i");
+      icon.dataset.format = file.split(".").pop();
+      const label = document.createElement("span");
+      if (file === sample.output) {
+        item.className = "file-result";
+        const suffix = document.createElement("b");
+        suffix.textContent = "处理后." + sample.extension;
+        label.append(file.split(" - ")[0] + " - ", suffix);
+      } else label.textContent = file;
+      item.append(icon, label);
+      return item;
+    }));
+    reset();
+  }
+  return choose;
+}
+
 // FileTaskPanel.swift — render from the demo clock so replay and scrubbing share the same frames.
 function createTaskPanel(host) {
   const panel = document.createElement("div");
@@ -84,29 +138,32 @@ function createTaskPanel(host) {
   panel.innerHTML = `
     <div class="task-content">
       <button type="button" class="task-cancel" aria-label="取消任务" title="取消任务">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 8l8 8M16 8l-8 8"/></svg>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.65 7.65l8.7 8.7M16.35 7.65l-8.7 8.7"/></svg>
       </button>
-      <span class="task-saved" hidden aria-hidden="true">
-        <svg viewBox="0 0 24 24"><path d="M7 12l3.5 3.5 6.5-7"/></svg>
+      <span class="task-document" hidden aria-hidden="true">
+        <svg viewBox="0 0 24 24"><path d="M7.7 3.8h6.1l4.1 4.1v10.6a1.7 1.7 0 0 1-1.7 1.7H7.7A1.7 1.7 0 0 1 6 18.5v-13a1.7 1.7 0 0 1 1.7-1.7Zm5.7.5v3.2q0 .9.9.9h3.2"/></svg>
       </span>
       <span class="task-copy">
         <span class="task-heading"><span class="task-title"></span><span class="task-counter"></span></span>
         <span class="task-detail"></span>
       </span>
       <span class="task-ring" role="progressbar" aria-label="执行进度">
-        <svg viewBox="0 0 44 44" aria-hidden="true">
-          <circle cx="22" cy="22" r="20.25" stroke="white" stroke-opacity=".15"/>
-          <circle cx="22" cy="22" r="20.25" class="task-arc" stroke-linecap="round"/>
+        <svg viewBox="0 0 34 34" aria-hidden="true">
+          <circle cx="17" cy="17" r="15.875" stroke="white" stroke-opacity=".15"/>
+          <circle cx="17" cy="17" r="15.875" class="task-arc" stroke-linecap="round"/>
+        </svg>
+        <svg class="task-result" viewBox="0 0 34 34" aria-hidden="true" hidden>
+          <path d="M10.8 17.1 15.1 22 23.6 11.7"/>
         </svg>
         <span class="task-percent"></span>
       </span>
     </div>`;
   host.append(panel);
   const get = name => panel.querySelector(".task-" + name);
-  const cancel = get("cancel"), saved = get("saved"), title = get("title");
+  const cancel = get("cancel"), documentIcon = get("document"), title = get("title");
   const counter = get("counter"), detail = get("detail"), ring = get("ring");
-  const arc = get("arc"), percent = get("percent");
-  const circumference = 2 * Math.PI * 20.25;
+  const arc = get("arc"), percent = get("percent"), result = get("result");
+  const circumference = 2 * Math.PI * 15.875;
 
   // SwiftUI's easeOut (0, 0, .58, 1) evaluated at a given time instead of a CSS transition.
   function opening(t) {
@@ -121,33 +178,31 @@ function createTaskPanel(host) {
     return u * u * (3 - 2 * u);
   }
 
-  // track(files) reports completed images in thousandths. Only a saved file reaches 100%.
-  const stages = [
-    [0,    "生成脚本", "1/5 轮", "3 个文件", null],
-    [1350, "文件处理", "", "合并 3 个文件", null],
-    [1850, "文件处理", "", "合并 3 个文件", .333],
-    [2480, "文件处理", "", "合并 3 个文件", .666],
-    [3110, "文件处理", "", "合并 3 个文件", .99],
-    [3350, "核对结果", "", "合并 3 个文件", .99],
-    [4200, "文件处理", "1.2 MB", "01 - 处理后.png", 1]
-  ];
-  // The longer Finder walkthrough includes one failed validation and retry.
-  const retryStages = [
-    stages[0],
-    [1350, "修正脚本", "2/5 轮", "3 个文件", null],
-    ...stages.slice(1).map(([start, ...rest]) => [start + 1350, ...rest])
-  ];
-  const fileStages = host.closest("#files") ? retryStages : stages;
-  // An existing file skill can start immediately, without generating another script.
-  const savedSkill = [
-    [0,    "压缩图片", "", "照片.png", null],
-    [480,  "压缩图片", "", "照片.png", .35],
-    [980,  "压缩图片", "", "照片.png", .76],
-    [1410, "核对结果", "", "照片.png", .99],
-    [2100, "压缩图片", "142 KB", "照片 - 处理后.jpg", 1]
-  ];
-  let previousStage, previousOpen, previousAngle;
-  return (ms, reduced = false, mode) => {
+  // Only the longer Finder walkthrough includes a validation retry.
+  const withRetry = !!host.closest("#files");
+  const timelines = new Map();
+  function timeline(sample) {
+    if (timelines.has(sample)) return timelines.get(sample);
+    const name = "文件处理";
+    const count = sample.inputs.length + " 个文件";
+    const input = sample.inputs.length > 1 ? "合并 " + count : sample.inputs[0];
+    const start = withRetry ? 2700 : 1350;
+    const end = start + 2850;
+    const states = [];
+    states.push([0, "生成脚本", "1/5 轮", count, null]);
+    if (withRetry) states.push([1350, "修正脚本", "2/5 轮", count, null]);
+    states.push(
+      [start, name, "", input, null],
+      [start + 480, name, "", input, .35],
+      [start + 980, name, "", input, .72],
+      [end - 790, "核对结果", "", input, .99],
+      [end, name, sample.size, sample.output, 1]
+    );
+    timelines.set(sample, states);
+    return states;
+  }
+  let previousStage, previousOpen, previousAngle, wasCancelled;
+  return (ms, reduced, sample) => {
     if (panel.hidden !== (ms < 0)) panel.hidden = ms < 0;
     if (ms < 0) return;
     const open = reduced ? 1 : opening(ms / 230);
@@ -155,33 +210,39 @@ function createTaskPanel(host) {
       panel.style.setProperty("--task-open", open);
       previousOpen = open;
     }
-    const stage = (mode === "skills" ? savedSkill : fileStages).findLast(([start]) => ms >= start);
+    const stage = timeline(sample).findLast(([start]) => ms >= start);
     const [, name, count, info, fraction] = stage;
-    if (stage !== previousStage) {
+    const cancelled = host.hasAttribute("data-aborted");
+    const finished = cancelled || fraction === 1;
+    if (stage !== previousStage || cancelled !== wasCancelled) {
       title.textContent = name;
       counter.textContent = count;
-      counter.hidden = !count;
-      detail.textContent = info;
-      cancel.hidden = fraction === 1;
-      saved.hidden = fraction !== 1;
-      const length = (fraction ?? .28) * circumference;
-      arc.setAttribute("stroke-dasharray", length + " " + circumference);
-      percent.textContent = fraction === null ? "" : Math.round(100 * fraction) + "%";
-      if (fraction === null) ring.removeAttribute("aria-valuenow");
-      else ring.setAttribute("aria-valuenow", Math.round(100 * fraction));
+      counter.hidden = !count || cancelled;
+      detail.textContent = cancelled ? "已取消" : info;
+      cancel.hidden = finished;
+      documentIcon.hidden = !finished;
+      result.toggleAttribute("hidden", !finished);
+      ring.classList.toggle("cancelled-task", cancelled);
+      result.querySelector("path").setAttribute("d", cancelled ? "M11 17h12" : "M10.8 17.1 15.1 22 23.6 11.7");
+      const value = Math.min(99, Math.round(100 * fraction));
+      percent.textContent = finished || fraction === null ? "" : value + "%";
+      arc.setAttribute("stroke-dasharray", finished ? "none" : (fraction ?? .28) * circumference + " " + circumference);
+      if (cancelled || fraction === null) ring.removeAttribute("aria-valuenow");
+      else ring.setAttribute("aria-valuenow", finished ? 100 : value);
+      ring.setAttribute("aria-valuetext", cancelled ? "已取消" : finished ? "处理完成" : percent.textContent || "正在执行");
       previousStage = stage;
+      wasCancelled = cancelled;
     }
     // FileProgressRing samples the indeterminate arc at 30 Hz and turns 300 degrees per second.
-    const angle = fraction === null && !reduced ? Math.floor(ms * .03) * 10 : -90;
+    const angle = !finished && fraction === null && !reduced ? Math.floor(ms * .03) * 10 : -90;
     if (angle !== previousAngle) {
-      arc.setAttribute("transform", "rotate(" + angle + " 22 22)");
+      arc.setAttribute("transform", "rotate(" + angle + " 17 17)");
       previousAngle = angle;
     }
   };
 }
 
-// Geometry is in macOS points. Overlay.swift uses a fixed 28 pt height and a
-// 44 pt meter. Only the audio input and the duration of the work are simulated.
+// VoiceBar geometry is in Mac points. All five recording states use the same capsule.
 const clamp = x => Math.max(0, Math.min(1, x));
 function smooth(t) {
   const u = clamp(t);
@@ -189,11 +250,11 @@ function smooth(t) {
 }
 
 const voiceModes = {
-  dictation: { color: "#75edc4", icon: "mic", width: 134 },
-  translate: { color: "#8ac7ff", icon: "language", width: 134 },
-  rewrite: { color: "#ffc47d", icon: "edit", width: 134 },
-  files: { color: "#ffc47d", label: "3 个文件", width: 160 },
-  skills: { color: "#ffc47d", label: "照片.png", width: 164 }
+  dictation: { color: "#75edc4", icon: "mic" },
+  files: { color: "#ffc47d", icon: "file" },
+  translate: { color: "#8ac7ff", icon: "language" },
+  rewrite: { color: "#ffc47d", icon: "edit", prompt: "请说改写要求" },
+  compose: { color: "#ffc47d", icon: "edit", prompt: "请说要写什么" }
 };
 
 // Sample at 60 Hz so seeking, replay and high refresh rates give the same bars.
@@ -221,7 +282,7 @@ function speechEnvelope() {
 const speech = speechEnvelope();
 const handoff = 820;
 const delivery = 1260;
-const arrival = delivery + 320;
+const arrival = delivery + 140;
 
 function createBar(host, withTasks = false) {
   const task = withTasks ? createTaskPanel(host) : null;
@@ -229,178 +290,183 @@ function createBar(host, withTasks = false) {
   bar.className = "voice-bar";
   bar.innerHTML = `
     <svg class="meter" aria-hidden="true">
-      <g fill="currentColor">${'<rect rx="1"/>'.repeat(13)}</g>
-      <use class="mode-icon" width="20" height="20" x="31" y="4" fill="white"/>
-      <path class="arrow" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+      <g class="columns" fill="currentColor">${'<rect width="2" rx="1"/>'.repeat(13)}</g>
+      <use class="mode-icon" width="20" height="20" y="4" color="white" fill="white"/>
+      <g class="progress-ring" fill="none" stroke-width="2" stroke-linecap="round">
+        <circle r="9.5" stroke="white" stroke-opacity=".18"/>
+        <circle class="voice-progress" r="9.5" stroke="currentColor" transform="rotate(-90)"/>
+        <path class="voice-check" d="M-4.5 0 -1.5 3 4.5-3" stroke="currentColor" stroke-linejoin="round"/>
+      </g>
     </svg>
-    <span class="bar-label"></span>
+    <button type="button" class="ring-cancel" hidden aria-label="正在识别文件操作，点击取消" title="取消文件操作"></button>
     <button type="button" class="cancel-input" aria-label="取消本次演示" title="取消">
       <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M6.5 6.5l7 7m-7 0 7-7"/></svg>
     </button>
-    <button type="button" class="finish-input" aria-label="结束录音演示" title="完成">
-      <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5.5 10l3 3 6-6"/></svg>
+    <button type="button" class="finish-input" aria-label="结束录音演示" title="结束录音">
+      <svg viewBox="0 0 20 20" aria-hidden="true">
+        <circle cx="10" cy="10" r="9.3" fill-opacity=".09" stroke="currentColor" stroke-width="1.4"/>
+        <rect x="6.25" y="6.25" width="7.5" height="7.5" rx="1.6"/>
+      </svg>
     </button>`;
   host.append(bar);
   const meter = bar.querySelector(".meter");
-  const columns = [...meter.querySelectorAll("rect")];
+  const columns = [...meter.querySelectorAll(".columns rect")];
   const icon = bar.querySelector(".mode-icon");
-  const arrow = bar.querySelector(".arrow");
+  const ring = bar.querySelector(".progress-ring");
+  const arc = bar.querySelector(".voice-progress");
+  const check = bar.querySelector(".voice-check");
   const finish = bar.querySelector(".finish-input");
   const cancel = bar.querySelector(".cancel-input");
-  const label = bar.querySelector(".bar-label");
-  let mode;
+  const ringCancel = bar.querySelector(".ring-cancel");
+  const metrics = getComputedStyle(host);
+  const recordWidth = Number(metrics.getPropertyValue("--record-width"));
+  const recordHeight = Number(metrics.getPropertyValue("--record-height"));
+  let mode, lastWidth;
 
   function setMode(next) {
     mode = next;
-    const { width, color, icon: symbol, label: text } = mode;
-    host.style.setProperty("--source-width", width);
-    bar.style.setProperty("--tint", color);
-    meter.setAttribute("viewBox", `0 0 ${width} 28`);
-    if (symbol) icon.setAttribute("href", "#voice-" + symbol);
-    else icon.removeAttribute("href");
-    label.textContent = text || "";
+    bar.style.setProperty("--tint", next.color);
+    icon.setAttribute("href", "#voice-" + next.icon);
+    bar.title = next.prompt || "";
+    cancel.setAttribute("aria-label", next.prompt ? next.prompt + "，取消本次演示" : "取消本次演示");
   }
 
-  // Relative to the end of speech. The check stays fixed as the left edge moves.
-  function draw(name, elapsed, listen, reduced = false) {
-    const next = voiceModes[name];
-    if (next && mode !== next) setMode(next);
-    const file = name === "files" || name === "skills";
-    const t = elapsed - listen;
-    const taskTime = file ? t - handoff : -1;
-    task?.(taskTime, reduced, name);
-    const end = file ? handoff : arrival + 330;
-    bar.hidden = !next || elapsed < 0 || t >= end + 100;
-    if (bar.hidden) return;
-    const remaining = reduced ? 0 : (1 - clamp(elapsed / 160)) ** 3;
-    const merge = smooth(t / 240);
-    const fold = smooth(t / 170);
-    const shaft = smooth((t - 105) / 160);
-    const land = file ? 0 : smooth((t - delivery) / 320);
-    const pop = reduced ? 0 : Math.sin(Math.PI * clamp((t - arrival) / 240)) ** 2;
-    const stage = .55 * smooth((t - 210) / 240) + .10 * smooth((t - 510) / 240)
-      + .35 * smooth((t - 940) / 240);
-    const left = file ? 0 : 62 * stage * (1 - land) + 106 * land;
-    bar.style.setProperty("--left", left);
-    bar.style.opacity = (1 - .75 * remaining) * (1 - clamp((t - end) / 100));
-    bar.style.transform = remaining ? `translateY(${remaining * 10.71}%) scaleX(${1 - .06 * remaining})` : "";
-    cancel.hidden = !file && t >= 0;
-    finish.disabled = t >= 0;
-    finish.hidden = file && merge >= .25;
-    finish.style.opacity = file ? clamp(1 - 4 * merge) : 1;
-    finish.style.setProperty("--scale", 1 + .18 * pop);
-    icon.style.opacity = 1 - fold;
-    icon.setAttribute("transform", `translate(${41 - 18 * fold} 14) scale(${1 - .65 * fold}) translate(-41 -14)`);
-    const journey = !file && t >= 0;
-    arrow.style.opacity = journey ? smooth((96 - left) / 13) : 0;
-    if (journey) {
-      const tip = left + 17.5 + 3.5 * fold, tail = left + 10.5 + 4.5 * fold;
-      const reach = 3.5 + 2.5 * fold, gap = 3.5 * (1 - fold);
-      arrow.setAttribute("d", `M${tail} ${14 - reach}L${tip} ${14 + gap}M${tail} ${14 + reach}L${tip} ${14 - gap}M${tip} 14h${-14 * shaft}`);
-      arrow.setAttribute("stroke-width", 1.7 + .9 * merge);
-      arrow.style.stroke = `color-mix(in srgb, currentColor ${100 * merge}%, white)`;
-      bar.style.setProperty("--cross", .13 * (1 - merge));
-    } else bar.style.setProperty("--cross", 0);
+  function resize(width) {
+    if (lastWidth === width) return;
+    lastWidth = width;
+    bar.style.setProperty("--bar-width", width);
+    meter.setAttribute("viewBox", `0 0 ${width} ${recordHeight}`);
+    icon.setAttribute("x", width / 2 - 10);
+    ring.setAttribute("transform", `translate(${width / 2} ${recordHeight / 2})`);
+  }
 
-    const levels = speech[Math.floor(Math.min(elapsed, listen) * .06) % speech.length];
-    const live = file ? 1 - merge ** 2 : 1 - merge;
-    const spread = smooth((t - 60) / 240);
+  function drawProgress(t, fold, file, reduced) {
+    // VoiceJourney stops at the confirmed stage. A file command hands off
+    // directly to the task panel, without a premature completion check.
+    const position = .55 * smooth((t - 210) / 240) + .10 * smooth((t - 510) / 240)
+      + (file ? 0 : .23 * smooth((t - 940) / 240));
+    const start = Math.max(.08, position);
+    const progress = file ? start : start + (1 - start) * smooth((t - delivery) / 140);
+    ring.style.opacity = smooth((fold - .25) / .55);
+    arc.setAttribute("stroke-dasharray", (2 * Math.PI * 9.5 * progress) + " 60");
+    const age = t - arrival;
+    const rise = smooth(age / 110), settle = smooth((age - 110) / 110);
+    const scale = reduced ? 1 : .35 + .81 * rise - .16 * settle;
+    check.setAttribute("transform", "scale(" + scale + ")");
+    check.style.opacity = file ? 0 : smooth(age / 60);
+  }
+
+  function drawMeter(elapsed, listening) {
+    const levels = speech[Math.floor(elapsed * .06) % speech.length];
+    const live = clamp(3 * listening - 2);
+    const center = lastWidth / 2;
+    const step = 3.5 - .5 * listening;
     columns.forEach((column, i) => {
       const offset = i - 6;
-      const distance = Math.abs(offset);
-      const pulse = .5 + .5 * Math.cos(t * .0056 - (file ? offset : i) * 1.15);
-      const opacity = Math.min(1, .74 + levels[i] - .045 * distance);
-      let x = mode.width - 53 + offset * 3.5, width = 2, alpha = opacity;
-      if (journey) {
-        x = 102 - (12 - i) * (3.5 + (67 / 12 - 3.5) * spread);
-        alpha = smooth((x - left - 22) / 10) * (opacity * live + merge * (.32 + .42 * pulse));
-      } else if (file) {
-        x += (1 - live) * 11.5 + offset * Math.max(0, 1 - live * 3) * 1.5;
-        if (distance <= 1) {
-          width += (1 - live) * (1 + .8 * pulse);
-          alpha = live * opacity + (1 - live) * (.38 + .62 * pulse);
-        } else alpha *= clamp(live * 7 - distance);
-      }
-      const height = width + levels[i] * 16 * live;
-      column.setAttribute("x", x - width / 2);
-      column.setAttribute("y", 14 - height / 2);
-      column.setAttribute("width", width);
+      const opacity = Math.min(1, .74 + levels[i] - .045 * Math.abs(offset));
+      column.style.opacity = offset === 0 || Math.abs(offset) > 5 ? 0 : live * opacity;
+      if (!live) return;
+      const x = center + offset * step + Math.sign(offset) * 10 * listening;
+      const height = 2 + levels[i] * 16 * live;
+      column.setAttribute("x", x - 1);
+      column.setAttribute("y", (recordHeight - height) / 2);
       column.setAttribute("height", height);
-      column.setAttribute("rx", width / 2);
-      column.style.opacity = alpha;
     });
   }
-  return draw;
+
+  return (name, elapsed, listen, reduced = false) => {
+    const next = voiceModes[name];
+    if (next && mode !== next) setMode(next);
+    const file = name === "files";
+    const t = elapsed - listen;
+    task?.(file ? t - handoff : -1, reduced, fileExamples[host.dataset.example || "sheet"]);
+    const end = file ? handoff : arrival + 440;
+    bar.hidden = !next || elapsed < 0 || t >= end + 100;
+    if (bar.hidden) return;
+
+    const remaining = reduced ? 0 : (1 - clamp(elapsed / 160)) ** 3;
+    const fold = smooth(t / 240);
+    const listening = 1 - fold;
+    resize(recordHeight + (recordWidth - recordHeight) * listening);
+    bar.style.opacity = (1 - .75 * remaining) * (1 - clamp((t - end) / 100));
+    bar.style.transform = remaining ? `translateY(${remaining * 10.71}%) scale(${1 - .06 * remaining})` : "";
+
+    cancel.disabled = finish.disabled = t >= 0;
+    cancel.style.opacity = finish.style.opacity = clamp(4 * listening - 3);
+    ringCancel.hidden = !file || t < 0 || t >= handoff;
+    icon.style.opacity = clamp(2 * listening - 1 - fold);
+    drawMeter(Math.min(elapsed, listen), listening);
+    drawProgress(t, fold, file, reduced);
+  };
 }
 
-function setupClipboard(demo, selectStep) {
-  const modes = demo.closest(".chapter").querySelector(".clip-modes");
-  const scene = demo.querySelector(".scene-clipboard");
-  const description = demo.querySelector(".demo-description");
-  const pasteDescription = description.textContent;
-  modes.hidden = false;
-  modes.addEventListener("click", event => {
-    const button = event.target.closest("[data-clip-mode]");
-    if (!button) return;
-    const copy = button.dataset.clipMode === "copy";
-    for (const mode of modes.querySelectorAll("button")) {
-      mode.setAttribute("aria-pressed", String(mode === button));
+// The same voice task rewrites the selection or drafts text at an empty caret.
+function setupTextTask(chapter, reset) {
+  const demo = chapter;
+  const speaker = demo.querySelector(".demo-description");
+  const original = demo.querySelector(".original");
+  const final = demo.querySelector(".draft-result");
+  const outcome = demo.querySelector(".delivery-note span");
+  const steps = [...demo.querySelectorAll(".step span")];
+  const selection = {
+    prompt: speaker.textContent,
+    result: final.textContent,
+    notice: outcome.textContent,
+    steps: steps.map(step => step.textContent)
+  };
+  const draft = {
+    prompt: "“写条通知，周三下午两点在会议室开会。”",
+    result: "请大家周三下午两点到会议室开会。",
+    notice: "已写入草稿",
+    steps: ["说出要求", "起草", "写入草稿"]
+  };
+  return task => {
+    const compose = task === "compose";
+    const example = compose ? draft : selection;
+    demo.dataset.task = task;
+    speaker.textContent = example.prompt;
+    original.querySelector(".selection").hidden = compose;
+    original.querySelector(".caret").hidden = !compose;
+    final.textContent = example.result;
+    outcome.textContent = example.notice;
+    steps.forEach((step, i) => step.textContent = example.steps[i]);
+    reset();
+  };
+}
+
+// These examples illustrate open-ended requests, not a list of commands.
+function setupExamples(chapter, demo, reset) {
+  if (chapter.id === "files") {
+    const choose = setupFileExamples(demo, reset);
+    const picker = chapter.querySelector(".task-examples");
+    const examples = [["sheet", "转换表格"], ["notes", "合并文档"], ["photo", "压缩图片"]];
+    let index = 0;
+    function select(i) {
+      index = (i + examples.length) % examples.length;
+      const [key, label] = examples[index];
+      picker.querySelector("strong").textContent = label;
+      choose(key);
     }
-    scene.toggleAttribute("data-copy", copy);
-    scene.querySelector(".clip-return").textContent = copy ? "↵ 复制" : "↵ 粘贴";
-    demo.querySelector(".s2 span").textContent = copy ? "回车复制" : "回车粘贴";
-    description.textContent = copy
-      ? "没有可编辑的光标或选区时，搜索「西岸」，按回车只会把「西岸美术馆」复制到剪贴板。"
-      : pasteDescription;
-    selectStep(1);
-  });
-}
-
-function setupModels(demo) {
-  const filters = demo.querySelector(".model-filters");
-  const list = demo.querySelector(".model-list");
-  const feedback = demo.querySelector(".model-feedback");
-  const count = demo.querySelector(".model-count");
-  const presets = [...list.children];
-  filters.hidden = false;
-  for (const filter of filters.children) {
-    filter.addEventListener("click", () => {
-      for (const item of filters.children) item.setAttribute("aria-pressed", item === filter);
-      const key = filter.dataset.filter;
-      for (const preset of presets) {
-        preset.hidden = key !== "all" && !preset.dataset.group.split(" ").includes(key);
-      }
-      list.scrollTop = 0;
-      const selected = list.querySelector('li:not([hidden]) [aria-pressed="true"]')?.parentElement;
-      if (selected) list.scrollTop = Math.max(0, selected.offsetTop + selected.offsetHeight - list.clientHeight);
-      count.textContent = presets.filter(item => !item.hidden).length + " 款预设";
-      feedback.textContent = filter.textContent + "，" + count.textContent;
-    });
-  }
-  for (const preset of presets) {
-    const button = preset.querySelector("button");
-    const name = preset.querySelector(".model-name").textContent;
-    button.disabled = false;
-    button.setAttribute("aria-label", "选用 " + name);
-    button.addEventListener("click", () => {
-      for (const option of list.querySelectorAll("button")) {
-        option.setAttribute("aria-pressed", option === button);
-        option.textContent = option === button ? "已选中" : "选用";
-      }
-      feedback.textContent = "已选中 " + name + "，演示不会下载模型。";
-    });
+    picker.hidden = false;
+    picker.querySelector(".previous").addEventListener("click", () => select(index - 1));
+    picker.querySelector(".next").addEventListener("click", () => select(index + 1));
+    document.querySelector('.lines a[href="#files"]').addEventListener("click", () => select(0));
+  } else if (chapter.id === "rewrite") {
+    const choose = setupTextTask(demo, reset);
+    const picker = chapter.querySelector(".text-modes");
+    picker.hidden = false;
+    for (const button of picker.children) {
+      button.addEventListener("click", () => {
+        for (const item of picker.children) item.setAttribute("aria-pressed", String(item === button));
+        choose(button.dataset.task);
+      });
+    }
   }
 }
 
 // One clock per demo: seeking, pausing, tab changes and off-screen time all share
 // the same playhead. With reduced motion the buttons select still frames.
-function playback(element, controls, motion, duration, render, onEnd) {
-  const toggle = document.createElement("button");
-  toggle.className = "playback";
-  toggle.type = "button";
-  toggle.innerHTML = '<svg class="icon" aria-hidden="true"><use/></svg>';
-  controls.append(toggle);
-
+function playback(element, motion, duration, render, onEnd) {
   let position = 0, visible = false, paused = false, last, frame;
   const running = () => visible && !paused && !document.hidden && !motion.matches && position < duration;
   function tick(now) {
@@ -415,12 +481,6 @@ function playback(element, controls, motion, duration, render, onEnd) {
     cancelAnimationFrame(frame);
     last = 0;
     const done = position >= duration;
-    const icon = done ? "replay" : paused ? "play" : "pause";
-    const title = done ? "重新播放" : paused ? "继续播放" : "暂停演示";
-    toggle.hidden = motion.matches;
-    toggle.title = title;
-    toggle.setAttribute("aria-label", title);
-    toggle.querySelector("use").setAttribute("href", "#i-" + icon);
     element.toggleAttribute("data-playing", running());
     element.toggleAttribute("data-ended", done);
     element.toggleAttribute("data-paused", paused);
@@ -435,10 +495,6 @@ function playback(element, controls, motion, duration, render, onEnd) {
     sync();
   }
 
-  toggle.addEventListener("click", () => {
-    if (position === duration) seek(0);
-    else seek(position, !paused);
-  });
   document.addEventListener("visibilitychange", sync);
   new IntersectionObserver(([entry]) => {
     visible = entry.isIntersecting && entry.intersectionRatio >= .28;
@@ -475,49 +531,51 @@ function createVoiceDemo(motion) {
       lastWave = wave;
     }
     modes[index].style.setProperty("--fraction", still ? 1 : ms / duration);
-    const ready = still || ms >= result;
+    const aborted = host.hasAttribute("data-aborted");
+    if (aborted && ms === duration) {
+      stopped = true;
+      cancelled.hidden = false;
+    }
+    const ready = !aborted && (still || ms >= result);
     show.toggleAttribute("data-result", ready && !stopped);
-    const idle = !stopped && (still || ms === duration);
-    clip.hidden = name !== "clipboard" || (ready && !idle);
-    const file = name === "files" || name === "skills";
+    const idle = !stopped && (still || (!automatic && ms === duration));
+    clip.hidden = name !== "clipboard";
+    const file = name === "files";
     const time = stopped ? -1 : idle ? (file ? result : 1050) : ms;
     drawBar(name, time, listen, still);
     if (host.inert !== (still || stopped)) host.inert = still || stopped;
   }
-  const seek = playback(show, controls, motion, 1, render, () => {
-    if (automatic && index < modes.length - 1) {
-      select(index + 1);
-      return true;
-    }
-    if (automatic) {
-      select(0, true);
-      return true;
-    }
-    return false;
+  const seek = playback(show, motion, 1, render, () => {
+    if (!automatic) return false;
+    select((index + 1) % modes.length);
+    return true;
   });
 
-  function select(i, rest = false) {
+  function select(i) {
+    host.removeAttribute("data-aborted");
     index = i;
     name = examples[i].dataset.name;
     show.dataset.mode = name;
     listen = name === "dictation" ? 3300 : 2600;
     result = name === "files" ? listen + handoff + 4200
-      : name === "skills" ? listen + handoff + 2100
       : name === "clipboard" ? 2500 : listen + delivery;
-    duration = result + (["skills", "files"].includes(name) ? 3000 : 2500);
+    duration = result + 3000;
     cancelled.hidden = true;
     stopped = false;
     choices.style.setProperty("--mode", i);
     modes.forEach((button, j) => {
       button.setAttribute("aria-pressed", String(j === i));
-      examples[j].toggleAttribute("data-active", j === i);
-      examples[j].inert = i !== j;
-      examples[j].setAttribute("aria-hidden", String(j !== i));
     });
-    seek(rest ? duration : 0, false, duration);
+    for (const example of examples) {
+      const active = example.dataset.name === name;
+      example.toggleAttribute("data-active", active);
+      example.inert = !active;
+      example.setAttribute("aria-hidden", String(!active));
+    }
+    seek(0, false, duration);
   }
+  examples.forEach(example => { example.hidden = false; });
   modes.forEach((button, i) => {
-    examples[i].hidden = false;
     button.addEventListener("click", () => {
       automatic = false;
       select(i);
@@ -525,9 +583,12 @@ function createVoiceDemo(motion) {
   });
   show.addEventListener("click", event => {
     if (event.target.closest(".finish-input")) {
-      automatic = false;
       seek(listen);
-    } else if (event.target.closest(".cancel-input, .task-cancel")) {
+    } else if (event.target.closest(".task-cancel")) {
+      automatic = false;
+      host.setAttribute("data-aborted", "");
+      seek(result);
+    } else if (event.target.closest(".cancel-input, .ring-cancel")) {
       automatic = false;
       cancelled.hidden = false;
       stopped = true;
@@ -539,16 +600,8 @@ function createVoiceDemo(motion) {
   select(0);
 }
 
-function createChapter(chapter, motion) {
-  const demo = chapter.querySelector(".demo");
-  const name = chapter.id;
-  const title = demo.querySelector(".pref-bar");
-  if (title) {
-    const sidebar = document.getElementById("settings-navigation").content.cloneNode(true);
-    sidebar.querySelector('[data-pane="' + name + '"]').classList.add("current");
-    title.after(sidebar);
-  }
-  if (name === "models") return setupModels(demo);
+function createChapter(demo, motion) {
+  const name = demo.dataset.task || demo.closest(".chapter").id;
   const controls = demo.querySelector(".step-list");
   const steps = [...controls.querySelectorAll(".step")];
   const lengths = demo.dataset.durations.split(",").map(Number);
@@ -558,10 +611,15 @@ function createChapter(chapter, motion) {
   const bar = host && createBar(host, name === "files");
   const listen = name === "files" ? lengths[0] - handoff : lengths[0];
   let step, cancelled = false;
-  const seek = playback(demo, controls, motion, duration, ms => {
-    if (ms === 0) cancelled = false;
+  const seek = playback(demo, motion, duration, ms => {
+    if (ms === 0) {
+      cancelled = false;
+      host?.removeAttribute("data-aborted");
+    }
+    const aborted = host?.hasAttribute("data-aborted");
+    if (aborted && ms === duration) cancelled = true;
     demo.toggleAttribute("data-cancelled", cancelled);
-    const next = cancelled ? 0 : ms < starts[1] ? 0 : ms < starts[2] ? 1 : 2;
+    const next = cancelled || aborted ? 0 : ms < starts[1] ? 0 : ms < starts[2] ? 1 : 2;
     if (step !== next) {
       step = next;
       demo.dataset.step = step;
@@ -570,39 +628,44 @@ function createChapter(chapter, motion) {
     const progress = (motion.matches || cancelled) ? 1 : (ms - starts[step]) / lengths[step];
     steps[step].style.setProperty("--fraction", clamp(progress));
     if (bar) {
+      const delivered = name === "files" ? ms === duration
+        : ms >= starts[2] + 760;
+      demo.toggleAttribute("data-delivered", !cancelled && !aborted && delivered);
       const time = cancelled ? -1 : ms;
-      bar(name, time, listen, motion.matches);
+      bar(demo.dataset.task || name, time, listen, motion.matches);
       const inactive = motion.matches || cancelled || ms === duration;
       if (host.inert !== inactive) host.inert = inactive;
     }
   });
   function selectStep(i) {
     cancelled = false;
+    host?.removeAttribute("data-aborted");
     // Show the full selected state when the visitor pauses on an individual step.
     const offset = [Math.min(1100, lengths[0] * .6), name === "files" ? lengths[1] - 1650 : lengths[1] * .5, 1050][i];
-    seek(starts[i] + offset, true);
+    seek(i === 2 && name === "files" ? duration : starts[i] + offset, true);
   }
-  steps.forEach((button, i) => button.addEventListener("click", () => selectStep(i)));
+  // The first step replays the sequence. Other steps hold the chosen frame for comparison.
+  steps.forEach((button, i) => button.addEventListener("click", () => {
+    if (i === 0 && !motion.matches) seek(0);
+    else selectStep(i);
+  }));
   host?.addEventListener("click", event => {
     if (event.target.closest(".finish-input")) seek(listen);
-    else if (event.target.closest(".cancel-input, .task-cancel")) {
+    else if (event.target.closest(".task-cancel")) {
+      host.setAttribute("data-aborted", "");
+      seek(starts[2]);
+    } else if (event.target.closest(".cancel-input, .ring-cancel")) {
       cancelled = true;
       seek(duration);
     }
   });
-  if (name === "clipboard") setupClipboard(demo, selectStep);
-  if (name === "files") {
-    document.querySelector('.lines a[href="#files"]').addEventListener("click", () => selectStep(2));
-    document.querySelector(".version-note").addEventListener("click", () => {
-      if (!motion.matches) seek(0);
-    });
-  }
   function reset() {
-    if (motion.matches) selectStep(name === "clipboard" ? 1 : name === "skills" ? 0 : 2);
+    if (motion.matches) selectStep(name === "clipboard" ? 1 : 2);
     else seek(0);
   }
   reset();
   motion.addEventListener("change", reset);
+  return reset;
 }
 
 function startSite() {
@@ -612,7 +675,6 @@ function startSite() {
 
   const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
   const chapters = [...document.querySelectorAll(".chapter")];
-  const links = [...document.querySelectorAll(".index-links a")];
   // Only animate navigation from a link, never scroll through the whole page on load.
   document.addEventListener("click", event => {
     if (!event.target.closest('a[href^="#"]')) return;
@@ -622,15 +684,6 @@ function startSite() {
 
   document.body.classList.add("enhanced");
   createVoiceDemo(motion);
-  document.querySelectorAll(".sound").forEach(sound => {
-    [6, 13, 20, 11, 16, 23, 8, 16, 10].forEach((height, index) => {
-      const bar = document.createElement("i");
-      bar.style.setProperty("--h", height + "px");
-      bar.style.setProperty("--d", -index * 83 + "ms");
-      sound.appendChild(bar);
-    });
-  });
-
   const entrance = new IntersectionObserver(entries => {
     for (const { isIntersecting, target } of entries) {
       if (!isIntersecting) continue;
@@ -645,29 +698,10 @@ function startSite() {
     }
   }
 
-  for (const chapter of chapters) createChapter(chapter, motion);
-
-  // Track the section at one reading line, including after a resize or an anchor jump.
-  let indexObserver;
-  function observeIndex() {
-    indexObserver?.disconnect();
-    const line = Math.round(window.innerHeight * .45);
-    const active = new Set();
-    indexObserver = new IntersectionObserver(entries => {
-      for (const entry of entries) {
-        if (entry.isIntersecting) active.add(entry.target);
-        else active.delete(entry.target);
-      }
-      const current = chapters.find(chapter => active.has(chapter));
-      for (const link of links) {
-        if (current && link.hash === "#" + current.id) link.setAttribute("aria-current", "location");
-        else link.removeAttribute("aria-current");
-      }
-    }, { rootMargin: `-${line}px 0px -${window.innerHeight - line - 1}px 0px` });
-    chapters.forEach(chapter => indexObserver.observe(chapter));
+  for (const chapter of chapters) {
+    const demo = chapter.querySelector(".demo");
+    setupExamples(chapter, demo, createChapter(demo, motion));
   }
-  observeIndex();
-  window.addEventListener("resize", observeIndex);
 }
 
 // WebKit can run a deferred script before the stylesheet has finished loading.

@@ -7,7 +7,7 @@
     <title>语记 Yuji | Mac 本地语音输入与文件处理</title>
     <meta
       name="description"
-      content="在 Mac 上离线听写、翻译和改写。选中图片或文档，说出要求，语记会在本机处理副本、核对结果并另存。还支持自定义技能、个人词典和剪贴板历史。"
+      content="听写、翻译、改写和处理文件，全部在你的 Mac 上完成，离线也能用。选中文字说出修改要求，或直接口述要写的内容。"
     />
     <link rel="canonical" href="https://podstrat.github.io/Yuji/" />
     <!-- Keep text and downloads usable while the full layout is unavailable. -->
@@ -17,8 +17,8 @@
     </style>
     <!-- Asset URLs use the first 12 hex digits of each file's SHA-256. -->
     <link rel="icon" href="assets/icon.svg?v=4ad1e46e4196" type="image/svg+xml" />
-    <link rel="stylesheet" href="site.css?v=976a95146c94" />
-    <script defer src="site.js?v=14baf52ab336"></script>
+    <link rel="stylesheet" href="site.css?v=fe38f570e2bf" />
+    <script defer src="site.js?v=917f57eed640"></script>
   </head>
   <body id="top">
     <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -39,48 +39,33 @@
       <symbol viewBox="0 0 24 24" id="i-book">
         <path d="M3 4h6a4 4 0 0 1 3 2 4 4 0 0 1 3-2h6v15h-6a4 4 0 0 0-3 2 4 4 0 0 0-3-2H3zM12 6v14" />
       </symbol>
-      <symbol viewBox="0 0 24 24" id="i-stack">
-        <path d="m12 3 10 5-10 5L2 8zM3 12l9 5 9-5M3 16l9 5 9-5" />
-      </symbol>
       <symbol viewBox="0 0 24 24" id="i-clip">
         <rect x="6" y="5" width="13" height="16" rx="2" />
         <rect x="9" y="3" width="7" height="4" rx="1" />
       </symbol>
       <symbol viewBox="0 0 24 24" id="i-history"><path d="M3 10a9 9 0 1 1 2 8M2 5v5h5M12 7v6l4 2" /></symbol>
-      <symbol viewBox="0 0 24 24" id="i-chip">
-        <rect x="5" y="5" width="14" height="14" rx="3" />
-        <path d="M9 2v3m6-3v3m-6 14v3m6-3v3M2 9h3m-3 6h3m14-6h3m-3 6h3" />
-      </symbol>
       <symbol viewBox="0 0 24 24" id="i-search">
         <circle cx="10" cy="10" r="6" />
         <path d="m15 15 5 5" />
       </symbol>
       <symbol viewBox="0 0 24 24" id="i-check"><path d="m4 12 5 5L20 6" /></symbol>
       <symbol viewBox="0 0 24 24" id="i-file"><path d="M5 3h9l5 5v13H5zM14 3v6h5" /></symbol>
-      <symbol viewBox="0 0 24 24" id="i-photo">
-        <rect x="3" y="3" width="18" height="18" rx="3" />
-        <circle cx="8.5" cy="8.5" r="1.6" />
-        <path d="m4 18 5-5 3 3 5-6 4 4" />
-      </symbol>
-      <symbol viewBox="0 0 24 24" id="i-offline">
-        <path d="m3 3 18 18M2 9a16 16 0 0 1 5-3m4-1a16 16 0 0 1 11 4M5 13a11 11 0 0 1 5-2m6 0 3 2M9 17a5 5 0 0 1 6 0M12 20h.01"/>
-      </symbol>
       <symbol id="voice-mic" viewBox="0 0 20 20">
         <rect x="7.86" y="3.9" width="4.28" height="8.4" rx="2.14"/>
-        <path d="M6 9v1a4 4 0 0 0 8 0V9M10 14v2.3m-2.7 0h5.4" stroke="white" stroke-width="1.25" fill="none" stroke-linecap="round"/>
+        <path d="M6 9v1a4 4 0 0 0 8 0V9M10 14v2.3m-2.7 0h5.4" stroke="currentColor" stroke-width="1.25" fill="none" stroke-linecap="round"/>
       </symbol>
       <symbol id="voice-language" viewBox="0 0 20 20">
-        <path d="M11 7V6q0-1.5-1.5-1.5h-7Q1 4.5 1 6v4q0 1.5 1.5 1.5H4v2.1l2.6-2.1H9M4.3 9.7 5.7 6h.6l1.4 3.7M5 8.6h2" fill="none" stroke="white" stroke-width="1.1" stroke-linejoin="round" stroke-linecap="round"/>
+        <path d="M11 7V6q0-1.5-1.5-1.5h-7Q1 4.5 1 6v4q0 1.5 1.5 1.5H4v2.1l2.6-2.1H9M4.3 9.7 5.7 6h.6l1.4 3.7M5 8.6h2" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linejoin="round" stroke-linecap="round"/>
         <path d="M8.5 9q0-2.4 2.3-2.4h6Q19 6.6 19 9v3.4q0 2-2 2h-.8v1.5q0 .8-.7.4l-2.3-1.9h-2.4q-2.3 0-2.3-2Z"/>
         <path d="m13.4 8 .5.9M11.8 9.6h4.3m-3 .3q.4 2 3 2.5m-1.2-2.5q-.4 2-3 2.5" fill="none" stroke="#1a1c1e" stroke-width=".88" stroke-linecap="round"/>
       </symbol>
       <symbol id="voice-edit" viewBox="0 0 20 20">
-        <path d="M11.3 6.5H6.7Q5 6.5 5 8.3V14q0 1.9 1.8 1.9h5.7q1.9 0 1.9-1.9V9.6" fill="none" stroke="white" stroke-width="1.35" stroke-linecap="round"/>
+        <path d="M11.3 6.5H6.7Q5 6.5 5 8.3V14q0 1.9 1.8 1.9h5.7q1.9 0 1.9-1.9V9.6" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round"/>
         <path d="m8.3 12.7.6-1.8 5.4-5.4 1.2 1.2-5.4 5.4Zm6.4-7.6.5-.5c.7-.7 1.9.5 1.2 1.2l-.5.5Z"/>
       </symbol>
-      <symbol id="i-play" viewBox="0 0 24 24"><path fill="currentColor" d="M7 5v14l12-7Z"/></symbol>
-      <symbol id="i-pause" viewBox="0 0 24 24"><path stroke-width="3.8" d="M8.5 6v12m7-12v12"/></symbol>
-      <symbol id="i-replay" viewBox="0 0 24 24"><path d="M3.5 4v6h6M4 9a8.5 8.5 0 1 1 .3 7"/></symbol>
+      <symbol id="voice-file" viewBox="0 0 20 20">
+        <path d="M6.5 4.2H11l3.6 3.6v6.6q0 1.4-1.4 1.4H6.5q-1.4 0-1.4-1.4V5.6q0-1.4 1.4-1.4ZM10.7 4.4V7q0 1 1 1h2.6" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="1.36"/>
+      </symbol>
       <symbol id="i-return" viewBox="0 0 16 16"><path d="M14 3v5H2m4-4-4 4 4 4"/></symbol>
       <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 3v17M5 13l7 7 7-7"/></symbol>
     </svg>
@@ -102,88 +87,72 @@
       </header>
       <section class="hero" aria-labelledby="headline">
         <div class="hero-copy wrap">
-          <a class="version-note" href="#files"><span>v1.0.27</span> 看语记把三张图拼成长图 <svg class="icon" aria-hidden="true"><use href="#i-down"/></svg></a>
-          <h1 id="headline">开口，<em>就能写。</em></h1>
-          <p>在 Mac 上离线听写、翻译和改写。<wbr />选中文件，说出你想做的事。</p>
+          <h1 id="headline"><span>你只管说，</span><em>语记来做。</em></h1>
+          <p>听写、翻译、改写和处理文件，<span>全部在你的 Mac 上完成，<strong>离线也能用。</strong></span></p>
         </div>
         <div class="voice-show" role="group" aria-label="切换语记功能演示">
           <div class="voice-landscape">
             <canvas class="ribbons" aria-hidden="true"></canvas>
             <div class="bar-host" aria-label="语音浮窗演示" role="group"></div>
             <div class="clip-sample" aria-hidden="true" hidden>
-              <div class="clip-search"><svg class="icon"><use href="#i-search"/></svg>西岸<i class="caret"></i></div>
               <div class="clip-item">
                 <span class="clip-icon"><svg class="icon" viewBox="0 0 16 16"><path d="M1 3h14M1 6.5h9M1 10h14M1 13.5h8"/></svg></span>
-                <div>西岸美术馆<small>地图<time>12月12日 14:04</time></small></div>
-                <svg class="icon"><use href="#i-return" /></svg>
+                <div>西岸美术馆<small>地图<time><span>12月12日 </span>14:04</time></small></div>
+                <span class="clip-status"><svg class="icon"><use href="#i-return" /></svg><svg class="icon"><use href="#i-check" /></svg></span>
               </div>
             </div>
           </div>
           <div class="examples" aria-live="off">
             <div class="example" data-name="dictation">
-              <p class="spoken"><kbd>Fn</kbd> 听写</p>
-              <div class="lines"><p>“明天下午三点，不对，四点在楼下见。”</p><p>明天下午四点在楼下见。<i class="caret"></i></p></div>
+              <p class="spoken">你说</p>
+              <div class="lines">
+                <p class="prompt">“明天下午三点，不对，四点在楼下见。”</p>
+                <p class="answer">明天下午四点在楼下见。</p>
+              </div>
             </div>
             <div class="example" data-name="files" hidden>
-              <p class="spoken">选中三张图片 <kbd>Fn</kbd> + <kbd>空格</kbd></p>
-              <div class="lines"><p>“把这三张图片合成长图。”</p><p><a href="#files">看看拼好的长图 <svg class="icon"><use href="#i-down"/></svg></a></p></div>
+              <p class="spoken">选中「报名表.csv」，你说</p>
+              <div class="lines">
+                <p class="prompt">“把这份报名表转成 Excel。”</p>
+                <p class="answer"><a href="#files">已另存为「报名表 - 处理后.xlsx」<svg class="icon" aria-hidden="true"><use href="#i-down"/></svg></a></p>
+              </div>
             </div>
             <div class="example" data-name="translate" hidden>
-              <p class="spoken"><kbd>Fn</kbd> + <kbd>左 Shift</kbd> 中英互译</p>
-              <div class="lines"><p>“明天下午四点在楼下见。”</p><p lang="en">See you downstairs tomorrow at 4 p.m.<i class="caret"></i></p></div>
+              <p class="spoken">你说</p>
+              <div class="lines">
+                <p class="prompt">“明天下午四点在楼下见。”</p>
+                <p class="answer" lang="en">See you downstairs tomorrow at 4 p.m.</p>
+              </div>
             </div>
             <div class="example" data-name="rewrite" hidden>
-              <p class="spoken">选中「四点在楼下见」 <kbd>Fn</kbd> + <kbd>空格</kbd></p>
-              <div class="lines"><p>“说得客气一点。”</p><p>四点在楼下见，方便吗？<i class="caret"></i></p></div>
-            </div>
-            <div class="example" data-name="skills" hidden>
-              <p class="spoken">选中照片，调用已保存的技能 <kbd>Fn</kbd> + <kbd>空格</kbd></p>
-              <div class="lines"><p>“压缩图片。”</p><p><a href="#skills">看看如何创建图片技能 <svg class="icon"><use href="#i-down"/></svg></a></p></div>
+              <p class="spoken">选中「四点在楼下见」，你说</p>
+              <div class="lines">
+                <p class="prompt">“说得客气一点。”</p>
+                <p class="answer">四点在楼下见，方便吗？</p>
+              </div>
             </div>
             <div class="example" data-name="clipboard" hidden>
-              <p class="spoken"><kbd>Fn</kbd> + <kbd>V</kbd> 搜索剪贴板</p>
-              <div class="lines"><p>找到「西岸」，按回车粘贴。</p><p>四点，在西岸美术馆<i class="caret"></i></p></div>
+              <p class="spoken">在剪贴板搜索「西岸」</p>
+              <div class="lines">
+                <p class="prompt">找到「西岸美术馆」，粘贴到消息里。</p>
+                <p class="answer">四点，在西岸美术馆</p>
+              </div>
             </div>
             <p class="cancelled" role="status" hidden>已取消演示</p>
           </div>
           <div class="hero-controls" hidden>
             <div class="modes" role="group" aria-label="选择功能">
               <button type="button" aria-pressed="true">听写</button>
-              <button type="button" aria-pressed="false">文件</button>
+              <button type="button" aria-pressed="false">处理文件</button>
               <button type="button" aria-pressed="false">翻译</button>
-              <button type="button" aria-pressed="false">改写</button>
-              <button type="button" aria-pressed="false">技能</button>
+              <button type="button" aria-pressed="false">文字改写</button>
               <button type="button" aria-pressed="false">剪贴板</button>
             </div>
           </div>
         </div>
       </section>
     </div>
-    <template id="settings-navigation">
-      <div class="pref-sidebar" aria-hidden="true">
-        <b>输入</b>
-        <span><svg class="icon" viewBox="0 0 24 24"><path d="M6 13V5a1.5 1.5 0 0 1 3 0v6-8a1.5 1.5 0 0 1 3 0v8-7a1.5 1.5 0 0 1 3 0v8-5a1.5 1.5 0 0 1 3 0v9c0 7-8 9-12 3l-4-7q-1-3 2-2l2 3Z"/></svg>使用与权限</span>
-        <span><svg class="icon" viewBox="0 0 24 24"><rect x="1" y="5" width="22" height="15" rx="2"/><path d="M5 9h.5m4 0h.5m4 0h.5m4 0h.5m-14 3.6h.5m4 0h.5m4 0h.5m4 0h.5M7 16h10"/></svg>快捷键</span>
-        <b>语音工具</b>
-        <span data-pane="models"><svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v12m-5-5 5 5 5-5"/></svg>模型管理</span>
-        <span data-pane="skills"><svg class="icon" viewBox="0 0 24 24"><rect x="2" y="8" width="20" height="14" rx="3"/><path d="M5 5h14M8 2h8"/></svg>我的技能</span>
-        <span><svg class="icon" viewBox="0 0 24 24"><path d="M3 6 12 2l9 4v12l-9 4-9-4Zm0 0 9 4 9-4m-9 4v12M7.5 4 16.5 8v5"/></svg>脚本扩展</span>
-        <span data-pane="dictionary"><svg class="icon" viewBox="0 0 24 24"><path d="M6 18H20V2H7Q4 2 4 5v15q0 2 3 2h13M4 20q0-2 2-2M9 2v16"/></svg>个人词典</span>
-        <b>历史记录</b>
-        <span><svg class="icon"><use href="#i-clip"/></svg>剪贴板历史</span>
-        <span data-pane="history"><svg class="icon"><use href="#i-history"/></svg>识别历史</span>
-      </div>
-    </template>
-    <main>
-      <nav id="features" class="index" aria-label="功能目录">
-        <div class="wrap index-inner">
-          <div class="index-links">
-            <a href="#dictation">语音听写</a><a href="#files">文件处理</a><a href="#history">识别历史</a>
-            <a href="#skills">我的技能</a><a href="#translate">中英互译</a><a href="#rewrite">语音改写</a>
-            <a href="#clipboard">剪贴板</a><a href="#dictionary">个人词典</a><a href="#models">模型管理</a><a href="#offline">本地运行</a>
-          </div>
-        </div>
-      </nav>
+    <main id="features">
       <section id="dictation" class="chapter" aria-labelledby="title-dictation">
         <div class="wrap chapter-layout">
           <div class="chapter-copy">
@@ -191,21 +160,25 @@
               <svg class="icon" aria-hidden="true"><use href="#i-wave"/></svg> 语音听写 <span lang="en">Dictation</span>
             </div>
             <h2 id="title-dictation"><span>说错了，</span><br /><span>接着说就好。</span></h2>
-            <p>按一下 <kbd>Fn</kbd> 开始听写。中途把周四改成周五，再按一下 <kbd>Fn</kbd>，光标处写下的就是周五。</p>
           </div>
           <figure class="demo" data-step="2" data-durations="3700,1260,2800" aria-label="听写时改口演示">
             <div class="scene scene-dictation text-scene">
-              <div class="window memo" aria-hidden="true">
-                <div class="window-bar"><i></i><svg class="icon"><use href="#i-note"/></svg> 备忘录</div>
+              <div class="voice-quote">
+                <span class="speaker"><svg class="icon" aria-hidden="true"><use href="#i-wave"/></svg>你说</span>
+                <p class="demo-description">“会议定在<span class="slip">周四</span>下午三点，<span class="correction">不对，改到周五。</span>”</p>
+              </div>
+              <div class="window memo">
+                <div class="window-bar"><span class="traffic" aria-hidden="true"><i></i><i></i><i></i></span><svg class="icon"><use href="#i-note"/></svg> 备忘录</div>
                 <div class="paper">
                   <b>下次碰面</b>
-                  <p><span class="typed">会议定在周五下午三点。</span><i class="caret"></i></p>
+                  <p><span class="typed">会议定在<mark>周五</mark>下午三点。</span><i class="caret"></i></p>
                 </div>
               </div>
-              <div class="bar-host"></div>
+              <div class="bar-host">
+                <span class="delivery-note"><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>已写入备忘录</span>
+              </div>
             </div>
             <figcaption>
-              <span class="demo-description">“会议定在周四下午三点，<span class="correction">不对，改到周五。</span>”</span>
               <span class="step-list">
                 <button type="button" class="step s0"><i></i>开口说</button>
                 <button type="button" class="step s1"><i></i>整理</button>
@@ -219,178 +192,43 @@
         <div class="wrap chapter-layout">
           <div class="chapter-copy">
             <div class="category">
-              <svg class="icon" aria-hidden="true"><use href="#i-photo" /></svg> 文件处理
-              <span lang="en">Files</span>
+              <svg class="icon" aria-hidden="true"><use href="#i-file"/></svg> 处理文件 <span lang="en">Files</span>
             </div>
-            <h2 id="title-files"><span>三张图，</span><br /><span>一句话拼好。</span></h2>
-            <p>在 Finder 选中图片，按 <kbd>Fn</kbd> + <kbd>空格</kbd>，说“把这三张图片合成长图”。语记在本机拼接，核对画面顺序和尺寸，再把长图另存到原文件夹。原图不变。</p>
-            <details class="more-files">
-              <summary>还能处理哪些文件？</summary>
-              <p>“把这些照片都压到 150 KB 以下，转成 JPG。”</p>
-              <p>“把选中的图片合并成一个 PDF，每张一页。”</p>
-              <p>“把这份 CSV 转成 Excel，保留表头和每一行。”</p>
-              <small>没有现成的技能时，语记会在本机生成脚本，先试跑，遇到错误会尝试修正。通过检查后才会处理副本。</small>
-            </details>
+            <h2 id="title-files"><span>怎么处理，</span><br /><span>由你说了算。</span></h2>
+            <p>选好文件，用自己的话说出处理规则。结果另存，原件保留。</p>
+            <div class="task-examples" role="group" aria-label="切换文件处理示例" hidden>
+              <span>示例</span><strong aria-live="polite">转换表格</strong>
+              <button class="previous" type="button" aria-label="上一个示例"><svg class="icon" aria-hidden="true" viewBox="0 0 20 20"><path d="m12 5-5 5 5 5"/></svg></button>
+              <button class="next" type="button" aria-label="下一个示例"><svg class="icon" aria-hidden="true" viewBox="0 0 20 20"><path d="m8 5 5 5-5 5"/></svg></button>
+            </div>
           </div>
-          <figure class="demo" data-step="2" data-durations="3520,5550,3000" aria-label="多张图片合成长图演示">
+          <figure class="demo file-demo" data-step="2" data-durations="3520,5550,3000" aria-label="语音处理文件演示">
             <div class="scene scene-files">
-              <div class="finder" aria-hidden="true">
+              <div class="voice-quote">
+                <span class="speaker"><svg class="icon" aria-hidden="true"><use href="#i-wave"/></svg>你说</span>
+                <p class="demo-description" aria-live="polite"><span>“把报名表转成 Excel，</span><span>保留表头和每一行内容。”</span></p>
+              </div>
+              <div class="finder">
                 <div class="finder-head">
-                  <i></i><svg class="icon" viewBox="0 0 28 16"><path d="m8 2-6 6 6 6m12-12 6 6-6 6"/></svg>
-                  海边的一天
+                  <span class="traffic" aria-hidden="true"><i></i><i></i><i></i></span><svg class="icon" viewBox="0 0 28 16"><path d="m8 2-6 6 6 6m12-12 6 6-6 6"/></svg>
+                  工作资料
                   <svg class="icon" viewBox="0 0 20 20"><path d="M2 2h6v6H2zM12 2h6v6h-6zM2 12h6v6H2zM12 12h6v6h-6z"/></svg>
                   <svg class="icon"><use href="#i-search" /></svg>
                 </div>
                 <div class="finder-grid">
-                  <div><i></i><span>01.png</span></div>
-                  <div><i></i><span>02.png</span></div>
-                  <div><i></i><span>03.png</span></div>
-                  <div class="merged"><i></i><span>01 - <b>处理后.png</b></span></div>
+                  <div><i data-format="csv"></i><span>报名表.csv</span></div>
+                  <div class="file-result"><i data-format="xlsx"></i><span>报名表 - <b>处理后.xlsx</b></span></div>
                 </div>
               </div>
-              <div class="bar-host"></div>
+              <div class="bar-host">
+                <span class="delivery-note"><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg><span>已另存为 Excel，表头和数据都保留</span></span>
+              </div>
             </div>
             <figcaption>
-              <span class="demo-description sr-only">选中 01.png、02.png 和 03.png，说出指令。示例中脚本第一次试跑未通过，语记修正后重新验证。核对通过后，原文件夹多了一张 01 - 处理后.png。</span>
               <span class="step-list">
-                <button type="button" class="step s0"><i></i>选图说要求</button>
+                <button type="button" class="step s0"><i></i>选中文件</button>
                 <button type="button" class="step s1"><i></i>处理与核对</button>
-                <button type="button" class="step s2"><i></i>另存长图</button>
-              </span>
-            </figcaption>
-          </figure>
-        </div>
-      </section>
-      <section id="history" class="chapter" aria-labelledby="title-history">
-        <div class="wrap chapter-layout">
-          <div class="chapter-copy">
-            <div class="category">
-              <svg class="icon" aria-hidden="true"><use href="#i-history" /></svg> 识别历史
-              <span lang="en">History</span>
-            </div>
-            <h2 id="title-history"><span>一条记录，</span><br /><span>变成一个技能。</span></h2>
-            <p>拼好长图，打开「识别历史」，看看语记核对了什么。点「添加为技能…」，取名「拼长图」，下次选好图片，说出名字就能再用。这里也能对照听写原文和成稿。</p>
-          </div>
-          <figure class="demo" data-step="2" data-durations="3200,2800,3000" aria-label="将文件任务保存为技能的演示">
-            <div class="scene scene-history pref-scene" aria-hidden="true">
-              <div class="pref-window">
-                <div class="pref-bar"><i></i>设置</div>
-                <div class="pref-body">
-                  <b class="pref-title">识别历史</b>
-                  <div class="pref-split">
-                    <div class="pref-list">
-                      <div class="pref-row pref-picked">
-                        <span><svg class="icon pref-file" viewBox="0 0 24 24"><use href="#i-pref-file" /></svg>把这三张图片合成长图</span>
-                        <small>2026年12月12日 14:36</small>
-                      </div>
-                      <div class="pref-row"><span>今天讨论 Spontra 的新设计。</span><small>2026年12月12日 14:32</small></div>
-                      <div class="pref-row"><span>周五下午三点见。</span><small>2026年12月12日 14:20</small></div>
-                    </div>
-                    <div class="pref-detail">
-                      <b class="pref-row"><svg class="icon" viewBox="0 0 24 24"><g id="i-pref-file"><path d="M8.5 21.5H5A2 2 0 0 1 3 19.5v-15a2 2 0 0 1 2-2h8l6 6v2M13 2.5V8a.5.5 0 0 0 .5.5H19"/><circle cx="16.5" cy="17" r="4.2"/><circle cx="16.5" cy="17" r=".9"/><path d="M16.5 11v1.7m0 8.6V23m-6-6h1.7m8.6 0h1.7m-10.2-4.2 1.2 1.2m6 6 1.2 1.2m-8.4 0 1.2-1.2m6-6 1.2-1.2"/></g></svg>文件任务</b>
-                      <div><small>语音指令</small>把这三张图片合成长图</div>
-                      <div><small>处理结果</small>选中 3 个文件<br />已将 3 个文件合并为 1 个文件</div>
-                      <div><small>结果审计</small>已检查 1 份结果的格式和可读性。<br />还核对了分段画面和顺序、长图尺寸。<br />脚本已自动修正并通过验证。</div>
-                      <span class="pref-row"><svg class="pref-down" viewBox="0 0 10 6"><path d="m1 1 4 4 4-4"/></svg>Python 脚本</span>
-                      <span class="pref-row pref-saved"><svg class="icon" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.8"/><path d="m5 8 2 2.3 4-4.6"/></svg>已保存为「拼长图」</span>
-                      <div class="pref-row pref-foot">
-                        <span class="pref-btn pref-save">添加为技能…</span>
-                        <span class="pref-btn">复制脚本</span>
-                        <span class="pref-btn pref-end">删除…</span>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-                <div class="pref-shade">
-                  <div class="pref-sheet">
-                    <b class="pref-title">添加为技能</b>
-                    <span class="pref-field"><span class="pref-type">拼长图</span></span>
-                    <small>直接保存本次执行的脚本，之后可在「我的技能」中设置快捷键。</small>
-                    <span>把这三张图片合成长图</span>
-                    <div class="pref-row">
-                      <span class="pref-btn pref-end">取消</span><span class="pref-btn pref-primary">添加</span>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-            <figcaption>
-              <span class="demo-description sr-only">在识别历史打开文件任务，查看长图尺寸和画面顺序的核对结果。点「添加为技能…」，命名为「拼长图」，再点「添加」。</span>
-              <span class="step-list">
-                <button type="button" class="step s0"><i></i>看结果</button>
-                <button type="button" class="step s1"><i></i>起名字</button>
-                <button type="button" class="step s2"><i></i>存为技能</button>
-              </span>
-            </figcaption>
-          </figure>
-        </div>
-      </section>
-      <section id="skills" class="chapter" aria-labelledby="title-skills">
-        <div class="wrap chapter-layout">
-          <div class="chapter-copy">
-            <div class="category">
-              <svg class="icon" aria-hidden="true"><use href="#i-stack" /></svg> 自定义技能
-              <span lang="en">Skills</span>
-            </div>
-            <h2 id="title-skills"><span>常做的事，</span><br /><span>教一次就好。</span></h2>
-            <p>把常用的图片格式和大小要求存成技能。下次选中照片，按 <kbd>Fn</kbd> + <kbd>空格</kbd> 说「压缩图片」就行。每周都写的周报，也可以把格式存成文字技能。</p>
-          </div>
-          <figure class="demo" data-step="2" data-durations="3400,2150,3200" aria-label="新建文件技能演示">
-            <div class="scene scene-skills pref-scene" aria-hidden="true">
-              <div class="pref-window">
-                <div class="pref-bar"><i></i>设置</div>
-                <div class="pref-body">
-                  <div class="pref-row">
-                    <b class="pref-title">我的技能</b>
-                    <span class="pref-btn pref-end">新建技能…</span>
-                  </div>
-                  <div class="pref-split">
-                    <div class="pref-list">
-                      <div class="pref-row">项目周报</div>
-                      <div class="pref-row">翻译成英文</div>
-                      <div class="pref-row pref-picked pref-later">压缩图片<span class="pref-busy pref-end"></span></div>
-                    </div>
-                    <div class="pref-detail">
-                      <b class="pref-title"><span class="pref-initial">项目周报</span><span class="pref-later">压缩图片</span></b>
-                      <div class="pref-row pref-shortcut"><span>快捷键</span><span class="pref-dim">未设置</span><span class="pref-btn pref-end">设置</span></div>
-                      <small class="pref-ready">在 Finder 中选中一个或多个文件，再按快捷键或用 Fn&nbsp;+&nbsp;空格 说出技能名称。结果另存到原文件夹。</small>
-                      <div class="pref-row pref-working">
-                        <span class="pref-dim">正在生成功能，完成后会自动保存。</span>
-                        <span class="pref-btn pref-end">停止生成</span>
-                      </div>
-                      <b class="pref-instruction">AI 指令</b>
-                      <b class="pref-working">待生效的指令</b>
-                      <span class="pref-initial">把选中的工作记录按「已完成」和「下一步」整理。</span>
-                      <span class="pref-later">把照片转成 JPG，每张压到 150 KB 以下。</span>
-                      <div class="pref-row pref-foot pref-instruction">
-                        <span class="pref-btn">编辑…</span><span class="pref-btn pref-end">删除…</span>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-                <div class="pref-shade">
-                  <div class="pref-sheet">
-                    <b class="pref-title">新建技能</b>
-                    <span class="pref-field">压缩图片</span>
-                    <div class="pref-row">
-                      <span>处理对象</span>
-                      <div class="pref-segments"><span>文字处理</span><span>文件处理</span></div>
-                    </div>
-                    <b>AI 指令</b>
-                    <div class="pref-editor">把照片转成 JPG，每张压到 150 KB 以下。<i></i></div>
-                    <div class="pref-row">
-                      <span class="pref-btn pref-end">取消</span><span class="pref-btn pref-primary">生成功能</span>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-            <figcaption>
-              <span class="demo-description sr-only">在「我的技能」新建「压缩图片」，选择文件处理，写下转成 JPG 并压到 150 KB 以下的要求。点「生成功能」，完成后自动保存。</span>
-              <span class="step-list">
-                <button type="button" class="step s0"><i></i>写要求</button>
-                <button type="button" class="step s1"><i></i>生成功能</button>
-                <button type="button" class="step s2"><i></i>自动保存</button>
+                <button type="button" class="step s2"><i></i>另存结果</button>
               </span>
             </figcaption>
           </figure>
@@ -403,12 +241,16 @@
               <svg class="icon" aria-hidden="true"><use href="#i-translate"/></svg> 中英互译 <span lang="en">Translation</span>
             </div>
             <h2 id="title-translate"><span>用中文说，</span><br /><span>用英文回。</span></h2>
-            <p>写英文邮件时，按 <kbd>Fn</kbd> + <kbd>左 Shift</kbd> 说中文。再按 <kbd>Fn</kbd>，译文就会出现在邮件里。说英文时，也能这样译回中文。</p>
+            <p>也能把口述的英文译成中文。</p>
           </div>
           <figure class="demo" data-step="2" data-durations="2500,1260,2800" aria-label="中英互译演示">
             <div class="scene scene-translate text-scene">
-              <div class="window mail" aria-hidden="true">
-                <div class="window-bar"><i></i><svg class="icon"><use href="#i-mail"/></svg> 新邮件</div>
+              <div class="voice-quote">
+                <span class="speaker"><svg class="icon" aria-hidden="true"><use href="#i-wave"/></svg>你说</span>
+                <p class="demo-description">“周五下午三点见。”</p>
+              </div>
+              <div class="window mail">
+                <div class="window-bar"><span class="traffic" aria-hidden="true"><i></i><i></i><i></i></span><svg class="icon"><use href="#i-mail"/></svg> 新邮件</div>
                 <div class="mail-fields"><span>收件人</span> Alex</div>
                 <div class="mail-fields"><span>主题</span> Friday meeting</div>
                 <div class="mail-text">
@@ -416,10 +258,11 @@
                   <p lang="en"><span class="typed">See you on Friday at 3 p.m.</span><i class="caret"></i></p>
                 </div>
               </div>
-              <div class="bar-host"></div>
+              <div class="bar-host">
+                <span class="delivery-note"><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>译文已写入邮件</span>
+              </div>
             </div>
             <figcaption>
-              <span class="demo-description">“周五下午三点见。”</span>
               <span class="step-list">
                 <button type="button" class="step s0"><i></i>中文口述</button>
                 <button type="button" class="step s1"><i></i>翻译</button>
@@ -433,31 +276,39 @@
         <div class="wrap chapter-layout">
           <div class="chapter-copy">
             <div class="category">
-              <svg class="icon" aria-hidden="true"><use href="#i-pen"/></svg> 语音改写 <span lang="en">Rewrite</span>
+              <svg class="icon" aria-hidden="true"><use href="#i-pen"/></svg> 文字改写 <span lang="en">Rewrite</span>
             </div>
             <h2 id="title-rewrite"><span>选中这句，</span><br /><span>说说怎么改。</span></h2>
-            <p>选中文字，按 <kbd>Fn</kbd> + <kbd>空格</kbd> 说出要求，再按一次组合键。可以让语气更客气，把长句缩短，或把一段话整理成清单。</p>
+            <div class="text-modes" role="group" aria-label="切换文字示例" hidden>
+              <button type="button" data-task="rewrite" aria-pressed="true">改写原文</button>
+              <button type="button" data-task="compose" aria-pressed="false">直接起草</button>
+            </div>
           </div>
-          <figure class="demo" data-step="2" data-durations="2900,1260,2800" aria-label="语音改写演示">
+          <figure class="demo text-demo" data-task="rewrite" data-step="2" data-durations="2900,1260,2800" aria-label="文字改写与起草演示">
             <div class="scene scene-rewrite text-scene">
-              <div class="window draft" aria-hidden="true">
-                <div class="window-bar"><i></i><svg class="icon"><use href="#i-pen"/></svg> 消息草稿</div>
+              <div class="voice-quote">
+                <span class="speaker"><svg class="icon" aria-hidden="true"><use href="#i-wave"/></svg>你说</span>
+                <p class="demo-description">“帮我把这句话说得客气一点。”</p>
+              </div>
+              <div class="window draft">
+                <div class="window-bar"><span class="traffic" aria-hidden="true"><i></i><i></i><i></i></span><svg class="icon"><use href="#i-pen"/></svg> 消息草稿</div>
                 <div class="paper">
                   <small>给设计同事</small>
                   <div class="frames">
-                    <p class="frame original"><span class="selection">今天把初稿发给我。</span></p>
-                    <p class="frame f2">方便今天把初稿发给我吗？谢谢！<i class="caret"></i></p>
+                    <p class="frame original"><span class="selection">今天把初稿发给我。</span><i class="caret" hidden></i></p>
+                    <p class="frame f2"><span class="draft-result">方便今天把初稿发给我吗？谢谢！</span><i class="caret"></i></p>
                   </div>
                 </div>
               </div>
-              <div class="bar-host"></div>
+              <div class="bar-host">
+                <span class="delivery-note"><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg><span>已替换所选文字</span></span>
+              </div>
             </div>
             <figcaption>
-              <span class="demo-description">“帮我把这句话说得客气一点。”</span>
               <span class="step-list">
-                <button type="button" class="step s0"><i></i>选中说要求</button>
-                <button type="button" class="step s1"><i></i>改写</button>
-                <button type="button" class="step s2"><i></i>替换原文</button>
+                <button type="button" class="step s0"><i></i><span>选中原文</span></button>
+                <button type="button" class="step s1"><i></i><span>改写</span></button>
+                <button type="button" class="step s2"><i></i><span>替换原文</span></button>
               </span>
             </figcaption>
           </figure>
@@ -471,16 +322,12 @@
               <span lang="en">Clipboard</span>
             </div>
             <h2 id="title-clipboard"><span>刚才复制的，</span><br /><span>再贴一次。</span></h2>
-            <p>开启「自动收录系统剪贴板」后，按 <kbd>Fn</kbd> + <kbd>V</kbd> 找回文字、图片和文件。按回车就能贴回原处。如果没有可编辑的光标或选区，或位置已变，语记就只复制。</p>
-            <div class="clip-modes" role="group" aria-label="切换剪贴板演示场景" hidden>
-              <button type="button" data-clip-mode="paste" aria-pressed="true">有光标</button>
-              <button type="button" data-clip-mode="copy" aria-pressed="false">无光标</button>
-            </div>
+            <p>找回文字、图片和文件，粘贴或复制。</p>
           </div>
-          <figure class="demo" data-step="0" data-durations="2400,2200,2800" aria-label="剪贴板历史演示">
+          <figure class="demo" data-step="0" data-durations="2400,2200,2100" aria-label="剪贴板历史演示">
             <div class="scene scene-clipboard" aria-hidden="true">
               <div class="clip-chat">
-                <div class="clip-chat-title"><i></i>林安</div>
+                <div class="clip-chat-title"><span class="traffic" aria-hidden="true"><i></i><i></i><i></i></span>林安</div>
                 <p>周六的票买好啦。</p>
                 <p>几点，在哪儿碰头？</p>
                 <div class="clip-entry"><span>四点，在<span class="clip-insert">西岸美术馆</span><i class="caret"></i></span></div>
@@ -491,7 +338,7 @@
                   <span class="clip-placeholder">搜索剪贴板</span>
                   <span class="clip-query">西岸<i class="caret"></i></span>
                   <svg class="icon clip-clear" viewBox="0 0 16 16">
-                    <circle cx="8" cy="8" r="7" fill="currentColor" stroke="none"/><path stroke="white" d="M5.5 5.5l5 5m0-5-5 5"/>
+                    <circle cx="8" cy="8" r="7" fill="currentColor" stroke="none"/><path stroke="currentColor" d="M5.5 5.5l5 5m0-5-5 5"/>
                   </svg>
                   <svg class="icon clip-close" viewBox="0 0 16 16"><path d="M4 4l8 8m0-8-8 8" /></svg>
                 </div>
@@ -522,7 +369,6 @@
                   </div>
                   <span class="clip-action">
                     <svg class="icon" viewBox="0 0 16 16"><path d="M14 3v5H2m4-4-4 4 4 4"/></svg>
-                    <svg class="icon" viewBox="0 0 16 16"><rect x="6" y="5" width="9" height="10" rx="1.5"/><path d="M4 11H3a1 1 0 0 1-1-1V2a1 1 0 0 1 1-1h7a1 1 0 0 1 1 1v1"/></svg>
                   </span>
                 </div>
                 <div class="clip-hints">
@@ -530,10 +376,9 @@
                   <span class="clip-placeholder">Esc 关闭</span><span class="clip-query">Esc 清除搜索</span>
                 </div>
               </div>
-              <div class="clip-notice">已复制到剪贴板</div>
             </div>
             <figcaption>
-              <span class="demo-description sr-only">按 Fn + V，搜索「西岸」，选中「西岸美术馆」。按回车，地点就会贴回消息草稿。</span>
+              <span class="demo-description sr-only">在剪贴板搜索「西岸」，选中「西岸美术馆」。按回车，地点就会贴回消息草稿。</span>
               <span class="step-list">
                 <button type="button" class="step s0"><i></i>打开历史</button>
                 <button type="button" class="step s1"><i></i>搜索西岸</button>
@@ -551,12 +396,24 @@
               <span lang="en">Dictionary</span>
             </div>
             <h2 id="title-dictionary"><span>常用的名字，</span><br /><span>照你的写法。</span></h2>
-            <p>把 Spontra 加进个人词典，下次听写提到它，语记就会参考这个拼写。团队里常用的人名和缩写，也可以用 CSV 一次导入。</p>
+            <p>听写时参考你存好的人名、术语和缩写。</p>
           </div>
           <figure class="demo" data-step="2" data-durations="2200,1750,2800" aria-label="个人词典演示">
             <div class="scene scene-dictionary pref-scene" aria-hidden="true">
               <div class="pref-window">
-                <div class="pref-bar"><i></i>设置</div>
+                <div class="pref-bar"><span class="traffic" aria-hidden="true"><i></i><i></i><i></i></span>设置</div>
+                <div class="pref-sidebar" aria-hidden="true">
+                  <b>输入</b>
+                  <span><svg class="icon" viewBox="0 0 24 24"><path d="M6 13V5a1.5 1.5 0 0 1 3 0v6-8a1.5 1.5 0 0 1 3 0v8-7a1.5 1.5 0 0 1 3 0v8-5a1.5 1.5 0 0 1 3 0v9c0 7-8 9-12 3l-4-7q-1-3 2-2l2 3Z"/></svg>使用与权限</span>
+                  <span><svg class="icon" viewBox="0 0 24 24"><rect x="1" y="5" width="22" height="15" rx="2"/><path d="M5 9h.5m4 0h.5m4 0h.5m4 0h.5m-14 3.6h.5m4 0h.5m4 0h.5m4 0h.5M7 16h10"/></svg>快捷键</span>
+                  <b>语音工具</b>
+                  <span><svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v12m-5-5 5 5 5-5"/></svg>模型管理</span>
+                  <span><svg class="icon" viewBox="0 0 24 24"><path d="M3 6 12 2l9 4v12l-9 4-9-4Zm0 0 9 4 9-4m-9 4v12M7.5 4 16.5 8v5"/></svg>脚本扩展</span>
+                  <span class="current"><svg class="icon" viewBox="0 0 24 24"><path d="M6 18H20V2H7Q4 2 4 5v15q0 2 3 2h13M4 20q0-2 2-2M9 2v16"/></svg>个人词典</span>
+                  <b>历史记录</b>
+                  <span><svg class="icon"><use href="#i-clip"/></svg>剪贴板历史</span>
+                  <span><svg class="icon"><use href="#i-history"/></svg>识别历史</span>
+                </div>
                 <div class="pref-body">
                   <div class="pref-row">
                     <b class="pref-title">个人词典</b>
@@ -599,154 +456,6 @@
           </figure>
         </div>
       </section>
-      <section id="models" class="chapter" aria-labelledby="title-models">
-        <div class="wrap chapter-layout">
-          <div class="chapter-copy">
-            <div class="category">
-              <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 6 12 2l9 4v12l-9 4-9-4Zm0 0 9 4 9-4m-9 4v12M7.5 4 16.5 8v5"/></svg> 模型管理
-              <span lang="en">Models</span>
-            </div>
-            <h2 id="title-models"><span>写文章，</span><br /><span>还是写代码？</span></h2>
-            <p>整理长文，试试「分析与写作」。常写脚本，看看「代码专精」。点「适合本机」，就能按 Mac 的内存筛选模型，下载前就知道需要多少空间。</p>
-          </div>
-          <figure class="demo" aria-label="在一台 24 GB 内存的示例 Mac 上选择文字模型">
-            <div class="scene scene-models pref-scene">
-              <div class="pref-window">
-                <div class="pref-bar" aria-hidden="true"><i></i>设置</div>
-                <div class="pref-body">
-                  <div class="pref-row">
-                    <b class="pref-title">模型管理</b>
-                    <small class="pref-end"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10v4m4-4v4m4-4v4m4-4v4M5 18v2m4-2v2m4-2v2m4-2v2"/></svg>本机内存 24 GB</small>
-                  </div>
-                  <div class="model-heading">
-                    <b>文字模型下载预设</b>
-                    <div class="model-filters" role="group" aria-label="筛选文字模型" hidden>
-                      <button type="button" data-filter="all" aria-pressed="true">全部</button>
-                      <button type="button" data-filter="fit" aria-pressed="false">适合本机</button>
-                      <button type="button" data-filter="analysis" aria-pressed="false">分析与写作</button>
-                      <button type="button" data-filter="code" aria-pressed="false">代码专精</button>
-                    </div>
-                  </div>
-                  <ul class="model-list" aria-label="文字模型预设">
-                    <li data-group="fit analysis">
-                      <div class="model-name">Qwen3-4B-Instruct-2507-4bit（轻量默认）</div>
-                      <div class="model-tags"><span>轻量默认</span><span>4-bit</span></div>
-                      <div class="model-size">约 2.28 GB<small>16 GB+ 内存</small></div>
-                      <button class="pref-btn" type="button" aria-pressed="true" disabled>已选中</button>
-                    </li>
-                    <li data-group="fit code">
-                      <div class="model-name">Qwen2.5-Coder-14B-Instruct-4bit（代码 · 24 GB）</div>
-                      <div class="model-tags"><span class="model-rec">推荐本机</span><span>代码专精</span><span>4-bit</span></div>
-                      <div class="model-size">约 8.32 GB<small>24 GB+ 内存</small></div>
-                      <button class="pref-btn" type="button" aria-pressed="false" disabled>选用</button>
-                    </li>
-                    <li data-group="analysis">
-                      <div class="model-name">Qwen3-30B-A3B-Instruct-2507-4bit（高速分析 · MoE）</div>
-                      <div class="model-tags"><span>MoE 高速</span><span>深度分析</span><span>4-bit</span></div>
-                      <div class="model-size">约 17.2 GB<small>32 GB+ 内存</small></div>
-                      <button class="pref-btn" type="button" aria-pressed="false" disabled>选用</button>
-                    </li>
-                    <li data-group="fit analysis">
-                      <div class="model-name">Qwen3-14B-4bit（强力分析）</div>
-                      <div class="model-tags"><span class="model-rec">推荐本机</span><span>综合分析</span><span>4-bit</span></div>
-                      <div class="model-size">约 8.32 GB<small>24 GB+ 内存</small></div>
-                      <button class="pref-btn" type="button" aria-pressed="false" disabled>选用</button>
-                    </li>
-                    <li data-group="code">
-                      <div class="model-name">Qwen3-Coder-30B-A3B-Instruct-4bit（高速代码 · MoE）</div>
-                      <div class="model-tags"><span>MoE 高速</span><span>代码专精</span><span>4-bit</span></div>
-                      <div class="model-size">约 17.2 GB<small>32 GB+ 内存</small></div>
-                      <button class="pref-btn" type="button" aria-pressed="false" disabled>选用</button>
-                    </li>
-                    <li data-group="code">
-                      <div class="model-name">Qwen3-Coder-30B-A3B-Instruct-6bit（高精度代码 · MoE）</div>
-                      <div class="model-tags"><span>MoE 高速</span><span>代码专精</span><span>6-bit</span></div>
-                      <div class="model-size">约 24.82 GB<small>48 GB+ 内存</small></div>
-                      <button class="pref-btn" type="button" aria-pressed="false" disabled>选用</button>
-                    </li>
-                  </ul>
-                </div>
-              </div>
-            </div>
-            <figcaption>
-              <span><span class="model-count">6 款预设</span> · 以 24 GB 内存为例，点选不会下载。</span>
-              <span class="sr-only model-feedback" role="status"></span>
-            </figcaption>
-          </figure>
-        </div>
-      </section>
-      <section id="offline" class="chapter" aria-labelledby="title-offline">
-        <div class="wrap chapter-layout">
-          <div class="chapter-copy">
-            <div class="category">
-              <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-chip" /></svg> 离线处理
-              <span lang="en">On-device</span>
-            </div>
-            <h2 id="title-offline"><span>断开网络，</span><br /><span>照样能写。</span></h2>
-            <p>
-              模型和所需扩展准备好后，断网也能听写、翻译、改写和处理文件。无需注册，录音不会保存，识别历史和剪贴板记录也留在这台 Mac 上。
-            </p>
-          </div>
-          <figure class="demo" data-durations="1900,1800,2600" data-step="2" aria-label="离线处理演示">
-            <div class="scene scene-offline" aria-hidden="true">
-              <div class="offline-board">
-                <div class="network"><svg class="icon"><use href="#i-offline"/></svg>网络已断开</div>
-                <div class="processor">
-                  <svg class="circuit" viewBox="0 0 320 118" aria-hidden="true">
-                    <g id="chip-ports">
-                      <path id="chip-traces" d="M32 23h24l19 19h34M12 59h97M42 94h23l18-18h26" />
-                      <circle cx="29" cy="23" r="3" />
-                      <circle cx="9" cy="59" r="3" />
-                      <circle cx="39" cy="94" r="3" />
-                    </g>
-                    <use href="#chip-ports" transform="rotate(180 160 59)" />
-                    <g class="signal">
-                      <use href="#chip-traces" />
-                      <use href="#chip-traces" transform="rotate(180 160 59)" />
-                    </g>
-                  </svg>
-                  <div class="chip-core">
-                    <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-wave" /></svg
-                    ><span>本机模型</span>
-                  </div>
-                </div>
-                <div class="local-readout">
-                  <div class="frames">
-                    <div class="frame f0">
-                      <p>
-                        <span class="sound" aria-hidden="true"></span>
-                        正在听写
-                      </p>
-                    </div>
-                    <div class="frame f1">
-                      <p>
-                        <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-chip" /></svg>
-                        正在本机整理
-                      </p>
-                    </div>
-                    <div class="frame f2">
-                      <p>
-                        <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-check" /></svg>
-                        把今天的想法记下来。
-                      </p>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-            <figcaption>
-              <span class="demo-description sr-only"
-                >在网络断开的示例中，语音经过 Mac 上的离线模型，写出“把今天的想法记下来”。</span
-              >
-              <span class="step-list">
-                <button type="button" class="step s0"><i></i>语音输入</button>
-                <button type="button" class="step s1"><i></i>本机处理</button>
-                <button type="button" class="step s2"><i></i>文字输出</button>
-              </span>
-            </figcaption>
-          </figure>
-        </div>
-      </section>
       <section class="install" id="setup" aria-labelledby="install-title">
         <div class="wrap install-layout">
           <div>
@@ -772,26 +481,11 @@
                 <p>允许麦克风和辅助功能权限，下载约 3 GB 的离线模型。</p>
               </li>
               <li>
-                <b>打开输入框，试着说一句</b>
-                <p>
-                  按一下 Fn，说「明天下午四点见」，再按一下 Fn，看看光标处写下了什么。
-                </p>
+                <b>试着说一句</b>
+                <p>在输入框里启动听写，说「明天下午四点见」。快捷键可以在语记的设置里自定义。</p>
               </li>
-          </ol>
-          <details class="shortcuts">
-            <summary>查看默认快捷键</summary>
-            <div>
-              <dl>
-                <dt>听写</dt><dd>Fn 开始，再按一次结束</dd>
-                <dt>中英互译</dt><dd>Fn + 左 Shift 开始，Fn 结束</dd>
-                <dt>改写、文件或技能</dt><dd>Fn + 空格开始，再按一次组合键结束</dd>
-                <dt>剪贴板</dt><dd>Fn + V，回车粘贴或复制</dd>
-              </dl>
-              <p>在语记的「设置 → 快捷键」中可以逐项修改，也可以恢复默认。</p>
-              <p>如果出现表情面板，在「系统设置 → 键盘」中把 Fn 键动作设为「不执行任何操作」。</p>
-            </div>
-          </details>
-        </div>
+            </ol>
+          </div>
         </div>
       </section>
     </main>
