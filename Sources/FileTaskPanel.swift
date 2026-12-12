@@ -10,7 +10,7 @@ import SwiftUI
 
   init() {
     panel = NSPanel(
-      contentRect: NSRect(x: 0, y: 0, width: 268 + 2 * Self.inset, height: 68 + 2 * Self.inset),
+      contentRect: NSRect(x: 0, y: 0, width: BottomPanelStyle.fileWidth + 2 * Self.inset, height: 68 + 2 * Self.inset),
       styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
     panel.isReleasedWhenClosed = false
     panel.hidesOnDeactivate = false
@@ -31,10 +31,15 @@ import SwiftUI
     panel.setFrameOrigin(NSPoint(x: panel.frame.minX, y: frame.maxY + 6))
   }
 
-  func start(_ id: UUID, name: String, input: String? = nil, screen: NSScreen? = nil, cancel: @escaping () -> Void) {
+  var screen: NSScreen? { panel.screen }
+
+  func start(_ id: UUID, name: String, input: String? = nil, screen: NSScreen? = nil,
+             from voice: VoiceHandoff? = nil, cancel: @escaping () -> Void) {
     expiry?.cancel()
     running = id
     state.download = nil
+    state.sourceSize = voice?.size
+    state.expanded = voice == nil
     state.name = name
     state.input = input
     state.phase = .working(FileProgress())
@@ -42,15 +47,35 @@ import SwiftUI
       guard self?.running == id else { return }
       cancel()
     }
-    show(on: screen)
+    show(on: screen, below: voice?.window)
+    if voice != nil {
+      // Lay out the source-sized frame before expanding. The task can already
+      // change its title, progress or outcome while the surface is opening.
+      DispatchQueue.main.async { [weak self] in
+        guard let self, self.state.sourceSize != nil, !self.state.expanded else { return }
+        withAnimation(.easeOut(duration: 0.23)) { self.state.expanded = true }
+      }
+    }
   }
 
-  private func show(on screen: NSScreen?) {
+  private func show(on screen: NSScreen?, below source: NSWindow? = nil) {
     guard let placement = BottomPanelPlacement(screen: screen) else { return }
     panel.setFrame(placement.frame(size: panel.frame.size, bottomInset: Self.inset), display: true)
     panel.ignoresMouseEvents = running == nil
-    panel.orderFrontRegardless()
+    if let source, source.isVisible {
+      panel.order(.below, relativeTo: source.windowNumber)
+    } else {
+      panel.orderFrontRegardless()
+    }
+    panel.contentView?.layoutSubtreeIfNeeded()
     panel.displayIfNeeded()
+  }
+
+  func dismissForChoice(_ id: UUID) {
+    guard running == id else { return }
+    running = nil
+    state.cancel = nil
+    panel.orderOut(nil)
   }
 
   // Temporary presentation only. The underlying file may still advance while the toast is visible.
@@ -160,6 +185,8 @@ struct FileProgress {
   @Published var input: String?
   @Published var phase = Phase.working(FileProgress())
   @Published var download: (name: String, fraction: Double?)?
+  @Published var sourceSize: CGSize?
+  @Published var expanded = true
   var cancel: (() -> Void)?
   var title: String {
     if let download { return download.fraction == 1 ? "正在校验扩展" : "正在下载扩展" }
@@ -240,17 +267,9 @@ private struct FileTaskView: View {
     }
     .padding(.leading, 9)
     .padding(.trailing, 4)
-    .frame(maxWidth: .infinity, minHeight: 52)
+    .frame(maxWidth: .infinity, minHeight: BottomPanelStyle.fileHeight)
     .foregroundStyle(Color(nsColor: BottomPanelStyle.foreground))
-    .background(
-      LinearGradient(colors: BottomPanelStyle.surface.map { Color(nsColor: $0) },
-                     startPoint: .bottom, endPoint: .top), in: Capsule())
-    .overlay(Capsule().strokeBorder(Color(nsColor: BottomPanelStyle.border),
-                                    lineWidth: BottomPanelStyle.borderWidth))
-    .clipShape(Capsule())
-    .compositingGroup()
-    .shadow(color: .black.opacity(BottomPanelStyle.shadowOpacity),
-            radius: BottomPanelStyle.shadowRadius, y: BottomPanelStyle.shadowDrop)
+    .modifier(FileSurface(source: state.sourceSize, progress: state.expanded ? 1 : 0))
     .frame(maxHeight: .infinity, alignment: .bottom)
     .padding(BottomPanelPlacement.gap)
     .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: state.hasFilename)
@@ -295,6 +314,41 @@ private struct FileTaskView: View {
       .frame(width: BottomPanelStyle.buttonSize, height: BottomPanelStyle.buttonSize)
       .background(Color(nsColor: color), in: Circle())
       .accessibilityHidden(true)
+  }
+}
+
+private struct FileSurface: ViewModifier, Animatable {
+  let source: CGSize?
+  var progress: CGFloat
+  var animatableData: CGFloat {
+    get { progress }
+    set { progress = newValue }
+  }
+
+  func body(content: Content) -> some View {
+    let remaining = 1 - progress
+    let width = BottomPanelStyle.fileWidth
+    let height = BottomPanelStyle.fileHeight
+    let shape = Capsule()
+    let horizontal = max(0, width - (source?.width ?? width)) * remaining / 2
+    let vertical = max(0, height - (source?.height ?? height)) * remaining
+    let scale = max(0.1, 1 - vertical / height)
+    content
+      .frame(width: (width - 2 * horizontal) / scale)
+      .scaleEffect(scale, anchor: .bottom)
+      .frame(width: width)
+      .opacity(min(1, 0.48 + progress))
+      .background {
+        shape.fill(LinearGradient(colors: BottomPanelStyle.surface.map { Color(nsColor: $0) },
+                                  startPoint: .bottom, endPoint: .top))
+          .overlay(shape.strokeBorder(Color(nsColor: BottomPanelStyle.border),
+                                      lineWidth: BottomPanelStyle.borderWidth))
+          .clipShape(shape)
+          .shadow(color: .black.opacity(BottomPanelStyle.shadowOpacity),
+                  radius: BottomPanelStyle.shadowRadius, y: BottomPanelStyle.shadowDrop)
+          .padding(.horizontal, horizontal)
+          .padding(.top, vertical)
+      }
   }
 }
 

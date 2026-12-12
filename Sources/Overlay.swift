@@ -124,7 +124,7 @@ private struct BarContent: Equatable {
 private struct VoiceMeter {
   // Each column uses a short, fixed delay measured from the centre, independent of refresh rate.
   private static let weights: [CGFloat] = [
-    0.24, 0.45, 0.34, 0.77, 0.53, 0.91, 0.67, 1, 0.62, 0.84, 0.51, 0.74, 0.43, 0.5, 0.23,
+    0.24, 0.49, 0.37, 0.78, 0.55, 0.92, 1, 0.61, 0.85, 0.52, 0.74, 0.42, 0.23,
   ]
   static let count = weights.count
   private var history = Array(repeating: VoiceSample.silent, count: count / 2 + 2)
@@ -144,7 +144,7 @@ private struct VoiceMeter {
       let delay = reduceMotion ? 0 : abs(offset) + (offset < 0 ? 1 : 0)
       let input = delay == 0 ? sample : history[(head + history.count - delay) % history.count]
       let band: Float
-      switch i % 3 {
+      switch (i + 1) % 3 {
       case 0: band = input.high
       case 1: band = input.low
       default: band = input.mid
@@ -175,7 +175,7 @@ final class VoiceBar: NSView {
     static let height: CGFloat = 28
     static let buttonSize: CGFloat = 20
     static let columnWidth: CGFloat = 2
-    static let step: CGFloat = 4
+    static let step: CGFloat = 3.5
     static let meterWidth = CGFloat(VoiceMeter.count - 1) * step + columnWidth
     static let font = NSFont.systemFont(ofSize: 11.5, weight: .medium)
     static let symbolWidth: CGFloat = 20
@@ -229,6 +229,7 @@ final class VoiceBar: NSView {
   }
 
   private let capsule = CALayer()
+  fileprivate var visibleSize: CGSize { capsule.frame.size }
   private let surface = CAGradientLayer()
   private let title = CATextLayer()
   private let outgoingTitle = CATextLayer()
@@ -436,7 +437,8 @@ final class VoiceBar: NSView {
     defer { CATransaction.commit() }
 
     if wasCompleting { finishButton.transform = CATransform3DIdentity }
-    let layout = Layout(content: next, maxWidth: bounds.width - 24)
+    let maxWidth = next.kind == .listening ? min(BottomPanelStyle.fileWidth, bounds.width - 24) : bounds.width - 24
+    let layout = Layout(content: next, maxWidth: maxWidth)
     let changed = previous != nil && previous != next
     if changed || previous == nil || !animated {
       startLayout = changed ? currentLayout : layout
@@ -659,7 +661,7 @@ final class VoiceBar: NSView {
     title.opacity = 0
     outgoingTitle.opacity = outgoingOpacity * oldIcon
     cancelButton.opacity = 0
-    modeIcon.position = CGPoint(x: 41 - 18 * fold, y: y)
+    modeIcon.position = CGPoint(x: layout.titleX + Metrics.symbolWidth / 2 - 18 * fold, y: y)
     modeIcon.opacity = oldIcon * Float(layout.symbol)
     let iconScale = 1 - 0.65 * fold
     modeIcon.setAffineTransform(CGAffineTransform(scaleX: iconScale, y: iconScale))
@@ -670,9 +672,11 @@ final class VoiceBar: NSView {
     }
     // Fill the departing symbol’s space from right to left without moving the last dot.
     let spread = reduceMotion ? 1 : ease((t - 0.06) / 0.24)
-    let spacing = Metrics.step + 1.75 * spread
+    let lastDot = layout.width - layout.titleX - Metrics.columnWidth / 2
+    let expanded = (lastDot - y - 21) / CGFloat(columns.count - 1)
+    let spacing = Metrics.step + (expanded - Metrics.step) * spread
     for (index, column) in columns.enumerated() {
-      let px = end - 18 - CGFloat(columns.count - 1 - index) * spacing
+      let px = lastDot - CGFloat(columns.count - 1 - index) * spacing
       let height = Metrics.columnWidth + meterState.levels[index] * 16 * (1 - merge)
       column.cornerRadius = Metrics.columnWidth / 2
       column.frame = CGRect(x: px - left - 1, y: y - height / 2, width: 2, height: height)
@@ -715,7 +719,7 @@ final class VoiceBar: NSView {
       let level = meterState.levels[i]
       let opacity = min(1, 0.74 + level - 0.045 * abs(offset))
       // Retire the outside columns first. The middle three become the processing indicator.
-      let fade = min(1, max(0, live * 8 - abs(offset)))
+      let fade = min(1, max(0, live * CGFloat(columns.count / 2 + 1) - abs(offset)))
       let alpha = central ? live * opacity + (1 - live) * (0.38 + 0.62 * pulse) : opacity * fade
       column.opacity = Float(visibility * alpha)
       if column.opacity == 0 { continue }
@@ -797,10 +801,18 @@ final class VoiceBar: NSView {
     panel.setFrame(frame, display: false)
   }
 
-  func choose(_ options: [(String, () -> Void)]) {
+  var fileHandoff: VoiceHandoff? {
+    guard panel.isVisible, panel.contentView === bar, !showingNotice,
+      !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else { return nil }
+    return VoiceHandoff(window: panel, size: bar.visibleSize)
+  }
+
+  func choose(_ options: [(String, () -> Void)], on screen: NSScreen? = nil) {
     generation += 1
     bar.setActive(false)
+    if screen != nil || placement == nil { placement = BottomPanelPlacement(screen: screen) }
     panel.ignoresMouseEvents = false
+    panel.alphaValue = 1
     let width: CGFloat = 220
     let height = CGFloat(38 + options.count * 28)
     let frame = NSRect(x: 0, y: 0, width: width, height: height)
@@ -829,6 +841,7 @@ final class VoiceBar: NSView {
       panel.setFrame(placement.frame(size: frame.size), display: true)
       willShow?(panel.frame)
     }
+    if !panel.isVisible { panel.orderFrontRegardless() }
   }
 
   func show(_ p: BarPhase, on screen: NSScreen? = nil) {
@@ -895,6 +908,7 @@ final class VoiceBar: NSView {
     generation += 1
     let token = generation
     bar.setActive(false)
+    panel.ignoresMouseEvents = true
     placement = nil
     NSAnimationContext.runAnimationGroup { c in
       c.duration = 0.10
