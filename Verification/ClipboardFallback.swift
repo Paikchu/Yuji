@@ -96,7 +96,7 @@ let now = { ProcessInfo.processInfo.systemUptime }
     try require(overlay.bar.accessibilityLabel() == "翻译中" && overlay.panel.ignoresMouseEvents,
       "Wrong translation status or processing panel intercepted clicks")
 
-    overlay.show(.listening(.rewrite, prompt: "请说改写要求"))
+    overlay.show(.listening(.rewrite))
     try require(overlay.bar.toolTip?.contains("改写要求") == true,
       "Missing voice command guidance")
     overlay.show(.rewriting)

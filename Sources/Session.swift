@@ -418,7 +418,7 @@ private enum CapturePurpose {
     case .files:
       overlay.show(.fileListening)
     case .rewrite:
-      overlay.show(.listening(.rewrite, prompt: "请说改写要求"))
+      overlay.show(.listening(.rewrite))
     case .compose:
       overlay.show(.listening(.rewrite, prompt: "请说要写什么"))
     }

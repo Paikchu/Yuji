@@ -29,7 +29,12 @@ enum DraftDelivery {
       }
       let label = "3 个文件"
       let screen = voice.panel.screen
-      voice.show(.listening(.rewrite, prompt: "请说改写要求"))
+      voice.show(.listening(.rewrite))
+      try! await Task.sleep(for: .milliseconds(300))
+      if let source = voice.fileHandoff {
+        precondition(source.size == NSSize(width: 108, height: 28))
+      }
+      precondition(voice.bar.toolTip == "请说改写要求")
       voice.show(.rewriting)
       voice.bar.reach(.composing)
       precondition(voice.bar.accessibilityLabel() == "改写中" && file.running == nil)

@@ -110,7 +110,7 @@ private struct BarContent: Equatable {
       kind = .listening
       self.mode = mode
       showsSymbol = prompt == nil
-      title = prompt ?? mode.title
+      title = prompt ?? (mode == .rewrite ? "请说改写要求" : mode.title)
     case .thinking:
       kind = .progress
       showsSymbol = false

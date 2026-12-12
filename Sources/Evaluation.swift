@@ -135,7 +135,7 @@ private func readRecording(
     (4.55, .save("translating")),
     (4.7, .show(.listening(.rewrite))),
     (5.1, .save("rewrite")),
-    (5.2, .show(.listening(.rewrite, prompt: "请说改写要求"))),
+    (5.2, .show(.listening(.rewrite))),
     (5.6, .save("rewrite-command")),
     (5.7, .show(.rewriting)),
     (6.1, .save("rewriting")),
