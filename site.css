@@ -355,16 +355,16 @@ body:not(.enhanced) .voice-show { padding-bottom: 72px; }
   .skill-result > :nth-child(3) { --offset: .28s; }
   .skill-result > :nth-child(4) { --offset: .56s; }
   @keyframes skill-rule {
-    0%, 30% { opacity: 1; transform: none; animation-timing-function: ease-in; }
-    34%, 100% { opacity: 0; transform: translateY(-7px); }
+    0%, 29% { opacity: 1; transform: none; }
+    32%, 100% { opacity: 0; transform: translateY(-7px); }
   }
   @keyframes skill-call {
-    0%, 31% { opacity: 0; transform: translateY(7px); }
-    36%, 61% { opacity: 1; transform: none; animation-timing-function: ease-in; }
-    65%, 100% { opacity: 0; transform: translateY(-7px); }
+    0%, 32% { opacity: 0; transform: translateY(7px); }
+    36%, 60% { opacity: 1; transform: none; }
+    63%, 100% { opacity: 0; transform: translateY(-7px); }
   }
   @keyframes skill-export {
-    0%, 62% { opacity: 0; transform: translateX(-8px); }
+    0%, 63% { opacity: 0; transform: translateX(-8px); }
     68%, 100% { opacity: 1; transform: none; }
   }
   .example { transition: opacity .18s, transform .24s var(--ease), visibility 0s .18s; transform: translateY(-6px); }
