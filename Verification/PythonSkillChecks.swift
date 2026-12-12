@@ -223,6 +223,7 @@ struct VoiceError: LocalizedError {
     ] {
       do { try await PythonScript(source, instruction: "").preflight(); fatalError("Invalid operation passed preflight") }
       catch is VoiceError {}
+      catch is ScriptDiagnostic {}
     }
     let empty = try PythonScript("# output: txt\ndef process(data):\n    return ''", instruction: "提取报错行")
     try await empty.preflight()
@@ -271,6 +272,7 @@ struct VoiceError: LocalizedError {
       let invalid = try PythonScript("# output: \(kind)\ndef process(data):\n    " + body, instruction: instruction)
       do { _ = try await file.process(invalid); fatalError("Invalid result exported: \(body)") }
       catch is VoiceError {}
+      catch is ScriptDiagnostic {}
       catch is FileAuditFailure {}
     }
     let long = try PythonScript("""

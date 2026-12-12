@@ -22,6 +22,15 @@ struct FileRequirements: Sendable {
   var inputFormat: String?
   var textInput = false
   var shrinkOnly = false
+  private(set) var verticalStack = false
+
+  // Only plain long-image requests have a fixed geometry. Leave custom layouts to the script.
+  private static let stackWords = try! NSRegularExpression(pattern: [
+    "请|帮我|给我|给|一下|麻烦|将|把|这|些|选中|选择|所有|全部|都|的|按|原来|原始|原|顺序|依次",
+    "图片|照片|图像|文件|长图|大图|图|大|拼接|拼|合并|合成|组合|一起|成为|为|成|并|输出|导出|保存|另存|格式",
+    "从上到下|自上而下|上下|竖向|纵向|垂直|居中|白底|补白|保持|保留|尺寸|不缩放|不拉伸|不裁剪",
+    #"[一二三四五六七八九十百两多几张个份\d\s\p{P}]|jpe?g|png|webp"#
+  ].joined(separator: "|"))
 
   private static let formats = try! NSRegularExpression(
     pattern: #"(?i)(?<![a-z])(?:jpe?g|png|webp|txt|md|markdown|csv|json|heic|heif|gif|pdf|tiff?|docx?|xlsx?|pptx?|xlsm|docm|pptm|excel|powerpoint|word|zip|svg|bmp|avif|mp4|mp3)(?![a-z])"#)
@@ -167,13 +176,18 @@ struct FileRequirements: Sendable {
     if let inputFormat {
       textInput = ["txt", "csv", "md", "json"].contains(inputFormat)
     }
+    if text.contains("长图"), !requiresImage, byteLimit == nil, !textInput,
+      format == nil || format?.imageType != nil {
+      verticalStack = Self.stackWords.stringByReplacingMatches(in: text,
+        range: NSRange(text.startIndex..., in: text), withTemplate: "").isEmpty
+    }
   }
 
   var requiresImage: Bool { keepDimensions || maxEdge != nil || width != nil || height != nil }
 
   func verifyFormat(_ actual: Format) throws {
     if let format, format != actual { throw VoiceError("生成的格式与要求不符，应导出 \(format.rawValue.uppercased())") }
-    if requiresImage && actual.imageType == nil { throw VoiceError("图片尺寸要求需要图片输出格式") }
+    if (requiresImage || verticalStack) && actual.imageType == nil { throw VoiceError("请输出 JPG、PNG 或 WebP 图片") }
   }
 
   func verifyImage(_ output: ImageInfo, input: ImageInfo?) throws {

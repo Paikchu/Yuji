@@ -67,7 +67,7 @@ struct VoiceError: LocalizedError {
       do {
         _ = try await PythonSandbox.run(other + "\ndef process(data): return data", input: nil, manager: fallback)
         fatalError("Accepted an unsupported import")
-      } catch is VoiceError {}
+      } catch is ScriptDiagnostic {}
     }
     print("PASS comments, quoted URLs and non-catalog imports do not prompt")
 

@@ -153,7 +153,7 @@ def build(app, cache):
         with zipfile.ZipFile(wheel) as pil, zipfile.ZipFile(
             resources / "lib/python313.zip", "w", zipfile.ZIP_DEFLATED, compresslevel=9
         ) as library:
-            for name in ("yuji_progress.py", "yuji_packages.py"):
+            for name in ("yuji_progress.py", "yuji_packages.py", "yuji_repair.py"):
                 library.write(SUPPORT / name, name)
             for src in sorted(stdlib.rglob("*.py")):
                 rel = src.relative_to(stdlib)

@@ -4,6 +4,49 @@ import ImageIO
 /// Compare a single transformed image with its original, independently of the generated script.
 /// Cropping, compositing and other edits can intentionally replace the entire picture.
 enum ImageResultAudit {
+  struct VerticalStack {
+    private var width = 0
+    private var height = 0
+    private var bands: [(width: Int, height: Int, sample: [UInt8])] = []
+
+    mutating func append(_ image: ImageInfo?) throws {
+      guard let image else { throw VoiceError("合成长图需要选择静态图片") }
+      width = max(width, image.width)
+      height += image.height
+      guard height <= 16384, width * height <= 64_000_000 else {
+        throw ScriptResourceLimit("长图超出图片尺寸上限，请先缩小图片或分组合并")
+      }
+      let sample = try ImageResultAudit.thumbnail(image, side: 12, background: 1)
+      bands.append((image.width, image.height, sample))
+    }
+
+    func verify(_ image: CGImage) throws -> [String] {
+      guard image.width == width, image.height == height else {
+        throw FileAuditFailure("长图尺寸不符，画布宽度应取所有图片的最大宽度，高度应为所有图片高度之和")
+      }
+      var y = 0
+      for band in bands {
+        try Task.checkCancellation()
+        let x = (width - band.width) / 2
+        let bounds = CGRect(x: x, y: y, width: band.width, height: band.height)
+        guard let part = image.cropping(to: bounds) else { throw FileAuditFailure("长图缺少部分画面") }
+        let after = try ImageResultAudit.pixels(part, side: 12, background: 1)
+        let error = zip(after, band.sample).reduce(0) { $0 + abs(Int($1.0) - Int($1.1)) }
+        guard error <= 40 * after.count else {
+          throw FileAuditFailure("长图内容或顺序不符，请按输入顺序从上到下居中拼接，保留每张图片的原尺寸")
+        }
+        if x >= 8 {
+          let margin = CGRect(x: 0, y: y, width: x - 3, height: band.height)
+          guard let padding = image.cropping(to: margin),
+            try ImageResultAudit.pixels(padding, side: 4, background: 1).allSatisfy({ $0 > 215 })
+          else { throw FileAuditFailure("窄图被拉伸或未居中，请保留原尺寸并在两侧补白") }
+        }
+        y += band.height
+      }
+      return ["长图尺寸", "分段画面和顺序"]
+    }
+  }
+
   static func verify(instruction: String, requirements: FileRequirements, input: ImageInfo?,
     inputBytes: Int, output: ImageInfo, outputBytes: Int
   ) throws -> [String] {
@@ -77,8 +120,13 @@ enum ImageResultAudit {
   private static func thumbnail(_ info: ImageInfo, side: Int, background: CGFloat) throws -> [UInt8] {
     let options: [CFString: Any] = [kCGImageSourceCreateThumbnailFromImageAlways: true,
       kCGImageSourceCreateThumbnailWithTransform: true, kCGImageSourceThumbnailMaxPixelSize: 96]
-    guard let image = CGImageSourceCreateThumbnailAtIndex(info.source, 0, options as CFDictionary),
-      let space = CGColorSpace(name: CGColorSpace.sRGB),
+    guard let image = CGImageSourceCreateThumbnailAtIndex(info.source, 0, options as CFDictionary)
+    else { throw FileAuditFailure("无法生成缩略图核对原图") }
+    return try pixels(image, side: side, background: background)
+  }
+
+  private static func pixels(_ image: CGImage, side: Int, background: CGFloat) throws -> [UInt8] {
+    guard let space = CGColorSpace(name: CGColorSpace.sRGB),
       let context = CGContext(data: nil, width: side, height: side, bitsPerComponent: 8,
         bytesPerRow: side * 4, space: space,
         bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue | CGBitmapInfo.byteOrder32Big.rawValue),

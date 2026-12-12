@@ -17,13 +17,14 @@ struct AuditedFile: Sendable {
 /// The app owns these checks. A script only returns bytes and cannot mark its own work correct.
 enum FileResultAudit {
   static func image(_ data: Data, type: UTType, instruction: String?, requirements: FileRequirements,
-    source: ImageInfo?, inputBytes: Int
+    source: ImageInfo?, inputBytes: Int, stack: ImageResultAudit.VerticalStack? = nil
   ) throws -> [String] {
     guard let image = try ImageInfo(data), image.type == type.identifier,
-      CGImageSourceCreateImageAtIndex(image.source, 0, [kCGImageSourceShouldCacheImmediately: true] as CFDictionary) != nil,
+      let decoded = CGImageSourceCreateImageAtIndex(image.source, 0, [kCGImageSourceShouldCacheImmediately: true] as CFDictionary),
       CGImageSourceGetStatusAtIndex(image.source, 0) == .statusComplete
     else { throw VoiceError("图片无法完整解码或格式不符，未保存文件") }
     try requirements.verifyImage(image, input: source)
+    if let stack { return try stack.verify(decoded) }
     var checks = requirements.requiresImage ? ["图片尺寸"] : []
     if let instruction {
       checks += try ImageResultAudit.verify(instruction: instruction, requirements: requirements,

@@ -288,6 +288,7 @@ enum SkillMatchingCheck {
       let selectedTextFiles: [String]?
       let expectedFiles: [String]?
       let expectedAudit: String?
+      let testLongImage: Bool?
       let expectedIssue: String?
     }
     let skills: [Skill]
@@ -340,7 +341,33 @@ enum SkillMatchingCheck {
         "request": scenario.request, "transcript": request, "actual": actual,
         "expected": scenario.expected, "routing_ms": routingTime,
       ]
-      if passed, let inputs = scenario.selectedTextFiles, let expected = scenario.expectedFiles {
+      if passed, scenario.testLongImage == true {
+        guard case .missing = route else { throw VoiceError("临时长图任务应进入脚本生成流程") }
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let colors: [UInt32] = [0xff0000ff, 0xff00ff00, 0xffff0000]
+        let files = try [240, 360, 180].enumerated().map { index, width in
+          let png = try PythonScript.testPNG(width: width, color: colors[index])
+          let data = index == 1 ? png : try ImageScript("jpeg()", instruction: "").execute(on: png)
+          let url = folder.appendingPathComponent("input-\(index)." + (index == 1 ? "png" : "jpg"))
+          try data.write(to: url)
+          return SkillFile(path: url.path)
+        }
+        let result = await FileBatch.run(files: files, instruction: request, existing: nil) { feedback in
+          try await writer.pythonSource(request, many: FileScriptLoop.combines(request),
+                                        inputTypes: FileBatch.inputTypes(files), feedback: feedback)
+        }
+        row["summary"] = result.historySummary
+        row["audit"] = result.auditSummary
+        row["script"] = result.program?.code
+        passed = result.successful && result.combined && result.outputs.count == 1 &&
+          result.auditChecks["分段画面和顺序"] == 1
+        if let url = result.outputs.first?.url, let image = try ImageInfo(Data(contentsOf: url)) {
+          row["size"] = [image.width, image.height]
+          passed = passed && image.width == 360 && image.height == 520
+        } else { passed = false }
+      } else if passed, let inputs = scenario.selectedTextFiles, let expected = scenario.expectedFiles {
         guard case .missing = route else { throw VoiceError("临时文件任务应进入脚本生成流程") }
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)

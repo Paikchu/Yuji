@@ -56,6 +56,15 @@ struct PythonScript: Sendable {
 
   func preflight(requireProgress: Bool = false) async throws {
     try await checkSyntax(requireProgress: requireProgress)
+    if combinesFiles && requirements.verticalStack {
+      // Different widths, heights and colors expose first-image-only, stretch and ordering bugs.
+      let samples = try [Self.testPNG(width: 48, color: 0xff0000ff),
+                         Self.testPNG(width: 96, color: 0xff00ff00),
+                         Self.testPNG(width: 72, color: 0xffff0000)]
+      _ = try await run(on: samples[0], sample: true, requireProgress: requireProgress,
+                        additionalCount: 2, load: { index, _ in samples[index + 1] })
+      return
+    }
     if let sample = try await OfficeDocument.fixture(for: requirements, code: code) {
       try await test(sample, requireProgress: requireProgress)
       return
@@ -80,7 +89,8 @@ struct PythonScript: Sendable {
       }
       do { try await test(Data(fixture.utf8), requireProgress: requireProgress) }
       catch is EmptyFileResult { /* A filter can correctly match no lines. */ }
-      catch is UnmatchedSample where ["csv", "json"].contains(requirements.inputFormat ?? "") {
+      catch let diagnostic as ScriptDiagnostic where ["KeyError", "IndexError"].contains(diagnostic.kind)
+        && ["csv", "json"].contains(requirements.inputFormat ?? "") {
         // A synthetic row can lack the user's actual columns.
       }
     }
@@ -129,7 +139,7 @@ struct PythonScript: Sendable {
   }
 
   // Test both branches of size-sensitive generated code without exposing any personal image.
-  static func testPNG(width: Int) throws -> Data {
+  static func testPNG(width: Int, color: UInt32? = nil) throws -> Data {
     let height = width * 2 / 3
     let data = NSMutableData()
     guard let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8,
@@ -141,7 +151,7 @@ struct PythonScript: Sendable {
     var seed: UInt32 = 42
     for index in 0..<(width * height) {
       seed = seed &* 1664525 &+ 1013904223
-      pixels[index] = seed | 0xff000000
+      pixels[index] = color ?? (seed | 0xff000000)
     }
     guard let image = context.makeImage() else { throw VoiceError("无法创建脚本测试图片") }
     CGImageDestinationAddImage(output, image, nil)
@@ -151,6 +161,12 @@ struct PythonScript: Sendable {
 
   func checkSyntax(requireProgress: Bool = false) async throws {
     _ = try await PythonSandbox.run(code, input: nil, requireProgress: requireProgress, many: combinesFiles)
+  }
+
+  // Only fresh drafts go through this pass. Saved skills always run their stored source.
+  func repairingDraft() async throws -> PythonScript {
+    let fixed = try await PythonSandbox.repair(code)
+    return fixed == code ? self : try PythonScript(fixed, instruction: instruction)
   }
 
   func execute(on copy: Data, requireProgress: Bool = false, additionalCount: Int = 0,
@@ -176,6 +192,7 @@ struct PythonScript: Sendable {
     var payload = Data()
     var textRanges: [Range<Int>] = []
     var expectedPages = 0
+    var stack = combinesFiles && requirements.verticalStack ? ImageResultAudit.VerticalStack() : nil
     if combinesFiles {
       guard additionalCount > 0 else { throw VoiceError("合并操作需要选择至少两个文件") }
       // Pass only length-prefixed bytes. Never send Finder paths or allow the script to open files.
@@ -184,6 +201,7 @@ struct PythonScript: Sendable {
         try Task.checkCancellation()
         let bytes = index == 0 ? copy : try load(index - 1, limit - payload.count)
         let image = try index == 0 ? source : ImageInfo(bytes)
+        try stack?.append(image)
         if checkPDFPages {
           expectedPages += try image == nil ? Self.pdfPages(bytes) : 1
         }
@@ -206,7 +224,7 @@ struct PythonScript: Sendable {
     if !sample { await progress(.auditing) }
     try Task.checkCancellation()
     do {
-      return try await audit(data, copy: copy, source: source, sample: sample, expectedPages: expectedPages,
+      return try await audit(data, copy: copy, source: source, sample: sample, expectedPages: expectedPages, stack: stack,
                             textInputs: combinesFiles ? textRanges.map { payload[$0] } : [copy])
     } catch let failure as FileAuditFailure where sample {
       throw VoiceError("试运行未通过，" + failure.reason)
@@ -217,7 +235,7 @@ struct PythonScript: Sendable {
   }
 
   private func audit(_ data: Data, copy: Data, source: ImageInfo?, sample: Bool,
-    expectedPages: Int, textInputs: [Data.SubSequence]
+    expectedPages: Int, stack: ImageResultAudit.VerticalStack?, textInputs: [Data.SubSequence]
   ) async throws -> AuditedFile {
     var checks: [String] = []
     if data.isEmpty {
@@ -239,7 +257,7 @@ struct PythonScript: Sendable {
       }
     } else if let type = format.imageType {
       checks += try FileResultAudit.image(data, type: type, instruction: sample || combinesFiles ? nil : instruction,
-                                          requirements: requirements, source: source, inputBytes: copy.count)
+                                          requirements: requirements, source: source, inputBytes: copy.count, stack: stack)
     } else {
       checks += try await FileResultAudit.text(data, format: format, instruction: sample ? nil : instruction,
                                                inputs: textInputs)
@@ -249,8 +267,28 @@ struct PythonScript: Sendable {
   }
 }
 
-private struct UnmatchedSample: LocalizedError {
-  var errorDescription: String? { "文件内容与要求不匹配，请检查格式、列名和数据" }
+/// The child supplies only a status and a bounded line number. All prose comes from the host.
+struct ScriptDiagnostic: LocalizedError {
+  let kind: String
+  let line: Int?
+  let hint: String
+
+  var errorDescription: String? {
+    let location = line.map { "第\($0)行 " } ?? ""
+    return "\(location)\(kind)，\(hint)"
+  }
+
+  func feedback(source: String) -> String {
+    let lines = source.split(separator: "\n", omittingEmptySubsequences: false)
+    guard let line, (1...lines.count).contains(line) else { return localizedDescription }
+    // This is the model's own source, never a traceback or a value from the input.
+    let statement = lines[line - 1]
+    var remedy = hint
+    if kind == "TypeError" && (statement.contains("track(") || statement.contains("progress(")) {
+      remedy = "Use track(items) or progress(done, total) with positional arguments only. Remove all extra options."
+    }
+    return "\(kind) at line \(line): \(statement.prefix(320))\n\(remedy)"
+  }
 }
 
 struct ScriptResourceLimit: LocalizedError {
@@ -298,6 +336,7 @@ enum PythonSandbox {
     native = root + "/Frameworks"
     sys.path[:] = [home + "/lib/python313.zip", home + "/lib/office", native]
     import ast, contextlib, resource, PIL
+    from yuji_repair import fail, repair
     PIL.__path__.append(native)
     for key, value in [(resource.RLIMIT_CORE, 0), (resource.RLIMIT_CPU, 10),
                        (resource.RLIMIT_FSIZE, \(outputLimit + 4 + progressSize)), (resource.RLIMIT_NOFILE, 32)]:
@@ -317,6 +356,13 @@ enum PythonSandbox {
     source = stream.read(size).decode('utf-8')
     try:
         tree = ast.parse(source)
+        if sys.argv[1] == 'repair':
+            # No file bytes, imports from the draft, or generated statements in this pass.
+            repaired = repair(source, tree).encode('utf-8')
+            if len(repaired) > 24000:
+                sys.exit(71)
+            sys.stdout.buffer.write(repaired)
+            sys.exit(0)
         if sys.argv[1] == 'imports':
             # This pass receives no user file bytes and executes no generated code.
             roots = set()
@@ -332,7 +378,9 @@ enum PythonSandbox {
         if len(functions) != 1 or functions[0].name != entry or len(functions[0].args.args) != 1 or functions[0].args.kwonlyargs:
             sys.exit(71)
         compiled = compile(tree, '<skill>', 'exec')
-    except (SyntaxError, ValueError):
+    except SyntaxError as error:
+        fail(82, error)
+    except (ValueError, RecursionError):
         sys.exit(71)
     import importlib.util
     from PIL import Image
@@ -354,8 +402,11 @@ enum PythonSandbox {
                 elif isinstance(node, ast.ImportFrom) and node.module:
                     modules = [node.module]
                 for name in modules:
-                    if importlib.util.find_spec(name) is None:
-                        sys.exit(73)
+                    try:
+                        if importlib.util.find_spec(name) is None:
+                            fail(73, line=node.lineno)
+                    except (ImportError, AttributeError, ValueError):
+                        fail(73, line=node.lineno)
             sys.stdout.buffer.write(b'OK')
             sys.exit(0)
         if entry == 'process_many':
@@ -376,20 +427,30 @@ enum PythonSandbox {
             result = namespace[entry](payload)
         if type(result) is str:
             result = result.encode('utf-8')
-    except ImportError:
-        sys.exit(73)
-    except UnicodeError:
-        sys.exit(74)
+    except ImportError as error:
+        fail(73, error)
+    except UnicodeError as error:
+        fail(74, error)
     except (Image.UnidentifiedImageError, Image.DecompressionBombError):
         sys.exit(75)
     except PermissionError:
         sys.exit(76)
-    except (KeyError, IndexError):
-        sys.exit(77)
-    except ValueError:
-        sys.exit(80)
+    except (KeyError, IndexError) as error:
+        fail(77 if isinstance(error, KeyError) else 87, error)
+    except ValueError as error:
+        fail(80, error)
     except MemoryError:
         sys.exit(78)
+    except TypeError as error:
+        fail(83, error)
+    except NameError as error:
+        fail(84, error)
+    except AttributeError as error:
+        fail(85, error)
+    except ZeroDivisionError as error:
+        fail(86, error)
+    except Exception as error:
+        fail(88, error)
     if type(result) is not bytes or len(result) > \(outputLimit):
         sys.exit(72)
     if sys.argv[1] == 'csv' and result:
@@ -412,6 +473,13 @@ enum PythonSandbox {
     let fd = fcntl(fileno(file), F_DUPFD_CLOEXEC, 3)
     guard fd >= 0 else { throw VoiceError("无法准备文件副本") }
     return FileHandle(fileDescriptor: fd, closeOnDealloc: true)
+  }
+
+  static func repair(_ code: String) async throws -> String {
+    let data = try await invoke(code, input: nil, repairDraft: true)
+    guard !data.isEmpty, data.count <= 24_000, let source = String(data: data, encoding: .utf8)
+    else { throw VoiceError("未取得可验证的脚本") }
+    return source
   }
 
   static func run(_ code: String, input: Data?, csv: Bool = false, requireProgress: Bool = false, many: Bool = false,
@@ -472,7 +540,7 @@ enum PythonSandbox {
   }
 
   private static func invoke(_ code: String, input: Data?, csv: Bool = false, requireProgress: Bool = false,
-    many: Bool = false, inspectImports: Bool = false, wheels: [ScriptPackage: Data] = [:],
+    many: Bool = false, inspectImports: Bool = false, repairDraft: Bool = false, wheels: [ScriptPackage: Data] = [:],
     progress: SkillFile.Progress = { _ in }
   ) async throws -> Data {
     try Task.checkCancellation()
@@ -497,8 +565,9 @@ enum PythonSandbox {
 
     let child = Process()
     child.executableURL = URL(fileURLWithPath: launcher)
+    let mode = repairDraft ? "repair" : inspectImports ? "imports" : input == nil ? "check" : (csv ? "csv" : "run")
     child.arguments = ["-D", "ROOT=" + runtime.path, "-D", "PY=" + interpreter, "-p", profile,
-      interpreter, "-BsSP", "-c", bootstrap, inspectImports ? "imports" : input == nil ? "check" : (csv ? "csv" : "run"),
+      interpreter, "-BsSP", "-c", bootstrap, mode,
       requireProgress ? "required" : "optional", many ? "process_many" : "process"]
     // Set only the sealed helper's library root. Disable site, user packages, cwd and bytecode writes.
     child.environment = ["PYTHONHOME": resources]
@@ -545,26 +614,42 @@ enum PythonSandbox {
         default: throw VoiceError("处理异常中断，原文件未更改")
         }
       }
+      func diagnostic(_ kind: String, _ hint: String) -> ScriptDiagnostic {
+        var raw: UInt32 = 0
+        let count = pread(response.fileDescriptor, &raw, 4, off_t(progressSize))
+        let number = Int(UInt32(bigEndian: raw))
+        let valid = count == 4 && number > 0 && number <= 24_000
+          && number <= code.split(separator: "\n", omittingEmptySubsequences: false).count
+        return ScriptDiagnostic(kind: kind, line: valid ? number : nil, hint: hint)
+      }
       switch child.terminationStatus {
       case 70: throw VoiceError("沙盒检查失败，已停止运行")
-      case 71: throw VoiceError("功能有误，请重新生成")
+      case 71: throw VoiceError("脚本需要唯一入口 \(many ? "def process_many(files):" : "def process(data):")")
       case 72: throw VoiceError("请将输出文件控制在 32 MB 以内")
-      case 73: throw VoiceError("所需组件不可用，请改用内置功能后重新生成")
-      case 74: throw VoiceError("无法读取文字编码，请先保存为 UTF-8")
+      case 73: throw diagnostic("ImportError", "检查模块名及导入方式，只使用可用的组件")
+      case 74: throw diagnostic("UnicodeError", "检查文字编码，二进制文件不能直接按 UTF-8 解码")
       case 75: throw VoiceError("无法识别图片，请检查格式、尺寸或文件是否损坏")
       case 76: throw VoiceError("操作超出了文件副本的范围，已停止")
-      case 77: throw UnmatchedSample()
+      case 77, 87:
+        throw diagnostic(child.terminationStatus == 77 ? "KeyError" : "IndexError",
+          "检查表头、键名和索引范围，不要假定某行或字段存在")
       case 78: throw ScriptResourceLimit("处理时内存不足，请缩小文件")
       case 79: throw VoiceError("生成的 CSV 引号或列数有误，未保存")
-      case 80: throw VoiceError("文件数据或限制条件无法满足要求，请检查格式和目标值")
+      case 80: throw diagnostic("ValueError", "检查输入格式、数值范围和参数取值")
       case 81: throw VoiceError("脚本需要 from yuji_progress import progress 并调用 progress(done, total)")
+      case 82: throw diagnostic("SyntaxError", "检查语法、缩进、引号和括号是否配对")
+      case 83: throw diagnostic("TypeError", "检查参数名、数量和类型，区分 bytes、str 和文件流")
+      case 84: throw diagnostic("NameError", "先导入需要的模块，检查变量是否已经定义")
+      case 85: throw diagnostic("AttributeError", "检查对象类型及该类型支持的方法")
+      case 86: throw diagnostic("ZeroDivisionError", "处理分母为零的情况")
+      case 88: throw diagnostic("Exception", "检查此处操作和输入类型")
       default: throw VoiceError("文件处理失败，请检查输入格式或重新生成功能")
       }
     }
     await readProgress()
     try response.seek(toOffset: UInt64(progressSize))
     let result = try response.read(upToCount: outputLimit + 5) ?? Data()
-    if inspectImports { return result }
+    if inspectImports || repairDraft { return result }
     if input == nil {
       guard result == Data("OK".utf8) else { throw VoiceError("功能验证未通过") }
       return result

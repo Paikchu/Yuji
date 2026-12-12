@@ -15,7 +15,7 @@ enum FileScriptLoop {
 
   static func combines(_ request: String) -> Bool {
     guard !separateOutputs(request) else { return false }
-    return request.range(of: #"(?i)合并(?!重复行|单元格)|拼接|拼成|汇总到|汇总成|合成一|整合成|合为一|合在一起|拼在一起|并成一|组合成|\b(?:merge|combine|concatenate|stitch)\b|join\s+(?:the|these|all)\b"#,
+    return request.range(of: #"(?i)合并(?!重复行|单元格)|拼接|拼成|汇总到|汇总成|合成一|(?:拼|合成)(?:为|成)?(?:一张|一个)?长图|整合成|合为一|合在一起|拼在一起|并成一|组合成|\b(?:merge|combine|concatenate|stitch)\b|join\s+(?:the|these|all)\b"#,
       options: .regularExpression) != nil
   }
 
@@ -23,6 +23,7 @@ enum FileScriptLoop {
     let script: PythonScript
     let output: AuditedFile?
     let repairedAudit: Bool
+    let repairedDraft: Bool
   }
 
   /// Bound the caller's wait even if an inference backend does not cooperate with cancellation.
@@ -57,41 +58,58 @@ enum FileScriptLoop {
     trial: @Sendable (PythonScript) async throws -> AuditedFile?
   ) async throws -> Verified {
     var feedback = ""
-    var auditFailures: [String: FileAuditFailure] = [:]
-    var tried = Set<String>()
+    var failures: [String: Error] = [:]
     for round in 1...limit {
       try Task.checkCancellation()
       await attempt(round, limit)
-      let code = try await generate(feedback).trimmingCharacters(in: .whitespacesAndNewlines)
+      let draft = try await generate(feedback).trimmingCharacters(in: .whitespacesAndNewlines)
       try Task.checkCancellation()
-      guard code != "UNSUPPORTED" else { throw VoiceError("暂不支持这个文件操作，未生成脚本") }
-      guard tried.insert(code).inserted else {
-        if let failure = auditFailures[code] { throw FileAuditFailure(failure.reason + "。脚本重复，已停止") }
-        throw VoiceError("模型重复生成未通过验证的脚本，已停止")
+      guard draft != "UNSUPPORTED" else { throw VoiceError("暂不支持这个文件操作，未生成脚本") }
+      if let previous = failures[draft] {
+        if let failure = previous as? FileAuditFailure { throw FileAuditFailure(failure.reason + "。脚本重复，已停止") }
+        throw VoiceError("脚本重复，已停止。\(previous.localizedDescription)")
       }
+      var code = draft
+      var stage = "source validation"
       do {
-        let script = try PythonScript(code, instruction: instruction)
-        guard script.combinesFiles == many else {
+        let candidate = try PythonScript(draft, instruction: instruction)
+        guard candidate.combinesFiles == many else {
           throw VoiceError(many ? "合并文件需要 def process_many(files)" : "逐个处理需要 def process(data)")
         }
+        let script = try await candidate.repairingDraft()
+        code = script.code
+        stage = "sandbox preflight"
         try await script.preflight(requireProgress: true)
         try Task.checkCancellation()
-        return Verified(script: script, output: try await trial(script), repairedAudit: !auditFailures.isEmpty)
+        stage = "real input and output audit"
+        return Verified(script: script, output: try await trial(script),
+                        repairedAudit: failures.values.contains { $0 is FileAuditFailure },
+                        repairedDraft: code != candidate.code || round > 1)
       } catch is CancellationError { throw CancellationError() }
       catch let empty as EmptyFileResult { throw empty }
       catch let limit as ScriptResourceLimit { throw limit }
       catch let issue as ScriptPackageIssue { throw issue }
       catch {
         try Task.checkCancellation()
+        // System I/O errors may include a private path and cannot be fixed by rewriting Python.
+        guard error is VoiceError || error is FileAuditFailure || error is ScriptDiagnostic else { throw error }
         let issue = error.localizedDescription
-        if let failure = error as? FileAuditFailure { auditFailures[code] = failure }
+        failures[draft] = error
         guard round < limit, PythonSandbox.available else {
           if let failure = error as? FileAuditFailure {
             throw FileAuditFailure("第\(round)轮，\(failure.reason)")
           }
           throw VoiceError("脚本验证未通过（第\(round)轮）\(issue)")
         }
-        feedback = "\nRewrite the entire program. Validation error: \(issue.prefix(300))\nPrevious attempt:\n\(code.prefix(5000))"
+        let detail = (error as? ScriptDiagnostic)?.feedback(source: code) ?? String(issue.prefix(300))
+        feedback = """
+
+          Attempt \(round) failed during \(stage). Fix this error and return the COMPLETE corrected program.
+          \(detail)
+          Keep working parts. Never hide exceptions or return a placeholder. Do not repeat the failed program.
+          Previous attempt:
+          \(code.prefix(5000))
+          """
       }
     }
     throw VoiceError("脚本验证未通过，已停止")
@@ -122,6 +140,7 @@ struct FileBatchResult {
   private(set) var auditChecks: [String: Int] = [:]
   var auditFailures = 0
   var repairedAudit = false
+  var repairedDraft = false
   let total: Int
   let combined: Bool
 
@@ -144,6 +163,7 @@ struct FileBatchResult {
       if items.isEmpty { lines.append("仅做了基础检查，未核对具体内容。") }
       else { lines.append("还核对了" + items.joined(separator: "、") + "。") }
       if repairedAudit { lines.append("发现问题后已自动修正脚本并重新核对。") }
+      else if repairedDraft { lines.append("脚本已自动修正并通过验证。") }
     }
     if auditFailures > 0 { lines.append("\(auditFailures) 份结果未通过审计，未保存。") }
     return lines.isEmpty ? nil : lines.joined(separator: "\n")
@@ -199,6 +219,7 @@ enum FileBatch {
           attempt: attempt, generate: generate)
         result.program = .python(verified.script)
         result.repairedAudit = verified.repairedAudit
+        result.repairedDraft = verified.repairedDraft
       }
       for index in 0..<tasks {
         try Task.checkCancellation()
@@ -227,6 +248,7 @@ enum FileBatch {
               guard let value = verified.output else { throw VoiceError("未收到验证结果") }
               result.program = .python(verified.script)
               result.repairedAudit = verified.repairedAudit
+              result.repairedDraft = verified.repairedDraft
               audited = value
               suffix = verified.script.format.rawValue
             }

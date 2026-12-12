@@ -19,6 +19,7 @@ check() {
 
 check PythonSkillChecks "${sources[@]}"
 check FileAutomationChecks "${sources[@]}" Sources/FileAutomation.swift
+check ScriptRepairChecks "${sources[@]}" Sources/FileAutomation.swift
 check ScriptPackageChecks Sources/ScriptPackage.swift
 check ScriptPackageRuntimeChecks "${sources[@]}"
 check OfficeDocumentChecks "${sources[@]}"

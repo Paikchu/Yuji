@@ -496,6 +496,20 @@ actor Writer {
               writer.write(out)
               return out.getvalue()
           """
+      } else if !many && requirements.inputFormat == "pdf" && requirements.format == .txt {
+        target = "txt"
+        examples = """
+          Use this page extraction loop for all text, adapting only as required:
+          import io
+          from pypdf import PdfReader
+          def process(data):
+              pages = PdfReader(io.BytesIO(data)).pages
+              lines = []
+              for i, page in enumerate(pages, 1):
+                  lines.append(page.extract_text() or '')
+                  progress(i, len(pages))
+              return '\\n'.join(lines).encode('utf-8')
+          """
       } else if pdf {
         target = requirements.format?.rawValue ?? "pdf"
         examples = """
@@ -542,6 +556,38 @@ actor Writer {
     if let height = requirements.height { request += "\n\(requirements.heightIsMaximum ? "Maximum" : "Required") height: \(height) pixels." }
     if let edge = requirements.maxEdge {
       request += "\nBefore encoding use img.thumbnail((\(edge), \(edge)), Image.Resampling.LANCZOS). Never enlarge smaller images."
+    }
+    if many && requirements.verticalStack && !pdf && office == nil {
+      let type = requirements.format ?? .png
+      let encoder = type == .jpg ? "JPEG" : type.rawValue.uppercased()
+      prompt = """
+        Return ONLY a complete Python 3.13 program. Follow this working in-memory layout.
+        Stack ALL images in order, full size, centered on white. Never resize or crop. No file paths.
+        # output: \(type.rawValue)
+        from yuji_progress import track
+        from PIL import Image, ImageOps
+        import io
+        def process_many(files):
+            images = [ImageOps.exif_transpose(Image.open(io.BytesIO(data))).convert("RGBA") for data in track(files)]
+            width = max(im.width for im in images)
+            result = Image.new("RGB", (width, sum(im.height for im in images)), "white")
+            y = 0
+            for im in images:
+                result.paste(im, ((width - im.width) // 2, y), im)
+                y += im.height
+            out = io.BytesIO()
+            result.save(out, format="\(encoder)")
+            return out.getvalue()
+        """
+    }
+    if many && !pdf && !qr && !encoding && office == nil {
+      prompt += """
+
+        yuji_progress is NOT tqdm. Use only track(items) with ONE positional argument, or progress(done, total)
+        with TWO positive integers. No description, desc, label, or other options. Import each helper you use.
+        Always import io before using io.BytesIO and import ImageOps from PIL before using ImageOps.
+        Do not catch broad exceptions. Return the full program starting with # output: and a supported extension.
+        """
     }
     return try await complete(request + feedback, prompt, maxTokens: 2400)
   }
