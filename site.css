@@ -155,7 +155,7 @@ footer .brand span { color: #d4e3d9; }
 }
 .scene::before { content: ""; position: absolute; z-index: -1; inset: 0; opacity: .45; background-image: radial-gradient(#52795c50 .75px, transparent .9px); background-size: 9px 9px; mask-image: linear-gradient(130deg, #000, transparent 56%, #000); }
 .scene-translate { --stage: #dbeae9; --accent: #2d6268; }
-.scene-rewrite { --accent: #775328; }
+.scene-rewrite { --stage: #ece4d2; --accent: #775328; }
 .scene-dictionary { --stage: #c5ded2; --accent: #325d4d; }
 .scene-skills { --stage: #e4e3ed; --accent: #575077; }
 .scene-clipboard { --stage: #d3e4d8; }
@@ -165,10 +165,9 @@ footer .brand span { color: #d4e3d9; }
 .window-bar > span { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; }
 .window-bar .icon { font-size: 16px; color: var(--accent); }
 .window-bar small, .paper small, .small-label { font-size: 12px; color: #59685e; }
-.window-dots { margin-right: 3px; width: 4px; height: 4px; color: #919e91; background: currentColor; border-radius: 50%; box-shadow: -6px 0, -12px 0; }
+.window-dots { margin-right: 3px; width: 16px; height: 4px; fill: #919e91; }
 .paper { padding: 23px 26px; }
 .paper > b { display: block; font: 700 27px/1.5 var(--serif); margin: 4px 0 5px; }
-.paper.ruled { background: repeating-linear-gradient(transparent 0 31px, #a9b8a32e 31px 32px); background-position: 0 10px; }
 .frames { display: grid; align-items: start; min-width: 0; }
 .frame { grid-area: 1 / 1; min-width: 0; opacity: 0; visibility: hidden; transform: translateY(4px); transition: opacity .22s, transform .35s var(--ease), visibility 0s .35s; }
 [data-step="0"] .f0, [data-step="1"] .f1, [data-step="2"] .f2 { opacity: 1; visibility: visible; transform: none; transition-delay: 0s; }
@@ -190,19 +189,18 @@ mark { color: inherit; padding: 0 .05em; background: #d9edaf; border-radius: 2px
 .mail-text small { font-size: 16px; }
 .mail-text .frames { margin-top: 5px; }
 .mail-text .frame p { font: inherit; }
-.selection { background: #c6d9f0; box-shadow: 1px 0 #6389b5, -1px 0 #6389b5; box-decoration-break: clone; }
+.selection { background: #c6d9f0; box-decoration-break: clone; }
 .paper .quote { font: 600 clamp(20px, 1.85vw, 26px)/1.65 var(--serif); margin-top: 8px; }
-.scene-rewrite { align-items: stretch; padding-inline: clamp(20px, 4vw, 64px); background-color: #ece4d2; }
-.scene-rewrite::before { background: repeating-linear-gradient(0deg, transparent 0 28px, #80705252 28px 29px); mask-image: linear-gradient(140deg,transparent, #000); }
+.scene-rewrite { align-items: stretch; padding-inline: clamp(20px, 4vw, 64px); }
+.scene-rewrite::before { content: none; }
 .draft { width: 100%; border-radius: 0; background: transparent; box-shadow: none; }
 .draft .window-bar { border-bottom: 1px solid #998d7466; padding: 8px 0; }
-.draft .window-dots { display: none; }
 .draft .paper { padding: 13px 0; }
 .draft .quote { font-size: clamp(24px,2.5vw,39px); line-height: 1.45; }
-.draft .selection { color: #3d392c; background: #e5c381; box-shadow: 1px 0 #967139, -1px 0 #967139; }
+.draft .selection { color: #3d392c; background: #e5c381; }
 .draft mark { background: #d4dcae; }
 .scene-rewrite .stage-caption { align-self: flex-start; background: #493e2e; }
-.wordbook { background: #f3f7ec; border-radius: 4px 12px 12px 4px; border-left: 9px solid #43634f; }
+.wordbook { background: #f3f7ec; }
 .wordbook .paper { padding: 24px 31px 30px; }
 .word { font: 500 clamp(42px, 4vw, 62px)/1.1 Georgia, serif; letter-spacing: -.055em; color: #224636; margin: 7px 0 16px; }
 .word-rule { height: 1px; background: #b8c9b7; margin-bottom: 14px; }
@@ -249,9 +247,18 @@ mark { color: inherit; padding: 0 .05em; background: #d9edaf; border-radius: 2px
 .offline-board { display: grid; justify-items: center; gap: 21px; width: 100%; }
 .network { display: inline-flex; align-items: center; gap: 7px; font-size: 12px; color: #c4d1c7; border-bottom: 1px solid #698070; padding-bottom: 5px; }
 .processor { position: relative; width: 118px; height: 118px; padding: 6px; }
-.pins { position: absolute; inset: 0; }
-.pins::before, .pins::after { content: ""; position: absolute; inset: 0 15px; background: repeating-linear-gradient(90deg, #96ae93 0 3px, transparent 3px 9px); }
-.pins::after { transform: rotate(90deg); }
+.circuit {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(79vw, 320px);
+  height: 100%;
+  fill: none;
+  stroke: #96c1a38c;
+  stroke-linejoin: round;
+}
+.circuit .signal { opacity: 0; stroke: #d2fac6; stroke-width: 2px; stroke-linecap: round; stroke-dasharray: 12 100; }
 .chip-core { position: relative; display: grid; place-content: center; justify-items: center; gap: 6px; height: 100%; color: #d5eac4; border-radius: 13px; border: 1px solid #8aa58c; background: linear-gradient(140deg,#465f4f, #20372b 65%); box-shadow: 0 8px 15px #111a1440; font-size: 13px; }
 .chip-core .icon { width: 38px; height: 38px; }
 .local-readout .frames { justify-items: center; }
@@ -281,8 +288,6 @@ body:not(.enhanced) .demo-description {
 [data-step="0"] .dictated-line ins { visibility: hidden; }
 .memo .paper { min-height: 137px; }
 .network .icon { font-size: 17px; }
-.circuit { position: absolute; inset: 22% auto 22% 50%; width: min(79vw, 354px); transform: translateX(-50%); background: repeating-linear-gradient(transparent 0 8px,#96c1a344 8px 9px); mask-image: linear-gradient(90deg,transparent,#000 35%,#000 65%,transparent); }
-.circuit::before { content: ""; position: absolute; inset: 0; background: inherit; filter: brightness(3); mask-image: linear-gradient(90deg,transparent 0%, black 16%, transparent 32%); mask-size: 50% 100%; }
 .sound i { transform-origin: center; }
 .word { position: relative; }
 .word .caret { width: 2px; vertical-align: -.1em; background-color: var(--pine); opacity: 0; }
@@ -422,7 +427,7 @@ body:not(.enhanced) .voice-show { padding-bottom: 72px; }
   }
   .demo[data-step="0"] .draft .selection { animation: drag-selection .75s .18s var(--ease) both; }
   @keyframes drag-selection {
-    from { background-size: 0% 100%; box-shadow: none; }
+    from { background-size: 0% 100%; }
     to { background-size: 100% 100%; }
   }
   .demo[data-step="2"] .draft .quote { animation: enter .55s .02s var(--ease) both; }
@@ -442,7 +447,7 @@ body:not(.enhanced) .voice-show { padding-bottom: 72px; }
   .demo[data-step="2"] .scene-clipboard .paste-target mark { transition-delay: .14s; }
   .demo[data-step="2"] .records .selection { animation: select-text .5s var(--ease) both; }
   .demo[data-step="1"] .chip-core { animation: chip-glow 1.75s ease-out; }
-  .demo[data-step="1"] .circuit::before { animation: transmit 1.9s linear; }
+  .demo[data-step="1"] .circuit .signal { animation: transmit .9s linear 2; }
   .demo[data-step="2"] .utterance svg { animation: arrive .5s var(--ease) both; }
   .demo:not([data-playing]):not([data-step="2"]) .scene * { animation-play-state: paused; }
   @keyframes enter { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
@@ -452,12 +457,16 @@ body:not(.enhanced) .voice-show { padding-bottom: 72px; }
   @keyframes form-word { from { opacity: .05; transform: translateY(6px); } to { opacity: 1; transform: none; } }
   @keyframes cursor { 55% { opacity: 0; } }
   @keyframes highlight { from { background-color: transparent; } }
-  @keyframes select-text { from { background-color: transparent; box-shadow: none; } }
+  @keyframes select-text { from { background-color: transparent; } }
   @keyframes sound { to { transform: scaleY(.28); } }
   @keyframes write { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
   @keyframes save-word { 40% { transform: scale(.98) rotate(-1.5deg); } }
   @keyframes chip-glow { 50% { box-shadow: 0 0 32px #b4e59d70; } }
-  @keyframes transmit { from { mask-position: 0 0; } to { mask-position: 200% 0; } }
+  @keyframes transmit {
+    from { stroke-dashoffset: 12; opacity: 0; }
+    15%, 75% { opacity: 1; }
+    to { stroke-dashoffset: -98; opacity: 0; }
+  }
   @supports (animation-timeline: view()) {
     .hero { view-timeline-name: --cover; }
     .voice-landscape { animation: recede linear both; animation-timeline: --cover; animation-range: exit 0% exit 80%; }

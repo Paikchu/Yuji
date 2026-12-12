@@ -17,7 +17,7 @@
     </style>
     <!-- Asset URLs use the first 12 hex digits of each file's SHA-256. -->
     <link rel="icon" href="assets/icon.svg?v=4ad1e46e4196" type="image/svg+xml" />
-    <link rel="stylesheet" href="site.css?v=3ad38b7d8185" />
+    <link rel="stylesheet" href="site.css?v=b919adce254b" />
     <script defer src="site.js?v=06de0bbcd698"></script>
   </head>
   <body id="top">
@@ -56,6 +56,11 @@
         <path d="m15 15 5 5" />
       </symbol>
       <symbol viewBox="0 0 24 24" id="i-check"><path d="m4 12 5 5L20 6" /></symbol>
+      <symbol viewBox="0 0 16 4" id="i-dots">
+        <circle cx="2" cy="2" r="2" />
+        <circle cx="8" cy="2" r="2" />
+        <circle cx="14" cy="2" r="2" />
+      </symbol>
       <symbol viewBox="0 0 24 24" id="i-file"><path d="M5 3h9l5 5v13H5zM14 3v6h5" /></symbol>
       <symbol viewBox="0 0 24 24" id="i-script">
         <path d="m7 7-5 5 5 5m10-10 5 5-5 5M14 4l-4 16" />
@@ -202,12 +207,10 @@
               </div>
               <div class="window memo">
                 <div class="window-bar">
-                  <span
-                    ><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-note" /></svg
-                    >备忘录</span
-                  ><i class="window-dots"></i>
+                  <span><svg class="icon"><use href="#i-note" /></svg>备忘录</span>
+                  <svg class="window-dots"><use href="#i-dots" /></svg>
                 </div>
-                <div class="paper ruled">
+                <div class="paper">
                   <small>工作笔记</small><b>下次碰面</b>
                   <div class="frames">
                     <div class="frame f0">
@@ -339,10 +342,7 @@
             <div class="scene scene-rewrite" aria-hidden="true">
               <div class="window draft">
                 <div class="window-bar">
-                  <span
-                    ><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-pen" /></svg
-                    >消息草稿</span
-                  ><i class="window-dots"></i>
+                  <span><svg class="icon"><use href="#i-pen" /></svg>消息草稿</span>
                 </div>
                 <div class="paper">
                   <small>给设计同事</small>
@@ -410,10 +410,8 @@
             <div class="scene scene-dictionary" aria-hidden="true">
               <div class="window wordbook">
                 <div class="window-bar">
-                  <span
-                    ><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-book" /></svg
-                    >个人词典</span
-                  ><i class="window-dots"></i>
+                  <span><svg class="icon"><use href="#i-book" /></svg>个人词典</span>
+                  <svg class="window-dots"><use href="#i-dots" /></svg>
                 </div>
                 <div class="paper">
                   <small>项目名称</small>
@@ -464,10 +462,8 @@
             <div class="scene scene-skills" aria-hidden="true">
               <div class="window report">
                 <div class="window-bar">
-                  <span
-                    ><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-stack" /></svg
-                    >项目周报</span
-                  ><i class="window-dots"></i>
+                  <span><svg class="icon"><use href="#i-stack" /></svg>项目周报</span>
+                  <svg class="window-dots"><use href="#i-dots" /></svg>
                 </div>
                 <div class="paper">
                   <div class="frames">
@@ -554,10 +550,8 @@
               </div>
               <div class="window clips">
                 <div class="window-bar">
-                  <span
-                    ><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-clip" /></svg
-                    >剪贴板</span
-                  ><i class="window-dots"></i>
+                  <span><svg class="icon"><use href="#i-clip" /></svg>剪贴板</span>
+                  <svg class="window-dots"><use href="#i-dots" /></svg>
                 </div>
                 <div class="search-field">
                   <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-search" /></svg>
@@ -628,10 +622,8 @@
             <div class="scene scene-history" aria-hidden="true">
               <div class="window records">
                 <div class="window-bar">
-                  <span
-                    ><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-history" /></svg
-                    >识别历史</span
-                  ><i class="window-dots"></i>
+                  <span><svg class="icon"><use href="#i-history" /></svg>识别历史</span>
+                  <svg class="window-dots"><use href="#i-dots" /></svg>
                 </div>
                 <div class="paper">
                   <div class="entry-title"><i></i><b>听写记录</b></div>
@@ -711,8 +703,19 @@
               <div class="offline-board">
                 <div class="network"><svg class="icon"><use href="#i-offline"/></svg>网络已断开</div>
                 <div class="processor">
-                  <div class="circuit"></div>
-                  <div class="pins"></div>
+                  <svg class="circuit" viewBox="0 0 320 118" aria-hidden="true">
+                    <g id="chip-ports">
+                      <path id="chip-traces" d="M32 23h24l19 19h34M12 59h97M42 94h23l18-18h26" />
+                      <circle cx="29" cy="23" r="3" />
+                      <circle cx="9" cy="59" r="3" />
+                      <circle cx="39" cy="94" r="3" />
+                    </g>
+                    <use href="#chip-ports" transform="rotate(180 160 59)" />
+                    <g class="signal">
+                      <use href="#chip-traces" />
+                      <use href="#chip-traces" transform="rotate(180 160 59)" />
+                    </g>
+                  </svg>
                   <div class="chip-core">
                     <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-wave" /></svg
                     ><span>本机模型</span>
