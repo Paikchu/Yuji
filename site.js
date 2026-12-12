@@ -207,12 +207,15 @@ function createVoiceDemo(motion) {
   function sync() {
     cancelAnimationFrame(frame);
     last = undefined;
-    player.hidden = motion.matches;
+    if (completed && document.activeElement === player) {
+      modes[mode].focus({ preventScroll: true });
+    }
+    player.hidden = motion.matches || completed;
     const running = !paused && !completed && !motion.matches && inView && !document.hidden;
     show.toggleAttribute("data-running", running);
     show.toggleAttribute("data-complete", completed);
-    player.setAttribute("aria-label", completed ? "重播演示" : paused ? "继续演示" : "暂停演示");
-    player.querySelector("use").setAttribute("href", completed ? "#i-replay" : paused ? "#i-play" : "#i-pause");
+    player.setAttribute("aria-label", paused ? "继续演示" : "暂停演示");
+    player.querySelector("use").setAttribute("href", paused ? "#i-play" : "#i-pause");
     paint();
     if (running) frame = requestAnimationFrame(tick);
   }
@@ -265,10 +268,7 @@ function createVoiceDemo(motion) {
   recorder.querySelector(".cancel-input").addEventListener("click", () => endInput(true));
   recorder.querySelector(".finish-input").addEventListener("click", () => endInput(false));
   player.addEventListener("click", () => {
-    if (completed) {
-      select(automatic ? 0 : mode);
-      completed = false;
-    } else paused = !paused;
+    paused = !paused;
     sync();
   });
   choices.hidden = false;
@@ -330,10 +330,6 @@ function createVoiceDemo(motion) {
 
   // Each example has three readable frames. Leaving the viewport preserves its place.
   function createPlayer(demo) {
-    const button = demo.querySelector(".demo-control");
-    const label = button.querySelector("span");
-    const icon = button.querySelector("use");
-    const name = demo.getAttribute("aria-label");
     const steps = demo.querySelectorAll(".step");
     let step;
     let visible = false;
@@ -345,15 +341,10 @@ function createVoiceDemo(motion) {
     function showStep(next) {
       step = next;
       demo.dataset.step = String(step);
-      const action = step === 2 ? "重播" : "查看结果";
-      label.textContent = action;
-      icon.setAttribute("href", step === 2 ? "#i-replay" : "#i-end");
-      button.setAttribute("aria-label", action + " · " + name);
       updatePlayback();
     }
 
     function configure() {
-      button.hidden = motion.matches;
       showStep(motion.matches ? 2 : 0);
     }
 
@@ -361,7 +352,6 @@ function createVoiceDemo(motion) {
       if (event.animationName !== "progress" || step === 2) return;
       if (steps[step].contains(event.target)) showStep(step + 1);
     });
-    button.addEventListener("click", () => showStep(step === 2 ? 0 : 2));
 
     configure();
     return {

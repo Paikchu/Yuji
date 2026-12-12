@@ -21,6 +21,9 @@
       <symbol viewBox="0 0 24 24" id="i-wave">
         <path d="M2 10v4m4-8v12m4-16v20m4-17v14m4-11v8m4-6v4" />
       </symbol>
+      <symbol viewBox="0 0 24 24" id="i-translate">
+        <path d="M2 5h12M8 2v3m4.5 0c-1 5-4.4 9-9.5 11M5 8c1.3 2.9 3.5 5.3 6 6.8M12 21l5-12 5 12m-8.5-3.6h7" />
+      </symbol>
       <symbol viewBox="0 0 24 24" id="i-mail">
         <rect x="3" y="5" width="18" height="14" rx="2" />
         <path d="m4 7 8 6 8-6" />
@@ -46,8 +49,6 @@
         <circle cx="10" cy="10" r="6" />
         <path d="m15 15 5 5" />
       </symbol>
-      <symbol viewBox="0 0 24 24" id="i-replay"><path d="M3 10a9 9 0 1 1 1 7M3 4v6h6" /></symbol>
-      <symbol viewBox="0 0 24 24" id="i-end"><path d="m5 5 9 7-9 7zM18 5v14" /></symbol>
       <symbol viewBox="0 0 24 24" id="i-check"><path d="m4 12 5 5L20 6" /></symbol>
       <symbol viewBox="0 0 24 24" id="i-file"><path d="M5 3h9l5 5v13H5zM14 3v6h5" /></symbol>
       <symbol viewBox="0 0 24 24" id="i-keyboard">
@@ -200,10 +201,6 @@
                 ><span class="step s0"><i></i>开口说</span><span class="step s1"><i></i>改口</span
                 ><span class="step s2"><i></i>写入</span></span
               >
-              <button type="button" class="demo-control" hidden aria-label="重播语音听写演示">
-                <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-replay" /></svg
-                ><span>重播</span>
-              </button>
             </figcaption>
           </figure>
         </div>
@@ -212,7 +209,7 @@
         <div class="wrap chapter-layout">
           <div class="chapter-copy">
             <div class="category">
-              <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-mail" /></svg> 中英互译
+              <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-translate" /></svg> 中英互译
               <span lang="en">Translation</span>
             </div>
             <h2 id="title-translate"><span>用中文说，</span><br /><span>用英文回。</span></h2>
@@ -253,7 +250,7 @@
                   </div>
                   <div class="frame f1">
                     <div class="utterance">
-                      <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-wave" /></svg
+                      <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-translate" /></svg
                       ><span>中文 → English</span>
                     </div>
                   </div>
@@ -274,10 +271,6 @@
                 ><span class="step s0"><i></i>口述</span><span class="step s1"><i></i>翻译</span
                 ><span class="step s2"><i></i>写入</span></span
               >
-              <button type="button" class="demo-control" hidden aria-label="重播中英互译演示">
-                <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-replay" /></svg
-                ><span>重播</span>
-              </button>
             </figcaption>
           </figure>
         </div>
@@ -346,10 +339,6 @@
                 ><span class="step s0"><i></i>选中</span><span class="step s1"><i></i>说要求</span
                 ><span class="step s2"><i></i>替换</span></span
               >
-              <button type="button" class="demo-control" hidden aria-label="重播语音改写演示">
-                <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-replay" /></svg
-                ><span>重播</span>
-              </button>
             </figcaption>
           </figure>
         </div>
@@ -405,10 +394,6 @@
                 ><span class="step s0"><i></i>输入词条</span><span class="step s1"><i></i>保存</span
                 ><span class="step s2"><i></i>听写</span></span
               >
-              <button type="button" class="demo-control" hidden aria-label="重播个人词典演示">
-                <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-replay" /></svg
-                ><span>重播</span>
-              </button>
             </figcaption>
           </figure>
         </div>
@@ -487,10 +472,6 @@
                 ><span class="step s0"><i></i>选中记录</span><span class="step s1"><i></i>调用技能</span
                 ><span class="step s2"><i></i>成稿</span></span
               >
-              <button type="button" class="demo-control" hidden aria-label="重播自定义技能演示">
-                <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-replay" /></svg
-                ><span>重播</span>
-              </button>
             </figcaption>
           </figure>
         </div>
@@ -579,10 +560,6 @@
                 ><span class="step s0"><i></i>打开</span><span class="step s1"><i></i>搜索</span
                 ><span class="step s2"><i></i>粘回</span></span
               >
-              <button type="button" class="demo-control" hidden aria-label="重播剪贴板历史演示">
-                <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-replay" /></svg
-                ><span>重播</span>
-              </button>
             </figcaption>
           </figure>
         </div>
@@ -662,10 +639,6 @@
                 ><span class="step s0"><i></i>打开记录</span><span class="step s1"><i></i>对照</span
                 ><span class="step s2"><i></i>复制</span></span
               >
-              <button type="button" class="demo-control" hidden aria-label="重播识别历史演示">
-                <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-replay" /></svg
-                ><span>重播</span>
-              </button>
             </figcaption>
           </figure>
         </div>
@@ -727,10 +700,6 @@
                 ><span class="step s0"><i></i>语音输入</span><span class="step s1"><i></i>本机处理</span
                 ><span class="step s2"><i></i>文字输出</span></span
               >
-              <button type="button" class="demo-control" hidden aria-label="重播离线处理演示">
-                <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-replay" /></svg
-                ><span>重播</span>
-              </button>
             </figcaption>
           </figure>
         </div>
