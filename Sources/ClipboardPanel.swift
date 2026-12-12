@@ -8,6 +8,7 @@ private final class ClipboardFloatingPanel: NSPanel {
 }
 
 @MainActor final class ClipboardPanelState: ObservableObject {
+  @Published var canPaste = false
   @Published var query = ""
   @Published var selectedID: Int64?
   @Published var focusSearchToken = 0
@@ -17,6 +18,7 @@ private final class ClipboardFloatingPanel: NSPanel {
   let manager: ClipboardManager
   private let state = ClipboardPanelState()
   private var panel: ClipboardFloatingPanel?
+  private var pasteTarget: EditTarget?
   private var previousApp: NSRunningApplication?
   private var keyMonitor: Any?
 
@@ -41,6 +43,8 @@ private final class ClipboardFloatingPanel: NSPanel {
       $0.processIdentifier != ProcessInfo.processInfo.processIdentifier ? $0 : nil
     }
 
+    pasteTarget = EditTarget.clipboardTarget(in: previousApp)
+    state.canPaste = pasteTarget != nil
     state.query = ""
     state.selectedID = manager.store.entries.first?.id
     state.focusSearchToken += 1
@@ -54,6 +58,7 @@ private final class ClipboardFloatingPanel: NSPanel {
   func close(restoreFocus: Bool) {
     let target = previousApp
     previousApp = nil
+    pasteTarget = nil
     removeKeyMonitor()
     panel?.orderOut(nil)
     if restoreFocus, let app = target, !app.isTerminated {
@@ -129,12 +134,16 @@ private final class ClipboardFloatingPanel: NSPanel {
   }
 
   private func paste(_ entry: ClipboardEntry, asPlainText: Bool) {
+    guard let editor = pasteTarget else {
+      copy(entry, asPlainText: asPlainText)
+      return
+    }
     let target = previousApp
-    previousApp = nil
-    removeKeyMonitor()
-    panel?.orderOut(nil)
+    close(restoreFocus: false)
     Task { @MainActor in
-      await manager.pasteEntry(entry, asPlainText: asPlainText, to: target)
+      await manager.pasteEntry(entry, asPlainText: asPlainText, to: target) {
+        editor.canPasteClipboard()
+      }
     }
   }
 
@@ -319,7 +328,7 @@ private struct ClipboardPanelView: View {
         Divider()
         HStack(spacing: 12) {
           Text("↑↓ 选择")
-          Text("↵ 粘贴")
+          Text(state.canPaste ? "↵ 粘贴" : "↵ 复制")
           Spacer()
           Text(state.query.isEmpty ? "Esc 关闭" : "Esc 清除搜索")
         }
@@ -357,42 +366,61 @@ private struct ClipboardPanelView: View {
 
   private func row(_ entry: ClipboardEntry, selected: Bool) -> some View {
     HStack(spacing: 10) {
-      if entry.contentKind == .image,
-        let image = manager.store.loadThumbnail(for: entry)
-      {
-        Image(nsImage: image)
-          .resizable()
-          .scaledToFit()
-          .frame(width: 36, height: 36)
-          .accessibilityHidden(true)
-      } else {
-        Image(systemName: rowIcon(entry))
-          .font(.system(size: 14))
-          .foregroundStyle(.secondary)
-          .frame(width: 24)
-          .accessibilityHidden(true)
+      ZStack {
+        RoundedRectangle(cornerRadius: 7).fill(.primary.opacity(0.06))
+        if entry.contentKind == .image, let image = manager.store.loadThumbnail(for: entry) {
+          Image(nsImage: image).resizable().scaledToFit()
+        } else {
+          Image(systemName: rowIcon(entry))
+            .font(.system(size: 15))
+            .foregroundStyle(selected ? Color.accentColor : .secondary)
+        }
       }
+      .frame(width: 40, height: 40)
+      .clipShape(RoundedRectangle(cornerRadius: 7))
+      .accessibilityHidden(true)
 
-      Text(rowText(entry))
-        .font(.system(size: 13))
-        .foregroundStyle(.primary)
-        .lineLimit(2)
-        .frame(maxWidth: .infinity, alignment: .leading)
-
-      if selected {
-        Image(systemName: "return")
-          .font(.caption)
-          .foregroundStyle(Color.accentColor)
-          .accessibilityHidden(true)
+      VStack(alignment: .leading, spacing: 4) {
+        Text(verbatim: rowText(entry))
+          .font(.system(size: 13))
+          .lineLimit(2)
+          .fixedSize(horizontal: false, vertical: true)
+        HStack(spacing: 5) {
+          Text(rowSource(entry)).truncationMode(.tail)
+          Spacer(minLength: 0)
+          Text(entry.updatedAt, format: .dateTime.month().day().hour().minute())
+            .monospacedDigit().fixedSize()
+        }
+        .font(.caption)
+        .foregroundStyle(.secondary)
+        .lineLimit(1)
       }
+      .frame(maxWidth: .infinity, alignment: .leading)
+
+      Image(systemName: state.canPaste ? "return" : "doc.on.doc")
+        .font(.caption)
+        .foregroundStyle(Color.accentColor)
+        .frame(width: 14)
+        .opacity(selected ? 1 : 0)
+        .accessibilityHidden(true)
     }
     .padding(.horizontal, 9)
     .padding(.vertical, 8)
-    .frame(minHeight: 40)
     .background(
-      selected ? Color.accentColor.opacity(0.14) : .clear,
+      selected ? Color.accentColor.opacity(0.17) : .clear,
       in: RoundedRectangle(cornerRadius: 8))
+    .overlay(alignment: .bottom) {
+      if !selected {
+        Divider().padding(.leading, 59).padding(.trailing, 9)
+      }
+    }
     .contentShape(Rectangle())
+  }
+
+  private func rowSource(_ entry: ClipboardEntry) -> String {
+    let source = entry.sourceSummary
+    guard source.isEmpty || source == "未知应用" else { return source }
+    return entry.contentKind == .image ? entry.formattedSize : entry.formatLabel
   }
 
   private func rowText(_ entry: ClipboardEntry) -> String {

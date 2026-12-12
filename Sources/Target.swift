@@ -479,6 +479,19 @@ struct EditTarget {
     if let chromiumNode, chromiumNode == live.chromiumNode { return true }
     return frame != nil && frame == live.frame && range != nil && live.range != nil
   }
+  static func clipboardTarget(in app: NSRunningApplication?) -> Self? {
+    guard let target = capture(in: app), target.isEditable,
+      let range = target.range, range.location != NSNotFound else { return nil }
+    return target
+  }
+
+  func canPasteClipboard() -> Bool {
+    guard let live = Self.clipboardTarget(in: NSWorkspace.shared.frontmostApplication) else {
+      return false
+    }
+    return sameEditor(live) && live.range == range
+  }
+
   fileprivate func selectionIsCurrent() -> Bool {
     guard let live = Self.capture() else { return false }
     return sameEditor(live) && live.range == range && live.initial == initial

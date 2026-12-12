@@ -329,7 +329,8 @@ import ImageIO
   func pasteEntry(
     _ entry: ClipboardEntry,
     asPlainText: Bool = false,
-    to targetApp: NSRunningApplication?
+    to targetApp: NSRunningApplication?,
+    canPaste: () -> Bool
   ) async {
     guard copyEntry(entry, asPlainText: asPlainText, showNotice: false) else {
       onNotice?("未能复制到剪贴板")
@@ -350,11 +351,12 @@ import ImageIO
       }
       try? await Task.sleep(for: .milliseconds(35))
 
+      let stillFocused = canPaste()
       guard board.changeCount == copiedChangeCount else {
         onNotice?("剪贴板已更新，未自动粘贴")
         return
       }
-      if NSWorkspace.shared.frontmostApplication?.processIdentifier == targetApp.processIdentifier,
+      if stillFocused, NSWorkspace.shared.frontmostApplication?.processIdentifier == targetApp.processIdentifier,
         AXIsProcessTrusted(), CGPreflightPostEventAccess(), !IsSecureEventInputEnabled(),
         let key = Shortcut.commandKey(for: "v"),
         let source = CGEventSource(stateID: .privateState),
