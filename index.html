@@ -3,11 +3,11 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="theme-color" content="#111e19" />
+    <meta name="theme-color" content="#f9faf6" />
     <title>语记 Yuji | Mac 本地语音输入</title>
     <meta
       name="description"
-      content="按下 Fn，说的话直接写在光标处。通过逐段动画了解语记的听写、中英互译、语音改写、个人词典、技能和剪贴板。"
+      content="在 Mac 上离线听写、翻译和改写。语记把你说的话写到光标处，还支持个人词典、自定义技能和剪贴板历史。"
     />
     <link rel="canonical" href="https://podstrat.github.io/Yuji/" />
     <link rel="icon" href="assets/icon.svg?v=1.0.23" type="image/svg+xml" />
@@ -17,7 +17,6 @@
   <body id="top">
     <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
       <symbol viewBox="0 0 24 24" id="i-download"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4" /></symbol>
-      <symbol viewBox="0 0 24 24" id="i-down"><path d="M12 4v16m-6-6 6 6 6-6" /></symbol>
       <symbol viewBox="0 0 24 24" id="i-upRight"><path d="M5 19 19 5M6 5h13v13" /></symbol>
       <symbol viewBox="0 0 24 24" id="i-wave">
         <path d="M2 10v4m4-8v12m4-16v20m4-17v14m4-11v8m4-6v4" />
@@ -50,14 +49,15 @@
       <symbol viewBox="0 0 24 24" id="i-replay"><path d="M3 10a9 9 0 1 1 1 7M3 4v6h6" /></symbol>
       <symbol viewBox="0 0 24 24" id="i-end"><path d="m5 5 9 7-9 7zM18 5v14" /></symbol>
       <symbol viewBox="0 0 24 24" id="i-check"><path d="m4 12 5 5L20 6" /></symbol>
-      <symbol viewBox="0 0 24 24" id="i-mic">
-        <rect x="9" y="2" width="6" height="13" rx="3" />
-        <path d="M5 11a7 7 0 0 0 14 0m-7 7v4m-4 0h8" />
-      </symbol>
       <symbol viewBox="0 0 24 24" id="i-file"><path d="M5 3h9l5 5v13H5zM14 3v6h5" /></symbol>
       <symbol viewBox="0 0 24 24" id="i-keyboard">
         <rect x="2" y="5" width="20" height="14" rx="3" />
         <path d="M6 10h1m4 0h1m4 0h1M7 14h10" />
+      </symbol>
+      <symbol viewBox="0 0 24 24" id="i-pause"><path d="M8 6v12m8-12v12" stroke-width="3.5"/></symbol>
+      <symbol viewBox="0 0 24 24" id="i-play"><path fill="currentColor" d="M7 5v14l11-7Z"/></symbol>
+      <symbol viewBox="0 0 24 24" id="i-offline">
+        <path d="m3 3 18 18M2 9a16 16 0 0 1 5-3m4-1a16 16 0 0 1 11 4M5 13a11 11 0 0 1 5-2m6 0 3 2M9 17a5 5 0 0 1 6 0M12 20h.01"/>
       </symbol>
     </svg>
     <a class="skip-link" href="#features">跳到功能演示</a>
@@ -68,47 +68,57 @@
           ><span>Yuji</span></a
         >
         <nav aria-label="主导航">
-          <a href="#features">功能演示</a><a href="#setup">安装指南</a
-          ><a href="https://github.com/PodStrat/Yuji"
-            >GitHub <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-upRight" /></svg
-          ></a>
+          <a href="#features">功能演示</a>
+          <a href="#setup">安装指南</a>
+          <a href="https://github.com/PodStrat/Yuji">GitHub <svg class="icon" aria-hidden="true"><use href="#i-upRight"/></svg></a>
         </nav>
+        <a class="download" href="https://github.com/PodStrat/Yuji/releases/latest/download/Yuji-arm64.dmg">
+          <svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>下载 Mac 版
+        </a>
       </header>
-      <section class="hero wrap" aria-labelledby="headline">
-        <div class="hero-art" aria-hidden="true">
-          <picture
-            ><source media="(max-width: 680px)" srcset="assets/fn-key-mobile.webp" />
-            <img src="assets/fn-key.webp" fetchpriority="high" alt="" width="1440" height="960"
-          /></picture>
+      <section class="hero" aria-labelledby="headline">
+        <div class="hero-copy wrap">
+          <h1 id="headline">开口，<em>就能写。</em></h1>
+          <p>在 Mac 上离线听写、翻译和改写，<wbr />文字直接写到光标处。</p>
         </div>
-        <div class="hero-copy">
-          <div class="hero-kicker">
-            <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-wave" /></svg> Mac
-            本地语音输入
+        <div class="voice-show" role="group" aria-label="语记功能演示">
+          <div class="voice-landscape">
+            <canvas class="ribbons" aria-hidden="true"></canvas>
+            <div class="player">
+              <div class="meter" aria-hidden="true"></div>
+              <button type="button" class="play-control" aria-label="暂停演示" hidden>
+                <svg class="icon" aria-hidden="true"><use href="#i-pause"/></svg>
+              </button>
+            </div>
           </div>
-          <h1 id="headline">开口，<br /><em>就能写。</em></h1>
-          <p>按一下 Fn，让声音变成光标下的文字。<br />回消息、写邮件、记想法，都在手边的 App 里。</p>
-          <div class="hero-actions">
-            <a
-              class="download"
-              href="https://github.com/PodStrat/Yuji/releases/latest/download/Yuji-arm64.dmg"
-              ><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-download" /></svg>下载 Mac
-              版</a
-            ><a href="#features" class="tour-link"
-              >看功能演示 <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-down" /></svg
-            ></a>
+          <div class="examples" aria-live="off">
+            <div class="example">
+              <p class="spoken">“明天下午三点，不对，四点在楼下见。”</p>
+              <p class="written">明天下午四点在楼下见。<i class="caret"></i></p>
+            </div>
+            <div class="example" hidden>
+              <p class="spoken">“明天下午四点在楼下见。”</p>
+              <p class="written" lang="en">See you downstairs tomorrow at 4 p.m.<i class="caret"></i></p>
+            </div>
+            <div class="example" hidden>
+              <p class="spoken">把「明天下午四点在楼下见」说得客气点。</p>
+              <p class="written">明天下午四点，方便在楼下见吗？<i class="caret"></i></p>
+            </div>
           </div>
-          <small class="requirements">Apple 芯片 Mac <i></i> macOS 15 或更高版本</small>
+          <div class="modes" role="group" aria-label="切换演示" hidden>
+            <button type="button" aria-pressed="true">听写</button>
+            <button type="button" aria-pressed="false">翻译</button>
+            <button type="button" aria-pressed="false">改写</button>
+          </div>
         </div>
       </section>
     </div>
     <main>
       <nav id="features" class="index" aria-label="功能目录">
         <div class="wrap index-inner">
-          <strong>功能导览</strong>
           <div class="index-links">
-            <a href="#dictation">听写</a><a href="#translate">互译</a><a href="#rewrite">改写</a
-            ><a href="#dictionary">词典</a><a href="#skills">技能</a><a href="#clipboard">剪贴板</a
+            <a href="#dictation">语音听写</a><a href="#translate">中英互译</a><a href="#rewrite">语音改写</a
+            ><a href="#dictionary">个人词典</a><a href="#skills">自定义技能</a><a href="#clipboard">剪贴板</a
             ><a href="#history">识别历史</a><a href="#offline">本地运行</a>
           </div>
         </div>
@@ -122,13 +132,14 @@
             </div>
             <h2 id="title-dictation"><span>想到哪，</span><br /><span>就说到哪。</span></h2>
             <p>
-              在当前 App 里按一下 Fn
-              开始说，再按一下结束。说到一半改了口，语记会把修正后的意思写到光标处。
+              回消息、记想法，直接对着当前输入框说。中途把周四改成周五，写下的就是周五。
             </p>
-            <div class="shortcut"><kbd>Fn</kbd><span>开始 / 结束听写</span></div>
           </div>
           <figure class="demo" data-step="2" aria-label="语音听写演示">
             <div class="scene scene-dictation" aria-hidden="true">
+              <div class="dictated-line">
+                <span>会议定在<del>周四</del></span><ins>周五</ins><span>下午三点。</span>
+              </div>
               <div class="window memo">
                 <div class="window-bar">
                   <span
@@ -146,7 +157,7 @@
                       <p><i class="caret"></i></p>
                     </div>
                     <div class="frame f2">
-                      <p>会议定在<mark>周五</mark>下午三点。<i class="caret"></i></p>
+                      <p class="insert">会议定在<mark>周五</mark>下午三点。<i class="caret"></i></p>
                     </div>
                   </div>
                 </div>
@@ -155,30 +166,18 @@
                 <div class="frames">
                   <div class="frame f0">
                     <div class="utterance">
-                      <span class="sound" aria-hidden="true"
-                        ><i style="--h: 6px; --d: -0ms"></i><i style="--h: 13px; --d: -83ms"></i
-                        ><i style="--h: 20px; --d: -166ms"></i><i style="--h: 11px; --d: -249ms"></i
-                        ><i style="--h: 16px; --d: -332ms"></i><i style="--h: 23px; --d: -415ms"></i
-                        ><i style="--h: 8px; --d: -498ms"></i><i style="--h: 16px; --d: -581ms"></i
-                        ><i style="--h: 10px; --d: -664ms"></i></span
-                      ><span>会议定在周四下午三点。</span>
+                      <span class="sound" aria-hidden="true"></span><span>会议定在周四下午三点。</span>
                     </div>
                   </div>
                   <div class="frame f1">
                     <div class="utterance">
-                      <span class="sound" aria-hidden="true"
-                        ><i style="--h: 6px; --d: -0ms"></i><i style="--h: 13px; --d: -83ms"></i
-                        ><i style="--h: 20px; --d: -166ms"></i><i style="--h: 11px; --d: -249ms"></i
-                        ><i style="--h: 16px; --d: -332ms"></i><i style="--h: 23px; --d: -415ms"></i
-                        ><i style="--h: 8px; --d: -498ms"></i><i style="--h: 16px; --d: -581ms"></i
-                        ><i style="--h: 10px; --d: -664ms"></i></span
-                      ><span>不对，改到周五下午三点。</span>
+                      <span class="sound" aria-hidden="true"></span><span>不对，改到周五下午三点。</span>
                     </div>
                   </div>
                   <div class="frame f2">
                     <div class="utterance">
                       <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-check" /></svg
-                      ><span>已写入光标处</span>
+                      ><span>周四改成了周五</span>
                     </div>
                   </div>
                 </div>
@@ -209,9 +208,6 @@
             </div>
             <h2 id="title-translate"><span>用中文说，</span><br /><span>用英文回。</span></h2>
             <p>写英文邮件时直接说中文，译文会出现在当前输入框。说英文时，也可以这样译回中文。</p>
-            <div class="shortcut">
-              <kbd>Fn</kbd><span class="plus">+</span><kbd>左 Shift</kbd><span>开始翻译，按 Fn 结束</span>
-            </div>
           </div>
           <figure class="demo" data-step="2" aria-label="中英互译演示">
             <div class="scene scene-translate" aria-hidden="true">
@@ -234,7 +230,7 @@
                       <p><i class="caret"></i></p>
                     </div>
                     <div class="frame f2">
-                      <p lang="en">See you on Friday at 3 p.m.<i class="caret"></i></p>
+                      <p lang="en" class="insert">See you on Friday at 3 p.m.<i class="caret"></i></p>
                     </div>
                   </div>
                 </div>
@@ -243,13 +239,7 @@
                 <div class="frames">
                   <div class="frame f0">
                     <div class="utterance">
-                      <span class="sound" aria-hidden="true"
-                        ><i style="--h: 6px; --d: -0ms"></i><i style="--h: 13px; --d: -83ms"></i
-                        ><i style="--h: 20px; --d: -166ms"></i><i style="--h: 11px; --d: -249ms"></i
-                        ><i style="--h: 16px; --d: -332ms"></i><i style="--h: 23px; --d: -415ms"></i
-                        ><i style="--h: 8px; --d: -498ms"></i><i style="--h: 16px; --d: -581ms"></i
-                        ><i style="--h: 10px; --d: -664ms"></i></span
-                      ><span>周五下午三点见。</span>
+                      <span class="sound" aria-hidden="true"></span><span>周五下午三点见。</span>
                     </div>
                   </div>
                   <div class="frame f1">
@@ -261,7 +251,7 @@
                   <div class="frame f2">
                     <div class="utterance">
                       <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-check" /></svg
-                      ><span>英文已写入</span>
+                      ><span>周五下午三点见。</span>
                     </div>
                   </div>
                 </div>
@@ -290,11 +280,8 @@
               <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-pen" /></svg> 语音改写
               <span lang="en">Rewrite</span>
             </div>
-            <h2 id="title-rewrite"><span>选中这句，</span><br /><span>说说怎么改。</span></h2>
+            <h2 id="title-rewrite"><span>选中这句，</span><br /><span>告诉它怎么改。</span></h2>
             <p>选中一段草稿，说出你想改的地方。可以让措辞更客气、把长句缩短，或把一段话整理成清单。</p>
-            <div class="shortcut">
-              <kbd>Fn</kbd><span class="plus">+</span><kbd>空格</kbd><span>开始 / 结束语音改写</span>
-            </div>
           </div>
           <figure class="demo" data-step="2" aria-label="语音改写演示">
             <div class="scene scene-rewrite" aria-hidden="true">
@@ -330,13 +317,7 @@
                   </div>
                   <div class="frame f1">
                     <div class="utterance">
-                      <span class="sound" aria-hidden="true"
-                        ><i style="--h: 6px; --d: -0ms"></i><i style="--h: 13px; --d: -83ms"></i
-                        ><i style="--h: 20px; --d: -166ms"></i><i style="--h: 11px; --d: -249ms"></i
-                        ><i style="--h: 16px; --d: -332ms"></i><i style="--h: 23px; --d: -415ms"></i
-                        ><i style="--h: 8px; --d: -498ms"></i><i style="--h: 16px; --d: -581ms"></i
-                        ><i style="--h: 10px; --d: -664ms"></i></span
-                      ><span>语气客气一点。</span>
+                      <span class="sound" aria-hidden="true"></span><span>说得客气一点。</span>
                     </div>
                   </div>
                   <div class="frame f2">
@@ -371,15 +352,11 @@
               <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-book" /></svg> 个人词典
               <span lang="en">Dictionary</span>
             </div>
-            <h2 id="title-dictionary"><span>你的专有名词，</span><br /><span>照你的写法。</span></h2>
+            <h2 id="title-dictionary"><span>常用的名字，</span><br /><span>照你的写法。</span></h2>
             <p>
               把常用的人名、项目名和缩写加进个人词典。下次听写时，语记会参考你保存的拼写。已有的词表也可以用
               CSV 导入。
             </p>
-            <div class="shortcut">
-              <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-book" /></svg
-              ><span>设置 → 个人词典</span>
-            </div>
           </div>
           <figure class="demo" data-step="2" aria-label="个人词典演示">
             <div class="scene scene-dictionary" aria-hidden="true">
@@ -392,11 +369,11 @@
                 </div>
                 <div class="paper">
                   <small>项目名称</small>
-                  <div class="word">Spontra<span>.</span></div>
+                  <div class="word"><span>Spontra</span><i class="caret"></i></div>
                   <div class="word-rule"></div>
                   <div class="frames">
                     <div class="frame f0">
-                      <p class="definition">输入正确拼写<i class="caret"></i></p>
+                      <p class="definition">输入正确拼写</p>
                     </div>
                     <div class="frame f1">
                       <p class="definition">
@@ -417,7 +394,7 @@
               >
               <span class="step-list" aria-hidden="true"
                 ><span class="step s0"><i></i>输入词条</span><span class="step s1"><i></i>保存</span
-                ><span class="step s2"><i></i>听写引用</span></span
+                ><span class="step s2"><i></i>听写</span></span
               >
               <button type="button" class="demo-control" hidden aria-label="重播个人词典演示">
                 <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-replay" /></svg
@@ -438,11 +415,8 @@
             <p>
               把常用的写作要求存为技能。选中几条工作记录，叫出技能名称，就能按你习惯的格式起草。也可以为技能设置专属快捷键。
             </p>
-            <div class="shortcut">
-              <kbd>Fn</kbd><span class="plus">+</span><kbd>空格</kbd><span>说出技能名称</span>
-            </div>
           </div>
-          <figure class="demo" data-step="2" data-hold="2800" aria-label="自定义技能演示">
+          <figure class="demo" data-step="2" aria-label="自定义技能演示">
             <div class="scene scene-skills" aria-hidden="true">
               <div class="window report">
                 <div class="window-bar">
@@ -484,13 +458,7 @@
                   </div>
                   <div class="frame f1">
                     <div class="utterance">
-                      <span class="sound" aria-hidden="true"
-                        ><i style="--h: 6px; --d: -0ms"></i><i style="--h: 13px; --d: -83ms"></i
-                        ><i style="--h: 20px; --d: -166ms"></i><i style="--h: 11px; --d: -249ms"></i
-                        ><i style="--h: 16px; --d: -332ms"></i><i style="--h: 23px; --d: -415ms"></i
-                        ><i style="--h: 8px; --d: -498ms"></i><i style="--h: 16px; --d: -581ms"></i
-                        ><i style="--h: 10px; --d: -664ms"></i></span
-                      ><span>帮我用写周报。</span>
+                      <span class="sound" aria-hidden="true"></span><span>帮我用写周报。</span>
                     </div>
                   </div>
                   <div class="frame f2">
@@ -530,9 +498,6 @@
               开启系统剪贴板记录后，最近复制的文字、图片和文件引用会保存在 Mac
               上。搜关键词，用方向键选好，按回车贴回原来的 App。
             </p>
-            <div class="shortcut">
-              <kbd>Fn</kbd><span class="plus">+</span><kbd>V</kbd><span>打开剪贴板</span>
-            </div>
           </div>
           <figure class="demo" data-step="2" aria-label="剪贴板历史演示">
             <div class="scene scene-clipboard" aria-hidden="true">
@@ -622,10 +587,6 @@
             </div>
             <h2 id="title-history"><span>说过的话，</span><br /><span>还能找回来。</span></h2>
             <p>打开识别历史，可以对照识别原文和成稿，复制整段文字，也能纠正其中的用词。</p>
-            <div class="shortcut">
-              <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-history" /></svg
-              ><span>设置 → 识别历史</span>
-            </div>
           </div>
           <figure class="demo" data-step="2" aria-label="识别历史演示">
             <div class="scene scene-history" aria-hidden="true">
@@ -712,16 +673,13 @@
               首次下载模型后，听写、翻译、改写和技能都在这台 Mac
               上运行。无需注册，录音不会保存，识别历史和剪贴板也留在本机。
             </p>
-            <div class="shortcut">
-              <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-chip" /></svg
-              ><span>Apple 芯片 Mac · 本机处理</span>
-            </div>
           </div>
           <figure class="demo" data-step="2" aria-label="离线处理演示">
             <div class="scene scene-offline" aria-hidden="true">
               <div class="offline-board">
-                <div class="network">网络已断开</div>
+                <div class="network"><svg class="icon"><use href="#i-offline"/></svg>网络已断开</div>
                 <div class="processor">
+                  <div class="circuit"></div>
                   <div class="pins"></div>
                   <div class="chip-core">
                     <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-wave" /></svg
@@ -732,13 +690,7 @@
                   <div class="frames">
                     <div class="frame f0">
                       <p>
-                        <span class="sound" aria-hidden="true"
-                          ><i style="--h: 6px; --d: -0ms"></i><i style="--h: 13px; --d: -83ms"></i
-                          ><i style="--h: 20px; --d: -166ms"></i><i style="--h: 11px; --d: -249ms"></i
-                          ><i style="--h: 16px; --d: -332ms"></i><i style="--h: 23px; --d: -415ms"></i
-                          ><i style="--h: 8px; --d: -498ms"></i><i style="--h: 16px; --d: -581ms"></i
-                          ><i style="--h: 10px; --d: -664ms"></i
-                        ></span>
+                        <span class="sound" aria-hidden="true"></span>
                         正在听写
                       </p>
                     </div>
@@ -788,23 +740,36 @@
               版</a
             ><small class="requirements">Apple 芯片 Mac <i></i> macOS 15 或更高版本</small>
           </div>
+          <div class="instructions">
           <ol class="install-steps">
-            <li>
-              <b>把语记拖进「应用程序」</b>
-              <p>下载并打开 DMG，将语记拖入「应用程序」，然后启动。</p>
-            </li>
-            <li>
-              <b>跟着引导准备好 Mac</b>
-              <p>允许麦克风和辅助功能权限，下载约 3 GB 的离线模型。</p>
-            </li>
-            <li>
-              <b>找个输入框，按下 Fn</b>
-              <p>
-                按一下开始说，再按一下结束。如果出现表情面板，在「系统设置 → 键盘」中把 Fn
-                键动作设为「不执行任何操作」。
-              </p>
-            </li>
+              <li>
+                <b>把语记拖进「应用程序」</b>
+                <p>下载并打开 DMG，将语记拖入「应用程序」，然后启动。</p>
+              </li>
+              <li>
+                <b>跟着引导准备好 Mac</b>
+                <p>允许麦克风和辅助功能权限，下载约 3 GB 的离线模型。</p>
+              </li>
+              <li>
+                <b>打开输入框，试着说一句</b>
+                <p>
+                  开始听写，说完后结束录音，文字就会出现在光标处。
+                </p>
+              </li>
           </ol>
+          <details class="shortcuts">
+            <summary>查看默认快捷键</summary>
+            <div>
+              <dl>
+                <dt>听写</dt><dd>Fn 开始，再按一次结束</dd>
+                <dt>中英互译</dt><dd>Fn + 左 Shift 开始，Fn 结束</dd>
+                <dt>改写或调用技能</dt><dd>Fn + 空格开始，再按一次组合键结束</dd>
+                <dt>剪贴板</dt><dd>Fn + V</dd>
+              </dl>
+              <p>如果出现表情面板，在「系统设置 → 键盘」中把 Fn 键动作设为「不执行任何操作」。</p>
+            </div>
+          </details>
+        </div>
         </div>
       </section>
     </main>
