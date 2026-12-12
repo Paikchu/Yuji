@@ -434,6 +434,71 @@ actor Writer {
         prompt += "\nCall progress(1, 3) after decoding, progress(2, 3) after transforming and progress(3, 3) after encoding."
       }
     }
+    // Advertise only the bundled API and the fixed catalog. The host resolves imports.
+    let pdf = instruction.localizedCaseInsensitiveContains("PDF") || inputTypes.contains("pdf")
+    let qr = instruction.range(of: #"(?i)二维码|二維碼|qr\s*code"#, options: .regularExpression) != nil
+    let encoding = instruction.range(of: #"(?i)乱码|识别编码|检测编码|编码转换|转码|字符编码|charset|GBK|GB18030"#,
+      options: .regularExpression) != nil
+    if pdf || qr || encoding {
+      let examples: String
+      let target: String
+      if qr {
+        target = requirements.format?.rawValue ?? "png"
+        examples = """
+          Use import qrcode, io. Generate a QR code for the supplied content with qrcode.make(data.decode('utf-8').strip()).
+          Save it to a BytesIO in the requested image format. Never fetch any URL in the content.
+          """
+      } else if pdf && many && (requirements.format == nil || requirements.format == .pdf) {
+        target = "pdf"
+        examples = """
+          Use this working merge implementation and adapt only as required. Preserve every page in order.
+          import io
+          from PIL import Image, ImageOps
+          from pypdf import PdfWriter
+          def process_many(files):
+              writer = PdfWriter()
+              for data in track(files):
+                  if data.startswith(b'%PDF-'):
+                      writer.append(io.BytesIO(data))
+                  else:
+                      image = ImageOps.exif_transpose(Image.open(io.BytesIO(data))).convert('RGB')
+                      page = io.BytesIO()
+                      image.save(page, format='PDF')
+                      page.seek(0)
+                      writer.append(page)
+              out = io.BytesIO()
+              writer.write(out)
+              return out.getvalue()
+          """
+      } else if pdf {
+        target = requirements.format?.rawValue ?? "pdf"
+        examples = """
+          For PDFs use from pypdf import PdfReader, PdfWriter and import io. Read with PdfReader(io.BytesIO(data)).
+          For text extraction use page.extract_text() or '' for each page, then encode as UTF-8.
+          For merging, start a single PdfWriter, iterate for data in track(files): and writer.append(io.BytesIO(data)).
+          For image input, use Pillow ImageOps.exif_transpose(Image.open(io.BytesIO(data))).convert('RGB')
+          and save each image to a fresh BytesIO using format="PDF". Append each PDF to the same writer.
+          When inputs may include both images and PDFs, select the correct logic using data.startswith(b'%PDF-').
+          Write final PDF with writer.write(out) into a fresh io.BytesIO() and return out.getvalue().
+          """
+      } else {
+        target = requirements.format?.rawValue ?? "txt"
+        examples = """
+          Use from charset_normalizer import from_bytes. Detect encoding with from_bytes(data).best().
+          Return the converted text encoded as UTF-8.
+          """
+      }
+      prompt = """
+        Return Python 3.13 source only. Begin with these exact two lines:
+        # output: \(target)
+        from yuji_progress import progress, track
+        Then imports and def \(many ? "process_many(files)" : "process(data)"):
+        \(many ? "files is an ordered list of bytes. Iterate using track(files) to return ONE result." : "data is bytes. Call progress(done, total) after each real operation with positive integer counts.")
+        \(examples)
+        Return bytes. The listed modules are provided by Yuji. No paths, installation, network, print or subprocesses.
+        If the operation cannot be performed, return only UNSUPPORTED.
+        """
+    }
     // A source size mentioned as background must not become a condition on processing.
     var request = instruction.replacingOccurrences(
       of: #"(?i)(?:^|[，,。；;\n])\s*(?:输入(?:图片|文件)?|原图|原文件|源文件)\s*(?:大小)?(?:可能|一般|通常|大约|约)?(?:超过|大于|为|有|是)?\s*\d+(?:\.\d+)?\s*(?:[km]i?b|兆|千字节)\s*(?=[，,。；;\n]|$)"#,
@@ -442,7 +507,7 @@ actor Writer {
     if !inputTypes.isEmpty {
       request += "\nSelected input formats: \(inputTypes). Never assume access to paths."
     }
-    if isText && !many {
+    if isText && !many && !pdf && !qr && !encoding {
       request += "\nInput is bytes. First decode data.decode('utf-8') before any string processing. " +
         "Work only with str objects. Return the final string encoded as UTF-8 bytes."
     }

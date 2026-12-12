@@ -8,12 +8,13 @@ enum SettingsPane: String, CaseIterable, Identifiable {
   case models = "模型管理"
   case shortcuts = "快捷键"
   case skills = "我的技能"
+  case packages = "脚本扩展"
   case dictionary = "个人词典"
   case clipboard = "剪贴板历史"
   case history = "识别历史"
 
   static let input: [Self] = [.permissions, .shortcuts]
-  static let voice: [Self] = [.models, .skills, .dictionary]
+  static let voice: [Self] = [.models, .skills, .packages, .dictionary]
   static let historyPanes: [Self] = [.clipboard, .history]
 
   var id: Self { self }
@@ -23,6 +24,7 @@ enum SettingsPane: String, CaseIterable, Identifiable {
     case .models: "arrow.down.circle"
     case .shortcuts: "keyboard"
     case .skills: "square.stack"
+    case .packages: "shippingbox"
     case .dictionary: "text.book.closed"
     case .clipboard: "doc.on.clipboard"
     case .history: "clock.arrow.circlepath"
@@ -109,6 +111,8 @@ enum SettingsPane: String, CaseIterable, Identifiable {
   func windowWillClose(_ notification: Notification) {
     if notification.object as? NSWindow === onboardingWindow { onboardingWindow = nil }
     if notification.object as? NSWindow === settingsWindow {
+      if ScriptPackageManager.shared.requested != nil { ScriptPackageManager.shared.decline() }
+      paneAfterSheet = nil
       owner.keys.endEditing()
       NSApp.setActivationPolicy(.accessory)
     }
@@ -145,7 +149,12 @@ private struct SettingsView: View {
       detail
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
-    .onChange(of: selection.pane) { owner.keys.endEditing() }
+    .onChange(of: selection.pane) { previous, _ in
+      if previous == .packages, ScriptPackageManager.shared.requested != nil {
+        ScriptPackageManager.shared.decline()
+      }
+      owner.keys.endEditing()
+    }
   }
 
   private func paneRows(_ panes: [SettingsPane]) -> some View {
@@ -172,6 +181,8 @@ private struct SettingsView: View {
       ShortcutSettings(keys: owner.keys)
     case .skills:
       SkillSettings(store: owner.keys.skills, keys: owner.keys, writer: owner.writer)
+    case .packages:
+      ScriptPackageSettings(store: ScriptPackageManager.shared)
     case .dictionary:
       DictionaryView(store: owner.lexicon)
     case .clipboard:

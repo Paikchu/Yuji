@@ -72,8 +72,8 @@ def build(app, cache):
         with zipfile.ZipFile(wheel) as pil, zipfile.ZipFile(
             resources / "lib/python313.zip", "w", zipfile.ZIP_DEFLATED, compresslevel=9
         ) as library:
-            progress = Path(__file__).resolve().parents[1] / "Support" / "yuji_progress.py"
-            library.write(progress, progress.name)
+            for name in ("yuji_progress.py", "yuji_packages.py"):
+                library.write(Path(__file__).resolve().parents[1] / "Support" / name, name)
             for src in sorted(stdlib.rglob("*.py")):
                 rel = src.relative_to(stdlib)
                 if not skip.intersection(rel.parts) and rel.name != "turtle.py":

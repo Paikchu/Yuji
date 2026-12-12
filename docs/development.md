@@ -124,6 +124,14 @@ sandbox-exec 已被 Apple 标记为弃用。沙盒或内置运行环境不可用
 
 录音条和文件进度窗共用屏幕底部中央的位置，显示在 Dock 上方。文件浮窗显示技能名和文件名。可用 Verification/FileTaskPanelChecks.swift 文件头的命令在桌面会话中检查定位、取消按钮和焦点。
 
+### 可选脚本扩展
+
+`Sources/ScriptPackage.swift` 只允许主程序下载目录中固定版本的纯 Python wheel，使用固定的 HTTPS 地址、文件长度和 SHA-256，拒绝重定向。更新目录时需同步检查 Python 版本、传递依赖、许可证、哈希值、模块名、沙盒兼容性和 `Support/yuji_packages.py` 中的允许列表。安装前先在受限子进程用合成数据试运行，再原子写入 Application Support 下的 `Yuji/ScriptPackages`。不运行包安装脚本。
+
+首次请求缺失模块时，子进程只解析脚本导入语句，未传入用户文件内容，也不执行脚本。脚本无法指定包版本、地址或下载参数。主程序等候用户授权，取消和超时会结束等待。脚本扩展加载前重新校验磁盘数据，以匿名输入描述符传递同一份已验证的字节。Python 加载器仅在内存中加载允许模块下的源码，沙盒不增加网络或缓存目录访问权限。
+
+`script/check_python_skills.sh` 默认离线验证目录限制和取消流程。需要联网验收时，可分别运行 `Verification/ScriptPackageChecks.swift` 和 `Verification/ScriptPackageRuntimeChecks.swift` 编译出的测试程序并传入 `--online`。两者都使用临时目录。已安装三个包的测试环境还可执行 `--check-skill-matching Verification/PackageSkills.json` 检查本地模型生成与试运行。
+
 ### Finder 批处理和临时脚本
 
 Finder 快捷键与语音共用同一批处理入口。选区解析期间如果焦点或选区改变就停止。录音前锁定文件路径和身份，之后即使切走也不会改为处理新的选区。搜索框和重命名编辑框仍按文字处理。已有文件技能优先，明确要求处理文件且匹配不到技能时才进入临时脚本生成。语音中的取消、转述和无关内容不会被当成缺失的技能。

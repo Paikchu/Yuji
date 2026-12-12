@@ -117,6 +117,8 @@ private enum CapturePurpose {
     recentFileItem = item("在 Finder 中显示上次结果", #selector(revealLastFile))
     recentFileItem?.isHidden = true
     keys.skills.didFinishPreparing = { [weak self] in self?.scheduleIdle() }
+    ScriptPackageManager.shared.present = { [weak self] in self?.ui.settings(.packages) }
+    item("脚本扩展…", #selector(showPackages))
     let settingsItem = item("设置…", #selector(showSettings))
     settingsItem.keyEquivalent = ","
     statusUpdateItem = item("检查更新…", #selector(checkForUpdates))
@@ -302,6 +304,7 @@ private enum CapturePurpose {
   }
 
   @objc func showSettings() { ui.settings() }
+  @objc func showPackages() { ui.settings(.packages) }
   @objc func menuDictate() { toggle(.dictate) }
   @objc func menuTranslate() { toggle(.translate) }
   @objc func menuRewrite() { toggle(.rewrite) }

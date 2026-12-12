@@ -130,7 +130,15 @@ struct VoiceError: LocalizedError {
       precondition(parsed.byteLimit == 150000 && (parsed.format == nil || parsed.format == .jpg), instruction)
     }
     precondition((try? PythonScript(code, instruction: mixed)) == nil)
-    for unsupported in ["导出 PDF", "输出 JPG 或 PNG", "小于 0 KB", "输出 100KB 或 200KB"] {
+    let extraction = try FileRequirements("提取这份 PDF 的文字")
+    precondition(extraction.inputFormat == "pdf" && extraction.format == .txt)
+    let pdf = try PythonScript("# output: pdf\ndef process(data):\n    return data", instruction: "导出 PDF")
+    let validPDF = try PythonScript.testPDF()
+    let roundTrip = try await pdf.execute(on: validPDF)
+    precondition(roundTrip == validPDF)
+    do { _ = try await pdf.execute(on: Data("%PDF-invalid".utf8)); fatalError("Invalid PDF published") }
+    catch is VoiceError {}
+    for unsupported in ["导出 XLSX", "输出 JPG 或 PNG", "小于 0 KB", "输出 100KB 或 200KB"] {
       precondition((try? FileRequirements(unsupported)) == nil, unsupported)
     }
     let filter = try FileRequirements("从 CSV 中提取大于 2 MB 的记录，输出 JSON")

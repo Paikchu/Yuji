@@ -138,9 +138,15 @@ struct FileRequirements: Sendable {
     }
     if let kind = outputs.first {
       guard let selected = Format(rawValue: kind) else {
-        throw VoiceError("暂不支持导出 \(kind.uppercased())，请改用 JPG、PNG、WebP、TXT、Markdown、CSV 或 JSON")
+        throw VoiceError("暂不支持导出 \(kind.uppercased())，请改用 PDF、JPG、PNG、WebP、TXT、Markdown、CSV 或 JSON")
       }
       format = selected
+    }
+    if text.localizedCaseInsensitiveContains("pdf"),
+      text.range(of: #"(?i)(?:提取|读取|导出|抽取|extract).{0,20}(?:文字|文本|text)|(?:PDF).{0,12}(?:转|转换成)(?:为|成)?\s*(?:文字|文本|txt)"#, options: .regularExpression) != nil,
+      format == nil || format == .pdf || format == .txt {
+      inputFormat = "pdf"
+      format = .txt
     }
     if let inputFormat {
       textInput = ["txt", "csv", "md", "json"].contains(inputFormat)

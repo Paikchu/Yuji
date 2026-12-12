@@ -73,6 +73,7 @@ enum FileScriptLoop {
       } catch is CancellationError { throw CancellationError() }
       catch let empty as EmptyFileResult { throw empty }
       catch let limit as ScriptResourceLimit { throw limit }
+      catch let issue as ScriptPackageIssue { throw issue }
       catch {
         try Task.checkCancellation()
         let issue = error.localizedDescription
@@ -139,7 +140,7 @@ enum FileBatch {
   }
 
   static func inputTypes(_ files: [SkillFile]) -> String {
-    let supported: Set<String> = ["png", "jpeg", "jpg", "webp", "heic", "heif", "csv", "txt", "md", "json"]
+    let supported: Set<String> = ["pdf", "png", "jpeg", "jpg", "webp", "heic", "heif", "csv", "txt", "md", "json"]
     return Set(files.lazy.map { $0.url.pathExtension.lowercased() }.filter(supported.contains))
       .sorted().joined(separator: ", ")
   }
@@ -195,6 +196,7 @@ enum FileBatch {
           if error is EmptyFileResult { result.emptyCount += 1 }
           let label = tasks > 1 ? file.url.lastPathComponent + " · " : ""
           result.failures.append(label + error.localizedDescription)
+          if error is ScriptPackageIssue { result.stopped = error.localizedDescription; break }
           if error is ScriptResourceLimit && tasks > 1 {
             result.stopped = "任务超时或资源不足，已停止。已保存 \(result.outputs.count) 个"
             break

@@ -1,10 +1,11 @@
 import Foundation
 import ImageIO
 import UniformTypeIdentifiers
+import CoreText
 
 struct PythonScript: Sendable {
   enum Format: String, Sendable {
-    case jpg, png, webp, txt, md, csv, json
+    case jpg, png, webp, txt, md, csv, json, pdf
 
     var imageType: UTType? {
       switch self {
@@ -21,6 +22,7 @@ struct PythonScript: Sendable {
   let requirements: FileRequirements
   let combinesFiles: Bool
   private let checkOrderedText: Bool
+  private let checkPDFPages: Bool
 
   init(_ source: String, instruction: String) throws {
     var lines = source.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -38,6 +40,9 @@ struct PythonScript: Sendable {
       source.utf8.count <= 24_000, !source.contains("\0"), single != many
     else { throw VoiceError("未能生成功能，请说明需要的输出格式") }
     combinesFiles = many
+    checkPDFPages = many && format == .pdf
+      && instruction.range(of: #"(?i)提取|筛选|删除|移除|跳过|仅|只保留|拼成一页|extract|skip|remove|only"#,
+                           options: .regularExpression) == nil
     checkOrderedText = many && (format == .txt || format == .md)
       && instruction.range(of: #"(?i)按(?:原|文件)?顺序|依次|in order"#, options: .regularExpression) != nil
       && instruction.range(of: #"(?i)筛选|提取|过滤|翻译|摘要|总结|extract|filter|translate|summari"#, options: .regularExpression) == nil
@@ -49,7 +54,11 @@ struct PythonScript: Sendable {
 
   func preflight(requireProgress: Bool = false) async throws {
     try await checkSyntax(requireProgress: requireProgress)
-    if !requirements.textInput && (format.imageType != nil ||
+    if requirements.inputFormat == "pdf" || (code.contains("pypdf") && !code.contains("Image.open")) {
+      try await test(Self.testPDF(), requireProgress: requireProgress)
+    } else if code.contains("import qrcode") || code.contains("from qrcode") {
+      try await test(Data("https://example.com".utf8), requireProgress: requireProgress)
+    } else if !requirements.textInput && (format.imageType != nil || format == .pdf ||
       ["png", "jpg", "webp", "heic", "heif"].contains(requirements.inputFormat ?? "")) {
       // An explicit fixed size may legitimately be impossible on a large noisy input.
       let dimensions = requirements.keepDimensions || requirements.width != nil || requirements.height != nil
@@ -69,6 +78,33 @@ struct PythonScript: Sendable {
         // A synthetic row can lack the user's actual columns.
       }
     }
+  }
+
+  static func testPDF() throws -> Data {
+    let data = NSMutableData()
+    var page = CGRect(x: 0, y: 0, width: 320, height: 240)
+    guard let consumer = CGDataConsumer(data: data),
+      let context = CGContext(consumer: consumer, mediaBox: &page, nil) else {
+      throw VoiceError("无法准备 PDF 测试文档")
+    }
+    for _ in 0..<2 {
+      context.beginPDFPage(nil)
+      context.textPosition = CGPoint(x: 20, y: 80)
+      let font = CTFontCreateWithName("Helvetica" as CFString, 12, nil)
+      let sample = NSAttributedString(string: "Yuji PDF sample",
+        attributes: [NSAttributedString.Key(kCTFontAttributeName as String): font])
+      CTLineDraw(CTLineCreateWithAttributedString(sample), context)
+      context.endPDFPage()
+    }
+    context.closePDF()
+    return data as Data
+  }
+
+  private static func pdfPages(_ bytes: Data) throws -> Int {
+    guard bytes.starts(with: "%PDF-".utf8), let provider = CGDataProvider(data: bytes as CFData),
+      let document = CGPDFDocument(provider), document.isUnlocked, document.numberOfPages > 0,
+      document.page(at: 1) != nil else { throw VoiceError("PDF 无法读取或已加密，未保存文件") }
+    return document.numberOfPages
   }
 
   private func test(_ sample: Data, requireProgress: Bool) async throws {
@@ -125,6 +161,7 @@ struct PythonScript: Sendable {
       return bytes
     }
     var payload = Data()
+    var expectedPages = 0
     if combinesFiles {
       guard additionalCount > 0 else { throw VoiceError("合并操作需要选择至少两个文件") }
       // Pass only length-prefixed bytes. Never send Finder paths or allow the script to open files.
@@ -132,7 +169,11 @@ struct PythonScript: Sendable {
       for index in 0...additionalCount {
         try Task.checkCancellation()
         let bytes = index == 0 ? copy : try load(index - 1, limit - payload.count)
-        let part = try normalized(bytes, index == 0 ? source : ImageInfo(bytes))
+        let image = try index == 0 ? source : ImageInfo(bytes)
+        if checkPDFPages {
+          expectedPages += try image == nil ? Self.pdfPages(bytes) : 1
+        }
+        let part = try normalized(bytes, image)
         guard part.count <= limit - payload.count - 4 else { throw VoiceError("合并的文件合计不能超过 100 MB") }
         var size = UInt32(part.count).bigEndian
         withUnsafeBytes(of: &size) { payload.append(contentsOf: $0) }
@@ -152,7 +193,10 @@ struct PythonScript: Sendable {
     if let limit = requirements.byteLimit, data.count >= limit {
       throw VoiceError("结果为 \(data.count) 字节，未低于 \(limit) 字节，未保存")
     }
-    if let type = format.imageType {
+    if format == .pdf {
+      let pages = try Self.pdfPages(data)
+      if checkPDFPages, pages != expectedPages { throw VoiceError("合并后的 PDF 页数不符，未保存文件") }
+    } else if let type = format.imageType {
       guard let image = try ImageInfo(data), image.type == type.identifier,
         CGImageSourceCreateImageAtIndex(image.source, 0, [kCGImageSourceShouldCacheImmediately: true] as CFDictionary) != nil,
         CGImageSourceGetStatusAtIndex(image.source, 0) == .statusComplete
@@ -233,10 +277,24 @@ enum PythonSandbox {
     else:
         sys.exit(70)
     stream = sys.stdin.buffer
+    for _ in range(int(stream.readline())):
+        from yuji_packages import mount
+        name, length = stream.readline().decode("ascii").split()
+        mount(name, stream.read(int(length)))
     size = int(stream.readline())
     source = stream.read(size).decode('utf-8')
     try:
         tree = ast.parse(source)
+        if sys.argv[1] == 'imports':
+            # This pass receives no user file bytes and executes no generated code.
+            roots = set()
+            for node in ast.walk(tree):
+                if isinstance(node, ast.Import):
+                    roots.update(alias.name.split('.')[0] for alias in node.names)
+                elif isinstance(node, ast.ImportFrom) and not node.level and node.module:
+                    roots.add(node.module.split('.')[0])
+            sys.stdout.buffer.write(' '.join(sorted(roots)).encode())
+            sys.exit(0)
         entry = sys.argv[3]
         functions = [node for node in tree.body if isinstance(node, ast.FunctionDef) and node.name in ('process','process_many')]
         if len(functions) != 1 or functions[0].name != entry or len(functions[0].args.args) != 1 or functions[0].args.kwonlyargs:
@@ -325,6 +383,63 @@ enum PythonSandbox {
   }
 
   static func run(_ code: String, input: Data?, csv: Bool = false, requireProgress: Bool = false, many: Bool = false,
+    manager: ScriptPackageManager? = nil,
+    progress: SkillFile.Progress = { _ in }
+  ) async throws -> Data {
+    var wheels: [ScriptPackage: Data] = [:]
+    let candidates = ScriptPackage.allCases.filter { code.contains($0.rawValue) }
+    if !candidates.isEmpty {
+      let owner: ScriptPackageManager
+      if let manager { owner = manager } else { owner = await ScriptPackageManager.shared }
+      var imports: Set<String>?
+      for package in candidates {
+        if let verified = await owner.verifiedData(package) {
+          wheels[package] = verified
+          continue
+        }
+        if imports == nil {
+          let names = try await invoke(code, input: nil, inspectImports: true)
+          imports = Set(String(decoding: names, as: UTF8.self).split(separator: " ").map(String.init))
+        }
+        if imports?.contains(package.rawValue) == true {
+          wheels[package] = try await owner.require(package)
+        }
+      }
+    }
+    return try await invoke(code, input: input, csv: csv, requireProgress: requireProgress,
+                            many: many, wheels: wheels, progress: progress)
+  }
+
+  // Test the pinned wheel inside the same restricted interpreter before making it available.
+  static func probe(_ package: ScriptPackage, wheel: Data) async throws {
+    let checks: String = switch package {
+    case .pypdf:
+      """
+      from pypdf import PdfReader, PdfWriter
+      writer = PdfWriter()
+      writer.add_blank_page(width=72, height=72)
+      writer.write(buf)
+      assert len(PdfReader(buf).pages) == 1
+      """
+    case .qrcode:
+      """
+      import qrcode
+      qrcode.make("Yuji").save(buf, format="PNG")
+      assert buf.getvalue().startswith(b'\\x89PNG')
+      """
+    case .charsetNormalizer:
+      """
+      from charset_normalizer import from_bytes
+      assert str(from_bytes(b'Yuji').best()) == 'Yuji'
+      """
+    }
+    let source = "import io\nbuf = io.BytesIO()\n" + checks + "\ndef process(data): return b'OK'"
+    let result = try await invoke(source, input: Data(), wheels: [package: wheel])
+    guard result == Data("OK".utf8) else { throw ScriptPackageIssue("扩展试运行失败，未安装。") }
+  }
+
+  private static func invoke(_ code: String, input: Data?, csv: Bool = false, requireProgress: Bool = false,
+    many: Bool = false, inspectImports: Bool = false, wheels: [ScriptPackage: Data] = [:],
     progress: SkillFile.Progress = { _ in }
   ) async throws -> Data {
     try Task.checkCancellation()
@@ -338,6 +453,11 @@ enum PythonSandbox {
     let response = try anonymousFile()
     defer { try? request.close(); try? response.close() }
     try response.write(contentsOf: Data(count: progressSize))
+    try request.write(contentsOf: Data("\(wheels.count)\n".utf8))
+    for (package, data) in wheels {
+      try request.write(contentsOf: Data("\(package.rawValue) \(data.count)\n".utf8))
+      try request.write(contentsOf: data)
+    }
     try request.write(contentsOf: Data("\(code.utf8.count)\n\(code)".utf8))
     if let input { try request.write(contentsOf: input) }
     try request.seek(toOffset: 0)
@@ -345,7 +465,7 @@ enum PythonSandbox {
     let child = Process()
     child.executableURL = URL(fileURLWithPath: launcher)
     child.arguments = ["-D", "ROOT=" + runtime.path, "-D", "PY=" + interpreter, "-p", profile,
-      interpreter, "-BsSP", "-c", bootstrap, input == nil ? "check" : (csv ? "csv" : "run"),
+      interpreter, "-BsSP", "-c", bootstrap, inspectImports ? "imports" : input == nil ? "check" : (csv ? "csv" : "run"),
       requireProgress ? "required" : "optional", many ? "process_many" : "process"]
     // Set only the sealed helper's library root. Disable site, user packages, cwd and bytecode writes.
     child.environment = ["PYTHONHOME": resources]
@@ -355,9 +475,10 @@ enum PythonSandbox {
     child.standardError = FileHandle.nullDevice
     try child.run()
     defer {
+      // Foundation observes termination asynchronously. Waiting on its run loop from a
+      // cooperative worker can hang after the child has already exited on cancellation.
       if child.isRunning {
         kill(child.processIdentifier, SIGKILL)
-        child.waitUntilExit()
       }
     }
     let deadline = ContinuousClock.now + .seconds(15)
@@ -410,6 +531,7 @@ enum PythonSandbox {
     await readProgress()
     try response.seek(toOffset: UInt64(progressSize))
     let result = try response.read(upToCount: outputLimit + 5) ?? Data()
+    if inspectImports { return result }
     if input == nil {
       guard result == Data("OK".utf8) else { throw VoiceError("功能验证未通过") }
       return result
