@@ -21,6 +21,7 @@ struct PythonScript: Sendable {
   let format: Format
   let requirements: FileRequirements
   let combinesFiles: Bool
+  private let instruction: String
   private let checkOrderedText: Bool
   private let checkPDFPages: Bool
 
@@ -47,6 +48,7 @@ struct PythonScript: Sendable {
       && instruction.range(of: #"(?i)按(?:原|文件)?顺序|依次|in order"#, options: .regularExpression) != nil
       && instruction.range(of: #"(?i)筛选|提取|过滤|翻译|摘要|总结|extract|filter|translate|summari"#, options: .regularExpression) == nil
     self.format = format
+    self.instruction = instruction
     code = lines.joined(separator: "\n")
     requirements = try FileRequirements(instruction)
     try requirements.verifyFormat(format)
@@ -113,8 +115,8 @@ struct PythonScript: Sendable {
 
   private func test(_ sample: Data, requireProgress: Bool) async throws {
     if checkOrderedText, requirements.inputFormat == nil || requirements.inputFormat == "txt" || requirements.inputFormat == "md" {
-      let output = try await execute(on: Data("YujiAlpha71".utf8), requireProgress: requireProgress,
-        additionalCount: 1, load: { _, _ in Data("YujiBeta92".utf8) })
+      let output = try await run(on: Data("YujiAlpha71".utf8), sample: true, requireProgress: requireProgress,
+        additionalCount: 1, load: { _, _ in Data("YujiBeta92".utf8) }).data
       let text = String(decoding: output, as: UTF8.self).lowercased()
       guard let first = text.range(of: "yujialpha71"), let second = text.range(of: "yujibeta92"),
         first.upperBound <= second.lowerBound else {
@@ -122,7 +124,7 @@ struct PythonScript: Sendable {
       }
       return
     }
-    _ = try await execute(on: sample, requireProgress: requireProgress, additionalCount: combinesFiles ? 1 : 0,
+    _ = try await run(on: sample, sample: true, requireProgress: requireProgress, additionalCount: combinesFiles ? 1 : 0,
                           load: { _, _ in sample })
   }
 
@@ -155,6 +157,13 @@ struct PythonScript: Sendable {
     load: (Int, Int) throws -> Data = { _, _ in throw VoiceError("缺少合并文件") },
     progress: SkillFile.Progress = { _ in }
   ) async throws -> Data {
+    try await run(on: copy, requireProgress: requireProgress, additionalCount: additionalCount,
+                  load: load, progress: progress).data
+  }
+
+  func run(on copy: Data, sample: Bool = false, requireProgress: Bool = false, additionalCount: Int = 0,
+    load: (Int, Int) throws -> Data, progress: SkillFile.Progress = { _ in }
+  ) async throws -> AuditedFile {
     let source = try ImageInfo(copy)
     func normalized(_ bytes: Data, _ image: ImageInfo?) throws -> Data {
       if requirements.textInput && image != nil { throw VoiceError("这个技能需要文字文件，请重新选择") }
@@ -165,6 +174,7 @@ struct PythonScript: Sendable {
       return bytes
     }
     var payload = Data()
+    var textRanges: [Range<Int>] = []
     var expectedPages = 0
     if combinesFiles {
       guard additionalCount > 0 else { throw VoiceError("合并操作需要选择至少两个文件") }
@@ -181,45 +191,61 @@ struct PythonScript: Sendable {
         guard part.count <= limit - payload.count - 4 else { throw VoiceError("合并的文件合计不能超过 100 MB") }
         var size = UInt32(part.count).bigEndian
         withUnsafeBytes(of: &size) { payload.append(contentsOf: $0) }
+        if !sample && (format == .txt || format == .md) {
+          textRanges.append(payload.endIndex..<(payload.endIndex + part.count))
+        }
         payload.append(part)
       }
     } else {
       payload = try normalized(copy, source)
     }
     try Task.checkCancellation()
-    let data = try await PythonSandbox.run(code, input: payload, csv: format == .csv,
+    let data = try await PythonSandbox.run(code, input: payload, csv: sample && format == .csv,
       requireProgress: requireProgress, many: combinesFiles, progress: progress)
     try Task.checkCancellation()
+    if !sample { await progress(.auditing) }
+    try Task.checkCancellation()
+    do {
+      return try await audit(data, copy: copy, source: source, sample: sample, expectedPages: expectedPages,
+                            textInputs: combinesFiles ? textRanges.map { payload[$0] } : [copy])
+    } catch let failure as FileAuditFailure where sample {
+      throw VoiceError("试运行未通过，" + failure.reason)
+    } catch let error as VoiceError where !sample {
+      // Count invalid results separately from unreadable inputs and runtime errors in a batch.
+      throw FileAuditFailure(error.message)
+    }
+  }
+
+  private func audit(_ data: Data, copy: Data, source: ImageInfo?, sample: Bool,
+    expectedPages: Int, textInputs: [Data.SubSequence]
+  ) async throws -> AuditedFile {
+    var checks: [String] = []
     if data.isEmpty {
       if [.txt, .md, .csv].contains(format) { throw EmptyFileResult() }
       throw VoiceError("没有生成内容，未保存文件")
     }
-    if let limit = requirements.byteLimit, data.count >= limit {
-      throw VoiceError("结果为 \(data.count) 字节，未低于 \(limit) 字节，未保存")
+    if let limit = requirements.byteLimit {
+      guard data.count < limit else { throw VoiceError("结果为 \(data.count) 字节，未低于 \(limit) 字节，未保存") }
+      checks.append("文件大小上限")
     }
     if OfficeDocument.isOffice(format) {
-      try await OfficeDocument.validate(data, as: format)
+      checks += try await OfficeDocument.validate(data, as: format, instruction: instruction,
+                                                  input: sample || combinesFiles ? nil : copy)
     } else if format == .pdf {
       let pages = try Self.pdfPages(data)
-      if checkPDFPages, pages != expectedPages { throw VoiceError("合并后的 PDF 页数不符，未保存文件") }
+      if checkPDFPages {
+        guard pages == expectedPages else { throw FileAuditFailure("合并后的 PDF 页数不符，未保存文件") }
+        checks.append("合并前后总页数")
+      }
     } else if let type = format.imageType {
-      guard let image = try ImageInfo(data), image.type == type.identifier,
-        CGImageSourceCreateImageAtIndex(image.source, 0, [kCGImageSourceShouldCacheImmediately: true] as CFDictionary) != nil,
-        CGImageSourceGetStatusAtIndex(image.source, 0) == .statusComplete
-      else { throw VoiceError("图片无法完整解码或格式不符，未保存文件") }
-      try requirements.verifyImage(image, input: source)
+      checks += try FileResultAudit.image(data, type: type, instruction: sample || combinesFiles ? nil : instruction,
+                                          requirements: requirements, source: source, inputBytes: copy.count)
     } else {
-      guard !data.contains(0), let text = String(data: data, encoding: .utf8) else {
-        throw VoiceError("未能生成有效的 UTF-8 文字")
-      }
-      if text.trimmingCharacters(in: .whitespacesAndNewlines) == "UNSUPPORTED" {
-        throw VoiceError("当前功能不支持这个文件，请检查格式和指令")
-      }
-      if format == .json, (try? JSONSerialization.jsonObject(with: data, options: [.fragmentsAllowed])) == nil {
-        throw VoiceError("生成的 JSON 无效，未保存文件")
-      }
+      checks += try await FileResultAudit.text(data, format: format, instruction: sample ? nil : instruction,
+                                               inputs: textInputs)
     }
-    return data
+    try Task.checkCancellation()
+    return AuditedFile(data: data, checks: checks)
   }
 }
 

@@ -39,8 +39,9 @@ struct VoiceError: Error {
           return b'\\n'.join(track(files))
       """
     let summary = "已保存 1 个结果，1 个文件处理失败"
+    let audit = "已检查 1 份结果的格式和可读性。\n还核对了合并内容和顺序。"
     lex.recordFileTask(request: request, instruction: request, skill: nil, script: script,
-      isPython: true, summary: summary, canSave: true)
+      isPython: true, summary: summary, canSave: true, audit: audit)
     precondition(lex.storageError == nil && lex.historyRevision == 1 && catalog.skills.isEmpty)
     let reopened = Lexicon(at: url)
     let rows = reopened.history()
@@ -49,6 +50,7 @@ struct VoiceError: Error {
     let task = entry.fileTask!
     precondition(entry.mode == "file" && entry.raw == request && entry.skill == nil)
     precondition(task.summary == summary && task.isPython && task.reusableScript == script)
+    precondition(task.audit == audit)
     lex.correct(id: entry.id, original: entry.raw, corrected: "x", app: "test", learn: true)
     lex.saveDraft("x", id: entry.id)
     precondition(reopened.history()[0].latest == request)
@@ -79,6 +81,7 @@ struct VoiceError: Error {
     lex.recordFileTask(request: "", instruction: legacy.instruction, skill: legacy.name,
       script: legacy.imageScript, isPython: false, summary: "已处理 3 个文件", canSave: true)
     let shortcut = reopened.history()[0]
+    precondition(shortcut.fileTask != nil && shortcut.fileTask?.audit == nil)
     precondition(shortcut.latest == legacy.name && shortcut.fileTask?.reusableScript == "jpeg(50)")
     lex.recordFileTask(request: "不支持", instruction: "失败", skill: nil, script: nil,
       isPython: true, summary: "生成失败", canSave: false)

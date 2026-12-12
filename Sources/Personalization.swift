@@ -20,6 +20,7 @@ struct RecordedFileTask: Codable, Equatable {
   let isPython: Bool
   let summary: String
   let canSave: Bool
+  var audit: String? = nil
 
   var reusableScript: String? {
     guard canSave, let script, !script.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
@@ -173,11 +174,11 @@ final class Lexicon: ObservableObject {
   // One history row per batch. Store the executed program and its outcome, never the file payload.
   func recordFileTask(
     request: String, instruction: String, skill: String?, script: String?,
-    isPython: Bool, summary: String, canSave: Bool
+    isPython: Bool, summary: String, canSave: Bool, audit: String? = nil
   ) {
     do {
       let task = RecordedFileTask(instruction: instruction, script: script, isPython: isPython,
-        summary: summary, canSave: canSave)
+        summary: summary, canSave: canSave, audit: audit)
       let json = String(decoding: try JSONEncoder().encode(task), as: UTF8.self)
       try execute(
         """

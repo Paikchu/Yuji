@@ -85,7 +85,7 @@ struct SkillFile: Sendable {
   }
 
   enum Stage: Equatable, Sendable {
-    case copying, processing, reported(Double), saving
+    case copying, processing, reported(Double), auditing, saving
   }
   typealias Progress = @MainActor @Sendable (Stage) -> Void
 

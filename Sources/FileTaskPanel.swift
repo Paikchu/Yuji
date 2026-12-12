@@ -6,6 +6,7 @@ import SwiftUI
   private static let inset = BottomPanelPlacement.gap
   private let state = FileTaskState()
   private var expiry: Task<Void, Never>?
+  private var auditHint: Task<Void, Never>?
   private(set) var running: UUID?
 
   init() {
@@ -36,6 +37,7 @@ import SwiftUI
   func start(_ id: UUID, name: String, input: String? = nil, screen: NSScreen? = nil,
              from voice: VoiceHandoff? = nil, cancel: @escaping () -> Void) {
     expiry?.cancel()
+    auditHint?.cancel()
     running = id
     state.download = nil
     state.sourceSize = voice?.size
@@ -103,11 +105,13 @@ import SwiftUI
 
   func preparing(_ id: UUID, attempt: Int, limit: Int, count: Int) {
     guard running == id, attempt > 0, attempt <= limit, count > 0 else { return }
+    auditHint?.cancel()
     state.phase = .preparing(attempt: attempt, limit: limit, count: count)
   }
 
   func beginFile(_ id: UUID, name: String, input: String, index: Int, total: Int) {
     guard running == id, index > 0, index <= total else { return }
+    auditHint?.cancel()
     state.name = name
     state.input = input
     state.phase = .working(FileProgress(index: index, total: total))
@@ -115,6 +119,18 @@ import SwiftUI
 
   func update(_ id: UUID, stage: SkillFile.Stage) {
     guard running == id, case .working(var current) = state.phase else { return }
+    if stage == .auditing {
+      // Most checks finish within a frame. Only change the label for a noticeable wait.
+      auditHint?.cancel()
+      auditHint = Task { [weak self] in
+        do { try await Task.sleep(for: .milliseconds(180)) } catch { return }
+        guard let self, self.running == id, case .working(var file) = self.state.phase else { return }
+        file.auditing = true
+        self.state.phase = .working(file)
+      }
+      return
+    }
+    if stage == .saving { auditHint?.cancel() }
     guard current.advance(stage) else { return }
     state.phase = .working(current)
   }
@@ -126,6 +142,7 @@ import SwiftUI
 
   func finish(_ id: UUID, _ outcome: Outcome) {
     guard running == id else { return }
+    auditHint?.cancel()
     running = nil
     state.cancel = nil
     state.download = nil
@@ -149,6 +166,7 @@ import SwiftUI
 struct FileProgress {
   let index: Int
   let total: Int
+  var auditing = false
   private var reported: Double?
 
   init(index: Int = 1, total: Int = 1) {
@@ -191,13 +209,14 @@ struct FileProgress {
   var title: String {
     if let download { return download.fraction == 1 ? "正在校验扩展" : "正在下载扩展" }
     if case .preparing(let attempt, _, _) = phase { return attempt == 1 ? "生成脚本" : "修正脚本" }
+    if case .working(let file) = phase, file.auditing { return "核对结果" }
     return name
   }
   var counter: String? {
     if download != nil { return nil }
     return switch phase {
-    case .preparing(let attempt, let limit, _): "\(attempt)/\(limit)"
-    case .working(let file) where file.total > 1: "\(file.index)/\(file.total)"
+    case .preparing(let attempt, let limit, _): "\(attempt)/\(limit) 轮"
+    case .working(let file) where file.total > 1: "\(file.index)/\(file.total) 份"
     case .finished(.saved(_, let size)): size
     default: nil
     }

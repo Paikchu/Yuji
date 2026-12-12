@@ -60,6 +60,22 @@ struct VoiceError: LocalizedError {
     precondition(checked == Data("OK".utf8))
     print("PASS real CSV to XLSX with Chinese content, quoted field and progress")
 
+    let direct = "把输入的 CSV 表格转换为一个 Excel 工作簿，保留首行表头和每一行内容，导出 XLSX。"
+    let items = try await OfficeDocument.validate(converted, as: .xlsx, instruction: direct, input: sample)
+    precondition(items.contains { $0.contains("CSV") })
+    for original in ["姓名,备注\n张三,\"甲,乙\"\n保密用户,备注\n", "张三,\"甲,乙\"\n姓名,备注\n", "姓名,备注\n张三,保密用户\n"] {
+      do {
+        _ = try await OfficeDocument.validate(converted, as: .xlsx, instruction: direct, input: Data(original.utf8))
+        fatalError("CSV content change accepted")
+      } catch let failure as FileAuditFailure {
+        precondition(failure.localizedDescription.contains("CSV") && !failure.localizedDescription.contains("保密用户"))
+      }
+    }
+    let filtered = try await OfficeDocument.validate(converted, as: .xlsx,
+      instruction: "把 CSV 转成 Excel 表格，只保留第一行数据", input: Data("a,b\nx,y\nz,w".utf8))
+    precondition(!filtered.contains { $0.contains("CSV") })
+    print("PASS direct CSV audit catches missing, reordered and changed rows without leaking cells or blocking filters")
+
     let samples: [(String, Format)] = [("xlsx", .xlsx), ("docx", .docx), ("pptx", .pptx)]
     var workbook = Data()
     for (ext, format) in samples {
@@ -101,5 +117,50 @@ struct VoiceError: LocalizedError {
       fatalError("Active content accepted")
     } catch is VoiceError {}
     print("PASS rejected cross-format and macro-bearing output")
+
+    let image = try PythonScript.testPNG(width: 48)
+    for (ext, format) in samples {
+      let generate = """
+        import io
+        def process(data):
+            out = io.BytesIO()
+            if '\(ext)' == 'xlsx':
+                import xlsxwriter
+                with xlsxwriter.Workbook(out, {'in_memory': True}) as book:
+                    sheet = book.add_worksheet()
+                    if data:
+                        sheet.insert_image('A1', 'photo.png', {'image_data': io.BytesIO(data)})
+                    else:
+                        sheet.write('A1', '  ')
+            elif '\(ext)' == 'docx':
+                from docx import Document
+                doc = Document()
+                doc.add_paragraph('  ')
+                if data:
+                    doc.add_picture(io.BytesIO(data))
+                doc.save(out)
+            else:
+                from pptx import Presentation
+                deck = Presentation()
+                slide = deck.slides.add_slide(deck.slide_layouts[0])
+                if data:
+                    slide.shapes.add_picture(io.BytesIO(data), 0, 0)
+                deck.save(out)
+            return out.getvalue()
+        """
+      let blank = try await PythonSandbox.run(generate, input: Data())
+      do {
+        _ = try await OfficeDocument.validate(blank, as: format, instruction: "输出 \(ext)", input: nil)
+        fatalError("Blank document accepted")
+      } catch let failure as FileAuditFailure {
+        precondition(failure.localizedDescription.contains("没有实际内容"))
+      }
+      let allowed = try await OfficeDocument.validate(blank, as: format, instruction: "生成一个空白模板，输出 \(ext)", input: nil)
+      precondition(allowed.isEmpty)
+      let graphic = try await PythonSandbox.run(generate, input: image)
+      let validated = try await OfficeDocument.validate(graphic, as: format, instruction: "把图片放进 \(ext)", input: image)
+      precondition(validated.contains("文档非空"))
+      print("PASS \(ext) rejects blank output but allows explicit blank templates and picture-only documents")
+    }
   }
 }

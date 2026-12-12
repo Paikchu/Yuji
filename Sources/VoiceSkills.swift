@@ -182,7 +182,8 @@ struct VoiceSkill: Codable, Equatable, Identifiable {
     return current.needsGeneration ? "请在「我的技能」里编辑此技能并生成功能" : nil
   }
 
-  func prepare(_ draft: VoiceSkill, timeout: Duration = .seconds(180),
+  // Leave 30 seconds beyond the script loop's 250-second deadline for the editor job.
+  func prepare(_ draft: VoiceSkill, timeout: Duration = .seconds(280),
     using generate: @escaping (String) async throws -> String
   ) {
     guard !readOnly else { return }

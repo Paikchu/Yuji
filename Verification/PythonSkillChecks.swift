@@ -27,7 +27,7 @@ struct VoiceError: LocalizedError {
     try await script.checkSyntax()
     var stages: [SkillFile.Stage] = []
     let result = try await file.process(script) { stage in stages.append(stage) }
-    precondition(stages == [.copying, .processing, .saving])
+    precondition(stages == [.copying, .processing, .auditing, .saving])
     print("PASS file task progress tracks copy, processing and save")
     let text = try String(contentsOf: result.url, encoding: .utf8)
     precondition(text == "ALICE\nBOB" && result.url.lastPathComponent == "姓名 #1 - 处理后.txt")
@@ -55,7 +55,7 @@ struct VoiceError: LocalizedError {
     try await fast.preflight(requireProgress: true)
     stages.removeAll()
     _ = try await file.process(fast) { stages.append($0) }
-    precondition(stages == [.copying, .processing, .reported(1), .saving])
+    precondition(stages == [.copying, .processing, .reported(1), .auditing, .saving])
     let reporting = try PythonScript("""
       # output: txt
       import time
@@ -73,7 +73,7 @@ struct VoiceError: LocalizedError {
       """, instruction: "")
     stages.removeAll()
     let unchangedOutput = try await file.process(reporting) { stages.append($0) }
-    precondition(stages == [.copying, .processing, .reported(0.25), .reported(0.625), .reported(1), .saving])
+    precondition(stages == [.copying, .processing, .reported(0.25), .reported(0.625), .reported(1), .auditing, .saving])
     let returned = try Data(contentsOf: unchangedOutput.url)
     precondition(returned == bytes)
     let filtered = try PythonScript("""
@@ -91,7 +91,7 @@ struct VoiceError: LocalizedError {
     stages.removeAll()
     let names = try await file.process(filtered) { stages.append($0) }
     let unique = try String(contentsOf: names.url, encoding: .utf8)
-    precondition(unique == "alice,Bob" && stages.suffix(2) == [.reported(1), .saving])
+    precondition(unique == "alice,Bob" && stages.suffix(3) == [.reported(1), .auditing, .saving])
     print("PASS yuji_progress import, legacy compatibility, monotonic live reports and fast final report")
 
     // Deliberately provide the path of a disposable fixture. Actual skills never receive it.
@@ -136,8 +136,13 @@ struct VoiceError: LocalizedError {
     let validPDF = try PythonScript.testPDF()
     let roundTrip = try await pdf.execute(on: validPDF)
     precondition(roundTrip == validPDF)
+    let missingPages = try PythonScript("# output: pdf\ndef process_many(files):\n    return files[0]", instruction: "合并 PDF")
+    do {
+      _ = try await missingPages.execute(on: validPDF, additionalCount: 1, load: { _, _ in validPDF })
+      fatalError("Accepted missing PDF pages")
+    } catch let error as FileAuditFailure { precondition(error.reason.contains("页数")) }
     do { _ = try await pdf.execute(on: Data("%PDF-invalid".utf8)); fatalError("Invalid PDF published") }
-    catch is VoiceError {}
+    catch is FileAuditFailure {}
     for unsupported in ["导出 XLS", "输出 JPG 或 PNG", "小于 0 KB", "输出 100KB 或 200KB"] {
       precondition((try? FileRequirements(unsupported)) == nil, unsupported)
     }
@@ -161,12 +166,12 @@ struct VoiceError: LocalizedError {
     precondition(big.count > 150_000 && big.count < 2_000_000)
     let budget = try PythonScript(jpgCode, instruction: mixed)
     do { _ = try await budget.execute(on: big); fatalError("Accepted oversized result") }
-    catch let error as VoiceError { precondition(error.message.contains("150000")) }
+    catch let error as FileAuditFailure { precondition(error.reason.contains("150000")) }
     print("PASS rejected \(big.count) bytes against 150 KB even when input mentions 2 MB")
     for instruction in ["输出 PNG，长边最多 80 像素", "长边缩小到80像素，输出PNG", "输出 PNG，尺寸为 120 × 80", "宽度 120px，高度 80px，转 PNG"] {
       let guardSize = try PythonScript(imgCode, instruction: instruction)
       do { _ = try await guardSize.execute(on: png); fatalError("Wrong dimensions accepted: \(instruction)") }
-      catch is VoiceError {}
+      catch is FileAuditFailure {}
     }
     let shrink = """
       # output: png
@@ -182,10 +187,10 @@ struct VoiceError: LocalizedError {
     let noEnlarge = try PythonScript(shrink, instruction: "长边缩小到 80 像素以内，导出 PNG")
     let tiny = try PythonScript.testPNG(width: 6)
     do { _ = try await noEnlarge.execute(on: tiny); fatalError("Enlargement accepted") }
-    catch let error as VoiceError { precondition(error.message.contains("放大")) }
+    catch let error as FileAuditFailure { precondition(error.reason.contains("放大")) }
     let frozen = try PythonScript(shrink, instruction: "保持原始像素宽高，不允许缩放，输出 PNG")
     do { _ = try await frozen.execute(on: png); fatalError("Resize accepted") }
-    catch let error as VoiceError { precondition(error.message.contains("原图尺寸")) }
+    catch let error as FileAuditFailure { precondition(error.reason.contains("原图尺寸")) }
     let jpeg = try PythonScript("""
       # output: jpg
       import io
@@ -247,8 +252,18 @@ struct VoiceError: LocalizedError {
       """, instruction: "")
     stages.removeAll()
     do { _ = try await file.process(falseCompletion) { stages.append($0) }; fatalError("Published invalid JSON") }
-    catch is VoiceError {}
-    precondition(stages == [.copying, .processing, .reported(1)])
+    catch is FileAuditFailure {}
+    precondition(stages == [.copying, .processing, .reported(1), .auditing])
+    let badCSV = try PythonScript("""
+      # output: csv
+      import csv
+      def process(data):
+          csv.reader = lambda *args, **kwargs: []
+          return 'a,b\\n1,2,3'
+      """, instruction: "输出 CSV")
+    do { _ = try await file.process(badCSV); fatalError("CSV validation relied on the generating process") }
+    catch let failure as FileAuditFailure { precondition(failure.reason.contains("CSV")) }
+    print("PASS audit rejects missing PDF pages and independently reparses CSV")
     for (kind, body, instruction) in [
       ("jpg", "return b'not a jpeg'", ""), ("json", "return 'not json'", ""),
       ("txt", "return b'x' * 1000", "小于1KB"), ("txt", "return b'x' * 32000001", ""),
@@ -256,6 +271,7 @@ struct VoiceError: LocalizedError {
       let invalid = try PythonScript("# output: \(kind)\ndef process(data):\n    " + body, instruction: instruction)
       do { _ = try await file.process(invalid); fatalError("Invalid result exported: \(body)") }
       catch is VoiceError {}
+      catch is FileAuditFailure {}
     }
     let long = try PythonScript("""
       # output: txt

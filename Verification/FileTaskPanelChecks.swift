@@ -64,6 +64,9 @@ struct VoiceError: Error {
         try! bitmap.representation(using: .png, properties: [:])!.write(to: destination)
       }
       snapshot()
+      panel.update(id, stage: .auditing)
+      try! await Task.sleep(for: .milliseconds(240))
+      snapshot("audit")
       panel.update(id, stage: .saving)
       panel.finish(id, .saved(file: "示例 - 处理后.jpg", size: "141 KB"))
       precondition(hud.ignoresMouseEvents)
@@ -76,7 +79,7 @@ struct VoiceError: Error {
       panel.start(next, name: "名单去重", screen: screen) { cancellations += 1 }
       precondition(abs(visible.minY - hud.frame.minY) <= 1)
       panel.finish(id, .failed("旧任务"))
-      panel.preparing(next, attempt: 1, limit: 3, count: 10)
+      panel.preparing(next, attempt: 1, limit: 5, count: 10)
       try! await Task.sleep(for: .milliseconds(220))
       snapshot("prepare")
       let previousFrame = hud.frame
@@ -84,7 +87,7 @@ struct VoiceError: Error {
       try! await Task.sleep(for: .milliseconds(200))
       precondition(panel.running == next && !hud.ignoresMouseEvents && hud.frame == previousFrame)
       snapshot("download")
-      panel.preparing(next, attempt: 2, limit: 3, count: 10)
+      panel.preparing(next, attempt: 5, limit: 5, count: 10)
       panel.packageDownload(name: "pypdf", fraction: 1)
       try! await Task.sleep(for: .milliseconds(200))
       snapshot("verify")
@@ -95,7 +98,7 @@ struct VoiceError: Error {
       snapshot("retry")
       panel.beginFile(next, name: "名单去重", input: "报名名单 04.txt", index: 4, total: 10)
       panel.update(next, stage: .reported(0.6))
-      panel.preparing(id, attempt: 1, limit: 3, count: 10)
+      panel.preparing(id, attempt: 1, limit: 5, count: 10)
       panel.beginFile(id, name: "旧任务", input: "旧文件", index: 1, total: 2)
       try! await Task.sleep(for: .milliseconds(220))
       snapshot("batch")

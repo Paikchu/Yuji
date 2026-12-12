@@ -706,7 +706,7 @@ private enum CapturePurpose {
       guard self.working == id else { return }
       self.lexicon.recordFileTask(request: request, instruction: instruction, skill: skill?.name,
         script: result.program?.code, isPython: result.program?.isPython ?? true,
-        summary: result.historySummary, canSave: !result.outputs.isEmpty)
+        summary: result.historySummary, canSave: result.canSaveSkill, audit: result.auditSummary)
       let urls = result.outputs.map(\.url)
       if !urls.isEmpty {
         self.recentFiles = urls

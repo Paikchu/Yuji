@@ -284,6 +284,7 @@ enum SkillMatchingCheck {
       let finderFile: Bool?
       let selectedTextFiles: [String]?
       let expectedFiles: [String]?
+      let expectedAudit: String?
       let expectedIssue: String?
     }
     let skills: [Skill]
@@ -351,8 +352,12 @@ enum SkillMatchingCheck {
         let outputs = try result.outputs.map { try String(contentsOf: $0.url, encoding: .utf8) }
         row["output"] = outputs
         row["summary"] = result.historySummary
+        row["audit"] = result.auditSummary
         row["script"] = result.program?.code
         passed = result.successful && outputs == expected
+        if let check = scenario.expectedAudit {
+          passed = passed && result.auditChecks[check] == expected.count
+        }
       } else if passed, let expectedFormat = scenario.expectedFormat {
         guard case .skills(let matches) = route, matches.count == 1, matches[0].input == .file
         else { throw VoiceError("测试需要一个文件技能") }

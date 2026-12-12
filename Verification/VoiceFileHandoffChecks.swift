@@ -38,7 +38,7 @@ enum DraftDelivery {
       precondition(!hud.ignoresMouseEvents && !hud.isKeyWindow)
       precondition(hud.frame.midX == frame.midX && hud.frame.minY == frame.minY)
       let initial = hud.frame
-      file.preparing(id, attempt: 1, limit: 3, count: 3)
+      file.preparing(id, attempt: 1, limit: 5, count: 3)
       try! await Task.sleep(for: .milliseconds(350))
       precondition(!voice.panel.isVisible && hud.isVisible && file.running == id && hud.frame == initial)
       file.beginFile(id, name: "压缩图片", input: "照片.png", index: 1, total: 3)

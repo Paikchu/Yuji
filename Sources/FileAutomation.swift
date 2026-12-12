@@ -4,7 +4,9 @@ import Foundation
 enum FileScriptLoop {
   typealias Generate = @Sendable (_ feedback: String) async throws -> String
   typealias Attempt = @MainActor @Sendable (_ number: Int, _ limit: Int) -> Void
-  static let limit = 3
+  static let limit = 5
+  // One shared deadline across generation, validation and repair. A slower round may borrow time.
+  static let timeLimit: Duration = .seconds(limit * 50)
 
   static func separateOutputs(_ request: String) -> Bool {
     request.range(of: #"(?i)逐个|逐份|分别|各自|独立(?:保存|输出|处理)|每(?:一)?(?:个|份)文件内|(?:不要|不用|不需(?:要)?|不|别)(?:再)?(?:合并|拼接)|\b(?:individually|separately|one by one|each file|do not merge)\b"#,
@@ -19,14 +21,15 @@ enum FileScriptLoop {
 
   struct Verified: Sendable {
     let script: PythonScript
-    let output: Data?
+    let output: AuditedFile?
+    let repairedAudit: Bool
   }
 
   /// Bound the caller's wait even if an inference backend does not cooperate with cancellation.
   /// The worker may validate copies, but it cannot publish files or save a skill.
-  static func prepare(instruction: String, many: Bool, timeout: Duration = .seconds(150),
+  static func prepare(instruction: String, many: Bool, timeout: Duration = timeLimit,
     attempt: @escaping Attempt = { _, _ in }, generate: @escaping Generate,
-    trial: @escaping @Sendable (PythonScript) async throws -> Data? = { _ in nil }
+    trial: @escaping @Sendable (PythonScript) async throws -> AuditedFile? = { _ in nil }
   ) async throws -> Verified {
     try Task.checkCancellation()
     _ = try FileRequirements(instruction)
@@ -51,9 +54,10 @@ enum FileScriptLoop {
   }
 
   private static func verify(instruction: String, many: Bool, attempt: Attempt, generate: Generate,
-    trial: @Sendable (PythonScript) async throws -> Data?
+    trial: @Sendable (PythonScript) async throws -> AuditedFile?
   ) async throws -> Verified {
     var feedback = ""
+    var auditFailures: [String: FileAuditFailure] = [:]
     var tried = Set<String>()
     for round in 1...limit {
       try Task.checkCancellation()
@@ -61,7 +65,10 @@ enum FileScriptLoop {
       let code = try await generate(feedback).trimmingCharacters(in: .whitespacesAndNewlines)
       try Task.checkCancellation()
       guard code != "UNSUPPORTED" else { throw VoiceError("暂不支持这个文件操作，未生成脚本") }
-      guard tried.insert(code).inserted else { throw VoiceError("模型重复生成未通过验证的脚本，已停止") }
+      guard tried.insert(code).inserted else {
+        if let failure = auditFailures[code] { throw FileAuditFailure(failure.reason + "。脚本重复，已停止") }
+        throw VoiceError("模型重复生成未通过验证的脚本，已停止")
+      }
       do {
         let script = try PythonScript(code, instruction: instruction)
         guard script.combinesFiles == many else {
@@ -69,7 +76,7 @@ enum FileScriptLoop {
         }
         try await script.preflight(requireProgress: true)
         try Task.checkCancellation()
-        return Verified(script: script, output: try await trial(script))
+        return Verified(script: script, output: try await trial(script), repairedAudit: !auditFailures.isEmpty)
       } catch is CancellationError { throw CancellationError() }
       catch let empty as EmptyFileResult { throw empty }
       catch let limit as ScriptResourceLimit { throw limit }
@@ -77,7 +84,11 @@ enum FileScriptLoop {
       catch {
         try Task.checkCancellation()
         let issue = error.localizedDescription
+        if let failure = error as? FileAuditFailure { auditFailures[code] = failure }
         guard round < limit, PythonSandbox.available else {
+          if let failure = error as? FileAuditFailure {
+            throw FileAuditFailure("第\(round)轮，\(failure.reason)")
+          }
           throw VoiceError("脚本验证未通过（第\(round)轮）\(issue)")
         }
         feedback = "\nRewrite the entire program. Validation error: \(issue.prefix(300))\nPrevious attempt:\n\(code.prefix(5000))"
@@ -108,10 +119,35 @@ struct FileBatchResult {
   var emptyCount = 0
   var cancelled = false
   var stopped: String?
+  private(set) var auditChecks: [String: Int] = [:]
+  var auditFailures = 0
+  var repairedAudit = false
   let total: Int
   let combined: Bool
 
   var successful: Bool { !outputs.isEmpty && failures.isEmpty && stopped == nil && !cancelled }
+  var canSaveSkill: Bool { !outputs.isEmpty && auditFailures == 0 }
+
+  mutating func record(_ output: SkillFile.Result, checks: [String]) {
+    outputs.append(output)
+    for check in Set(checks) { auditChecks[check, default: 0] += 1 }
+  }
+
+  var auditSummary: String? {
+    var lines: [String] = []
+    if !outputs.isEmpty {
+      let items = auditChecks.keys.sorted().map { key in
+        let count = auditChecks[key] ?? 0
+        return count == outputs.count ? key : "\(key)（\(count) 份）"
+      }
+      lines.append("已检查 \(outputs.count) 份结果的格式和可读性。")
+      if items.isEmpty { lines.append("仅做了基础检查，未核对具体内容。") }
+      else { lines.append("还核对了" + items.joined(separator: "、") + "。") }
+      if repairedAudit { lines.append("发现问题后已自动修正脚本并重新核对。") }
+    }
+    if auditFailures > 0 { lines.append("\(auditFailures) 份结果未通过审计，未保存。") }
+    return lines.isEmpty ? nil : lines.joined(separator: "\n")
+  }
   var summary: String {
     if let stopped { return stopped }
     let prefix = cancelled ? "已取消，" : ""
@@ -162,6 +198,7 @@ enum FileBatch {
         let verified = try await FileScriptLoop.prepare(instruction: instruction, many: false,
           attempt: attempt, generate: generate)
         result.program = .python(verified.script)
+        result.repairedAudit = verified.repairedAudit
       }
       for index in 0..<tasks {
         try Task.checkCancellation()
@@ -169,30 +206,37 @@ enum FileBatch {
         let input = many ? "合并 \(files.count) 个文件" : file.url.lastPathComponent
         await begin(input, index + 1, tasks)
         do {
-          let output: SkillFile.Result
-          switch result.program {
-          case .image(let script):
-            output = try await file.process(script, progress: progress)
-          case .python(let script):
-            output = try await file.export(suffix: script.format.rawValue, progress: progress) { copy in
-              try await transform(script, copy: copy, files: files, progress: progress)
-            }
-          case nil:
-            // Verify the real transformation inside the retry budget. Publish only after it succeeds.
-            output = try await file.exportCopy(progress: progress) { copy in
+          var checks: [String] = []
+          let output = try await file.exportCopy(progress: progress) { copy in
+            let audited: AuditedFile
+            let suffix: String
+            switch result.program {
+            case .image(let script):
+              audited = try await FileResultAudit.legacyImage(script, instruction: instruction, copy: copy, progress: progress)
+              suffix = "jpg"
+            case .python(let script):
+              audited = try await transform(script, copy: copy, files: files, progress: progress)
+              suffix = script.format.rawValue
+            case nil:
+              // Keep the exact audited bytes within the original generation budget. Never execute twice to save.
               let verified = try await FileScriptLoop.prepare(instruction: instruction, many: many,
                 attempt: attempt, generate: generate) { script in
                 await begin(input, 1, 1)
                 return try await transform(script, copy: copy, files: files, progress: progress)
               }
-              guard let bytes = verified.output else { throw VoiceError("未收到验证结果") }
+              guard let value = verified.output else { throw VoiceError("未收到验证结果") }
               result.program = .python(verified.script)
-              return (verified.script.format.rawValue, bytes)
+              result.repairedAudit = verified.repairedAudit
+              audited = value
+              suffix = verified.script.format.rawValue
             }
+            checks = audited.checks
+            return (suffix, audited.data)
           }
-          result.outputs.append(output)
+          result.record(output, checks: checks)
         } catch is CancellationError { throw CancellationError() }
         catch {
+          if error is FileAuditFailure { result.auditFailures += 1 }
           if error is EmptyFileResult { result.emptyCount += 1 }
           let label = tasks > 1 ? file.url.lastPathComponent + " · " : ""
           result.failures.append(label + error.localizedDescription)
@@ -211,9 +255,9 @@ enum FileBatch {
 
   private static func transform(_ script: PythonScript, copy: Data, files: [SkillFile],
     progress: SkillFile.Progress
-  ) async throws -> Data {
+  ) async throws -> AuditedFile {
     let additional = script.combinesFiles ? files.count - 1 : 0
-    let data = try await script.execute(on: copy, additionalCount: additional, load: { index, remaining in
+    let data = try await script.run(on: copy, additionalCount: additional, load: { index, remaining in
       try files[index + 1].additionalCopy(remaining: remaining)
     }, progress: progress)
     if script.combinesFiles {

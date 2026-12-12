@@ -323,6 +323,7 @@ struct HistoryView: View {
             }
             let lines = task.summary.split(separator: "\n", maxSplits: 2, omittingEmptySubsequences: false)
             passage("处理结果", lines.prefix(2).joined(separator: "\n"))
+            if let audit = task.audit { passage("结果审计", audit) }
             if lines.count == 3 {
               DisclosureGroup("文件明细") {
                 Text(verbatim: String(lines[2])).textSelection(.enabled)

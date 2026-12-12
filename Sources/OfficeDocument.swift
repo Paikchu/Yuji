@@ -47,13 +47,74 @@ enum OfficeDocument {
   }
 
   static func validate(_ data: Data, as format: PythonScript.Format) async throws {
-    let invalid = VoiceError("未生成可读取的无宏 \(format.rawValue.uppercased()) 文档，未保存")
+    do { _ = try await validate(data, as: format, instruction: "", input: nil) }
+    catch let failure as FileAuditFailure { throw VoiceError(failure.localizedDescription) }
+  }
+
+  static func validate(_ data: Data, as format: PythonScript.Format, instruction: String,
+                       input: Data?) async throws -> [String] {
+    let invalid = FileAuditFailure("未生成可读取的无宏 \(format.rawValue.uppercased()) 文档")
     guard isOffice(format), data.starts(with: [0x50, 0x4b, 3, 4]) else { throw invalid }
+    let request = instruction.folding(options: [.caseInsensitive, .widthInsensitive], locale: nil)
+    let wantsBlank = request.range(of: #"(?:生成|新建|创建|制作|输出|导出|做)(?:一个|一份)?(?:空白|空的|空模板)|(?:空白|空的)(?:工作簿|表格|文档|模板|演示文稿|幻灯片)|\b(?:blank|empty) (?:\w+ )?(?:template|document|workbook|presentation|slides?)\b"#, options: .regularExpression) != nil
+      && request.range(of: #"不要|不能|不应|禁止|不得|别|避免|\b(?:no|not|never)\b"#, options: .regularExpression) == nil
+    var payload = data
+    // Only compare a direct conversion. Filtering or summarizing a table legitimately changes cells.
+    // Pass the original CSV as bytes after the ZIP, never as Python source or feedback.
+    if format == .xlsx, let input, input.count <= 8_000_000, directCSVConversion(request) {
+      payload.append(input)
+    }
     let source = """
-      import io, zipfile
+      import csv, io, zipfile
       from defusedxml import ElementTree as XML
 
-      def process(data):
+      def has_content(root):
+          # Look inside the actual page, not the slide master, theme, or document metadata.
+          for node in root.iter():
+              if not isinstance(node.tag, str):
+                  continue
+              tag = node.tag.rsplit('}', 1)[-1]
+              if tag == 't' and (node.text or '').strip():
+                  return True
+              if tag in ('blip', 'imagedata', 'chart', 'prstGeom', 'custGeom'):
+                  return True
+          return False
+
+      def compare_csv(raw, sheet):
+          from itertools import zip_longest
+          from decimal import Decimal
+          import re
+          try:
+              text = raw.decode('utf-8-sig')
+              header = text.partition('\\n')[0]
+              if ',' not in header or ';' in header or '\\t' in header:
+                  return b'OK'
+              expected = csv.reader(io.StringIO(text, newline=''), strict=True)
+              rows = (row for row in expected if any(s.strip() for s in row))
+              actual = (row for row in sheet.iter_rows() if any(c.value is not None and str(c.value).strip() for c in row))
+              remaining = 250000
+              for fields, cells in zip_longest(rows, actual):
+                  if fields is None or cells is None:
+                      return b'changed'
+                  remaining -= max(len(fields), len(cells))
+                  if remaining < 0:
+                      return b'OK'
+                  for field, cell in zip_longest(fields, cells):
+                      value = cell.value if cell else None
+                      if cell and cell.data_type == 'f':
+                          return b'changed'
+                      if (field or '') == ('' if value is None else str(value)):
+                          continue
+                      if type(value) in (int, float) and re.fullmatch(r'-?(?:0|[1-9][0-9]*)(?:[.][0-9]+)?', field or ''):
+                          if Decimal(field) == Decimal(str(value)):
+                              continue
+                      return b'changed'
+              return b'csv'
+          except (csv.Error, UnicodeError):
+              return b'OK'
+
+      def process(payload):
+          data, original = payload[:\(data.count)], payload[\(data.count):]
           kind = '\(format.rawValue)'
           part, mime = {
               'xlsx': ('xl/workbook.xml', 'spreadsheetml.sheet'),
@@ -61,6 +122,7 @@ enum OfficeDocument {
               'pptx': ('ppt/presentation.xml', 'presentationml.presentation')
           }[kind]
           try:
+              content = False
               with zipfile.ZipFile(io.BytesIO(data)) as archive:
                   entries = archive.infolist()
                   names = set()
@@ -91,25 +153,60 @@ enum OfficeDocument {
                           links = XML.fromstring(archive.read(e), forbid_dtd=True)
                           if any(link.get('TargetMode', '').casefold() == 'external' for link in links):
                               return b'bad'
+                      # openpyxl's streaming reader omits charts and pictures.
+                      if kind == 'xlsx' and e.filename.startswith('xl/drawings/') and e.filename.endswith('.xml'):
+                          content |= has_content(XML.fromstring(archive.read(e), forbid_dtd=True))
               stream = io.BytesIO(data)
               if kind == 'xlsx':
                   from openpyxl import load_workbook
                   book = load_workbook(stream, read_only=True, keep_links=False)
-                  valid = bool(book.worksheets)
-                  for sheet in book.worksheets:
-                      next(sheet.iter_rows(values_only=True), None)
-                  book.close()
+                  try:
+                      if not book.worksheets:
+                          return b'bad'
+                      for sheet in book.worksheets:
+                          sheet.reset_dimensions()
+                          rows = sheet.iter_rows(values_only=True)
+                          if content or sheet.sheet_state != 'visible':
+                              next(rows, None)
+                          else:
+                              content = any(v is not None and str(v).strip() for row in rows for v in row)
+                      if original and content and len(book.worksheets) == 1:
+                          return compare_csv(original, book.worksheets[0])
+                  finally:
+                      book.close()
               elif kind == 'docx':
                   from docx import Document
-                  valid = Document(stream).element.body is not None
+                  body = Document(stream).element.body
+                  if body is None:
+                      return b'bad'
+                  content = has_content(body)
               else:
                   from pptx import Presentation
-                  valid = len(Presentation(stream).slides) > 0
-              return b'OK' if valid else b'bad'
+                  slides = Presentation(stream).slides
+                  if not slides:
+                      return b'bad'
+                  content = any(has_content(slide.element) for slide in slides)
+              return b'OK' if content else b'empty'
           except Exception:
               return b'bad'
       """
-    guard try await PythonSandbox.run(source, input: data) == Data("OK".utf8) else { throw invalid }
+    let result = try await PythonSandbox.run(source, input: payload)
+    switch String(decoding: result, as: UTF8.self) {
+    case "OK": return ["文档非空"]
+    case "csv": return ["文档非空", "CSV 非空行的内容与顺序"]
+    case "changed": throw FileAuditFailure("表格与原 CSV 不一致，请按原顺序保留每行、每个字段及表头")
+    case "empty" where wantsBlank: return []
+    case "empty": throw FileAuditFailure("\(format.rawValue.uppercased()) 文档没有实际内容")
+    default: throw invalid
+    }
+  }
+
+  private static func directCSVConversion(_ request: String) -> Bool {
+    let compact = request.replacingOccurrences(of: #"[\s,。.!！]"#, with: "", options: .regularExpression)
+    let chinese = #"^(?:请)?(?:帮我)?(?:把|将)?(?:输入的?|这个|此|所选的?)?csv(?:文件|表格|数据)?(?:转(?:换)?[成为]?|导出为?|另存为)(?:一个|一份)?(?:xlsx|excel)(?:表格|文件|工作簿)?(?:保留(?:首行)?表头和(?:每一行内容|原始行))?(?:导出xlsx)?$"#
+    let english = #"^(?:please)?(?:convert|export|save)(?:this|the)?csv(?:file)?(?:to|as|into)(?:an?)?(?:xlsx|excel)(?:file|workbook)?$"#
+    return compact.range(of: chinese, options: .regularExpression) != nil
+      || compact.range(of: english, options: .regularExpression) != nil
   }
 }
 

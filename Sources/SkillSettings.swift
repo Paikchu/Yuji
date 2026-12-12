@@ -120,6 +120,7 @@ struct SkillSettings: View {
         }
         do { return try await writer.makePythonScript(instruction).code }
         catch let error as VoiceError { throw error }
+        catch let error as FileAuditFailure { throw error }
         catch { throw VoiceError("生成未完成，请检查输入格式和文字模型后重试。") }
       }
     } else {
