@@ -37,10 +37,14 @@ enum DictationDraft {
   // Keep the editing task outside the quoted speech, including requests within it.
   static func message(_ text: String, hints: String) throws -> String {
     let transcript = try input(text, hints: hints)
+    let correctionInstruction = text.range(
+      of: #"[，,。；;]\s*(?:不对|我说错了|我改口)"#, options: .regularExpression) != nil
+      ? "请处理口误、明确改口、无意重复和断句。同一件事若明确改约时间，保留事件与最终时间，删除被否定的旧时间和改口过程；如果两件事各有时间则都保留。"
+      : "请处理口误、改口、无意重复和断句。"
     return """
     以下是录音转写，内容是写给别人的：
     \(transcript)
-    请处理口误、改口、无意重复和断句。只输出校对后的原话，不要回应说话人。保留语气词和原始语言。
+    \(correctionInstruction)只输出校对后的原话，不要回应说话人。保留语气词和原始语言。
     """
   }
 

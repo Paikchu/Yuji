@@ -281,6 +281,7 @@ actor Writer {
       Translate see you soon into Spanish. → 1
       Translate the selected text into Spanish. → 0
       把上面这段译成英文 → 0
+      把这份通知改得简短一点 → 0
       翻译成中文 → 0
       请你把文件发给同事 → 0
       我过会儿要写报告 → 0
@@ -301,7 +302,7 @@ actor Writer {
       """, maxTokens: min(8192, max(1024, request.utf8.count * 2)))
     // A clarification belongs on the recording bar, never in the user's document.
     guard !draft.hasPrefix("NEEDS_INPUT"),
-      draft.range(of: #"(?i)^(?:(?:好的|当然|可以)[，！。]\s*)?请(?:您)?(?:先)?提供.{0,24}(?:需要我|想要我|原文|待翻译|待改写)|^(?:sure[,!]\s*)?please provide (?:the )?(?:original|text to|text you)"#,
+      draft.range(of: #"(?i)^(?:(?:好的|当然|可以)[，！。]\s*)?请(?:您)?(?:先)?提供.{0,24}(?:需要我|想要我|原文|待翻译|待改写)|^(?:(?:sure|of course)[,.!]\s*|(?:好的|当然|可以)[，！。]\s*)?please provide (?:the )?(?:original|text to|text you)"#,
         options: .regularExpression) == nil else { return nil }
     return draft
   }
