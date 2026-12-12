@@ -102,22 +102,22 @@ footer .brand span { color: #d4e3d9; }
 .play-control { width: 45px; height: 45px; display: grid; place-items: center; border-radius: 50%; background: #e9eee8; color: var(--pine); font-size: 18px; transition: background .2s, transform .25s var(--ease); }
 .play-control:hover { background: #dce6de; }
 .cancelled { grid-area: 1/1; align-self: end; color: var(--muted); line-height: 2; }
-.examples:has(.cancelled:not([hidden])) :is(.written, .skill-steps) { visibility: hidden; }
+.examples:has(.cancelled:not([hidden])) :is(.written, .action-steps) { visibility: hidden; }
 .examples { position: relative; display: grid; width: 94%; margin: clamp(-32px, -2.5vw, -12px) auto 0; }
 .example { grid-area: 1/1; }
 .spoken { color: #566c60; font-size: clamp(16px, 1.35vw, 20px); line-height: 1.65; }
-.written, .skill-steps { margin-top: 8px; font: 600 clamp(27px, 2.2vw, 36px)/1.4 var(--serif); letter-spacing: -.03em; }
+.written, .action-steps { margin-top: 8px; font: 600 clamp(27px, 2.2vw, 36px)/1.4 var(--serif); letter-spacing: -.03em; }
 .written .part { display: inline-block; white-space: pre; }
 .written:lang(en) { font-weight: 500; font-family: Georgia, serif; font-style: italic; }
 .written .caret { background: var(--pine); margin-inline: .09em -.13em; }
-.skill-steps { display: grid; justify-items: center; }
-.skill-steps > div { display: flex; align-items: center; gap: .42em; grid-area: 1 / 1; }
-.skill-steps .icon { color: var(--pine); }
-.skill-rule, .skill-call { opacity: 0; }
-.skill-example:not([data-active]) .skill-result { opacity: 0; }
-.skill-result span { font-weight: 500; color: var(--muted); }
-.skill-result strong { color: var(--pine); font-weight: 600; }
-.skill-result .icon:last-child { color: white; background: var(--pine); border-radius: 50%; padding: .13em; font-size: .83em; stroke-width: 2.4; }
+.action-steps { display: grid; justify-items: center; }
+.action-steps > div { display: flex; align-items: center; gap: .42em; grid-area: 1 / 1; }
+.action-steps .icon { color: var(--pine); }
+.action-start, .action-next { opacity: 0; }
+.action-example:not([data-active]) .action-result { opacity: 0; }
+.action-result span { font-weight: 500; color: var(--muted); }
+.action-result strong { color: var(--pine); font-weight: 600; }
+.action-result .icon:last-child { color: white; background: var(--pine); border-radius: 50%; padding: .13em; font-size: .83em; stroke-width: 2.4; }
 .modes { grid-column: 2; display: inline-grid; position: relative; grid-template-columns: repeat(var(--mode-count), 1fr); padding: 4px; border-radius: 30px; background: #e9eee8; }
 .modes::before { content: ""; position: absolute; inset: 4px auto 4px 4px; width: calc((100% - 8px) / var(--mode-count)); background: #fff; box-shadow: 0 1px 4px #1322191f, 0 0 0 1px #17362405; border-radius: inherit; transform: translateX(calc(100% * var(--mode, 0))); }
 .modes button { position: relative; width: 88px; min-height: 37px; display: grid; place-items: center; color: #4c6155; font-size: 15px; border-radius: inherit; }
@@ -328,7 +328,7 @@ body:not(.enhanced) .voice-show { padding-bottom: 72px; }
   .modes button { transition: color .2s, transform .18s var(--ease); }
   .modes button:active { transform: scale(.95); }
   .voice-show { --sample-duration: 6.1s; }
-  .voice-show:has(.skill-example[data-active]) { --sample-duration: 8.4s; }
+  .voice-show:has(.action-example[data-active]) { --sample-duration: 8.4s; }
   .modes button[aria-pressed="true"]::after {
     content: "";
     position: absolute;
@@ -340,29 +340,29 @@ body:not(.enhanced) .voice-show { padding-bottom: 72px; }
   }
   .voice-show:not([data-running]) .modes button::after { animation-play-state: paused; }
   @keyframes sample-progress { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
-  /* The voice demo's progress clock also drives setup, invocation and export. */
-  :where(.voice-show:not([data-complete]) .skill-example[data-active]) .skill-rule {
-    animation: skill-rule var(--sample-duration) var(--ease) both;
+  /* Use the progress clock for each three-step example, including pause and resume. */
+  :where(.voice-show:not([data-complete]) .action-example[data-active]) .action-start {
+    animation: action-start var(--sample-duration) var(--ease) both;
   }
-  :where(.voice-show:not([data-complete]) .skill-example[data-active]) .skill-call {
-    animation: skill-call var(--sample-duration) var(--ease) both;
+  :where(.voice-show:not([data-complete]) .action-example[data-active]) .action-next {
+    animation: action-next var(--sample-duration) var(--ease) both;
   }
-  :where(.voice-show:not([data-complete]) .skill-example[data-active]) .skill-result > * {
-    animation: skill-export var(--sample-duration) var(--ease) var(--offset, 0s) both;
+  :where(.voice-show:not([data-complete]) .action-example[data-active]) .action-result > * {
+    animation: action-reveal var(--sample-duration) var(--ease) var(--offset, 0s) both;
   }
-  .skill-result > :nth-child(2) { --offset: .12s; }
-  .skill-result > :nth-child(3) { --offset: .28s; }
-  .skill-result > :nth-child(4) { --offset: .56s; }
-  @keyframes skill-rule {
+  .action-result > :nth-child(2) { --offset: .12s; }
+  .action-result > :nth-child(3) { --offset: .28s; }
+  .action-result > :nth-child(4) { --offset: .56s; }
+  @keyframes action-start {
     0%, 29% { opacity: 1; transform: none; }
     32%, 100% { opacity: 0; transform: translateY(-7px); }
   }
-  @keyframes skill-call {
+  @keyframes action-next {
     0%, 32% { opacity: 0; transform: translateY(7px); }
     36%, 60% { opacity: 1; transform: none; }
     63%, 100% { opacity: 0; transform: translateY(-7px); }
   }
-  @keyframes skill-export {
+  @keyframes action-reveal {
     0%, 63% { opacity: 0; transform: translateX(-8px); }
     68%, 100% { opacity: 1; transform: none; }
   }
@@ -502,9 +502,9 @@ body:not(.enhanced) .voice-show { padding-bottom: 72px; }
   .play-control { width: 44px; height: 44px; }
   .examples { margin-top: 0; }
   .spoken { font-size: clamp(13px, 3.7vw, 16px); }
-  .written, .skill-steps { font-size: clamp(18px, 5.05vw, 27px); }
+  .written, .action-steps { font-size: clamp(18px, 5.05vw, 27px); }
   .written:lang(en) { font-size: clamp(16px, 4.65vw, 26px); }
-  .modes button { min-height: 39px; width: min(78px, (100vw - 128px) / var(--mode-count)); font-size: 14px; }
+  .modes button { min-height: 39px; width: clamp(46px, (100vw - 128px) / var(--mode-count), 78px); font-size: 14px; white-space: nowrap; }
   .demo-toolbar { margin-top: 25px; }
   .index { position: static; }
   .index-links { display: grid; grid-template-columns: repeat(4,1fr); gap: 0; text-align: center; padding: 7px 0; }
@@ -538,13 +538,15 @@ body:not(.enhanced) .voice-show { padding-bottom: 72px; }
 @media (max-width: 360px) {
   .wrap { width: calc(100% - 32px); }
   .topbar nav { display: none; }
+  .demo-toolbar { grid-template-columns: 1fr auto minmax(44px, 1fr); gap: 6px; padding-inline: 8px; }
+  .modes button { width: min(46px, (100vw - 80px) / var(--mode-count)); font-size: 13px; }
   .chapter h2 br { display: block; }
   .index a { font-size: 12px; }
   .step-list { gap: 5px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .skill-example .skill-steps { display: none; }
-  .skill-example .sr-only {
+  .action-example .action-steps { display: none; }
+  .action-example .sr-only {
     position: static;
     width: min(100%, 33em);
     height: auto;
@@ -554,7 +556,7 @@ body:not(.enhanced) .voice-show { padding-bottom: 72px; }
     font-size: 15px;
     line-height: 1.7;
   }
-  .examples:has(.cancelled:not([hidden])) .skill-example .sr-only { visibility: hidden; }
+  .examples:has(.cancelled:not([hidden])) .action-example .sr-only { visibility: hidden; }
   .frame, .scene-clipboard .window { transform: none; transition: opacity .15s, visibility 0s .15s; }
   .demo figcaption { display: block; padding: 9px 0; }
   .step-list { display: none; }

@@ -117,22 +117,42 @@
               <p class="spoken">把「明天下午四点在楼下见」说得客气点。</p>
               <p class="written">明天下午四点，方便在楼下见吗？<i class="caret"></i></p>
             </div>
-            <div class="example skill-example" hidden>
+            <div class="example action-example" hidden>
               <p class="spoken">用一句话自定义功能和脚本</p>
               <p class="sr-only">例如，写下压缩要求，语记会生成脚本。选中照片，说“压缩图片”，就能将照片压到 150 KB 以下，另存为 JPG。</p>
-              <div class="skill-steps" aria-hidden="true">
-                <div class="skill-rule">
+              <div class="action-steps" aria-hidden="true">
+                <div class="action-start">
                   <svg class="icon"><use href="#i-script"/></svg>
                   <span>转成 JPG，压到 150 KB 以下</span>
                 </div>
-                <div class="skill-call">
+                <div class="action-next">
                   <svg class="icon"><use href="#i-photo"/></svg>
                   <span>选中照片，说「压缩图片」</span>
                 </div>
-                <div class="skill-result">
+                <div class="action-result">
                   <span>照片.png</span>
                   <svg class="icon"><use href="#i-arrow"/></svg>
                   <strong>照片 - 处理后.jpg</strong>
+                  <svg class="icon"><use href="#i-check"/></svg>
+                </div>
+              </div>
+            </div>
+            <div class="example action-example" hidden>
+              <p class="spoken">找回刚才复制的内容，直接粘贴</p>
+              <p class="sr-only">在剪贴板历史里搜索“西岸”，选中“西岸美术馆”，按回车把地点粘贴到消息里。</p>
+              <div class="action-steps" aria-hidden="true">
+                <div class="action-start">
+                  <svg class="icon"><use href="#i-search"/></svg>
+                  <span>在剪贴板里搜索「西岸」</span>
+                </div>
+                <div class="action-next">
+                  <svg class="icon"><use href="#i-clip"/></svg>
+                  <span>选中「西岸美术馆」按回车</span>
+                </div>
+                <div class="action-result">
+                  <span>见面地点</span>
+                  <svg class="icon"><use href="#i-arrow"/></svg>
+                  <strong>西岸美术馆</strong>
                   <svg class="icon"><use href="#i-check"/></svg>
                 </div>
               </div>
@@ -145,6 +165,7 @@
               <button type="button" aria-pressed="false">翻译</button>
               <button type="button" aria-pressed="false">改写</button>
               <button type="button" aria-pressed="false">技能</button>
+              <button type="button" aria-pressed="false">剪贴板</button>
             </div>
             <button type="button" class="play-control" aria-label="暂停演示" hidden>
               <svg class="icon" aria-hidden="true"><use href="#i-pause"/></svg>
