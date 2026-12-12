@@ -276,14 +276,15 @@ let now = { ProcessInfo.processInfo.systemUptime }
       let unverifiable = try await DraftDelivery.deliverComposition(
         unverifiableDraft, to: pasteOnlyTarget, clipboardVersion: systemBoard.changeCount)
       ownedVersion = systemBoard.changeCount
-      guard case .unverifiedCompositionPaste = unverifiable else { throw VoiceError("Unverifiable paste was treated as failure") }
-      try require(received() == text + "下一句" + unverifiableDraft
-        && systemBoard.string(forType: .string) == "原剪贴板",
-        "Unverifiable composition did not paste once or did not restore the clipboard")
+      guard case .copied = unverifiable else { throw VoiceError("No-caret composition was not copied") }
+      try require(received() == text + "下一句"
+        && systemBoard.string(forType: .string) == unverifiableDraft,
+        "Composition changed an unverified target or lost the clipboard draft")
+      print("No caret: composition stays on the clipboard without changing the editor")
 
       let pending = Task { @MainActor in try await DraftDelivery.deliver("第三句") }
       let until = ContinuousClock.now + .seconds(2)
-      while received() != text + "下一句" + unverifiableDraft + "第三句" && ContinuousClock.now < until {
+      while received() != text + "下一句" + "第三句" && ContinuousClock.now < until {
         try await Task.sleep(for: .milliseconds(15))
       }
       systemBoard.clearContents()
