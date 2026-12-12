@@ -68,6 +68,24 @@ import Sparkle
 }
 
 @MainActor private final class UpdateUserDriver: SPUStandardUserDriver {
+  override func showUpdateNotFoundWithError(
+    _ error: Error, acknowledgement: @escaping () -> Void
+  ) {
+    let original = error as NSError
+    guard let reason = original.userInfo[SPUNoUpdateFoundReasonKey] as? NSNumber,
+      reason.int32Value == SPUNoUpdateFoundReason.onNewerThanLatestVersion.rawValue,
+      let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
+    else {
+      super.showUpdateNotFoundWithError(error, acknowledgement: acknowledgement)
+      return
+    }
+    var info = original.userInfo
+    info[NSLocalizedDescriptionKey] = "暂无可用更新"
+    info[NSLocalizedRecoverySuggestionErrorKey] = "你正在使用语记 \(version)，当前版本比公开发布的版本更新。"
+    let notice = NSError(domain: original.domain, code: original.code, userInfo: info)
+    super.showUpdateNotFoundWithError(notice, acknowledgement: acknowledgement)
+  }
+
   override func showUpdaterError(_ error: Error, acknowledgement: @escaping () -> Void) {
     var failure = error as NSError
     if failure.domain == SUSparkleErrorDomain, failure.code == SUError.appcastParseError.rawValue {
