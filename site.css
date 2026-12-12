@@ -42,7 +42,7 @@ button { cursor: pointer; padding: 0; background: none; border: none; color: inh
 .topbar nav a:hover { color: var(--pine); }
 .footer-inner a:hover { color: var(--lime); }
 .brand { gap: 9px; min-height: 44px; }
-.brand img { display: block; border-radius: 10px; color-scheme: light; }
+.brand img { display: block; }
 .brand strong { font-size: 22px; letter-spacing: -.05em; }
 .brand span { color: var(--pine); font: italic 22px/1 Georgia, serif; }
 footer .brand span { color: #d4e3d9; }
@@ -60,7 +60,8 @@ footer .brand span { color: #d4e3d9; }
 .hero h1 { font-size: clamp(50px, 6.65vw, 92px); line-height: 1.14; padding-left: .34em; }
 .hero h1 em { color: var(--pine); font-style: normal; }
 .hero-copy p { color: var(--muted); font-size: clamp(16px, 1.28vw, 20px); line-height: 1.8; margin-top: 28px; }
-.voice-show { display: block; margin-top: clamp(20px, 3.6svh, 40px); }
+/* Leave room for the moving crests above the waveform. */
+.voice-show { display: block; margin-top: clamp(52px, 24px + 3.5vw, 88px); }
 .voice-landscape { position: relative; display: grid; place-items: center; height: clamp(182px, 17vw, 304px); }
 .ribbons { position: absolute; left: 0; width: 100%; height: 165%; pointer-events: none; }
 .modes { display: inline-grid; position: relative; grid-template-columns: repeat(var(--mode-count), 1fr); padding: 4px; border-radius: 30px; background: #e9eee8; }
@@ -175,11 +176,11 @@ body:not(.enhanced) .voice-show { padding-bottom: 72px; }
   .brand { gap: 6px; }
   .brand strong { font-size: 18px; }
   .brand span { font-size: 18px; }
-  .brand img { width: 30px; height: 30px; border-radius: 7px; }
+  .brand img { width: 30px; height: 30px; }
   .hero { padding: clamp(48px,8svh,78px) 0 56px; }
   .hero h1 { font-size: clamp(28px, 7.35vw, 54px); line-height: 1.22; }
   .hero-copy p { max-width: 23em; margin: 20px auto 0; font-size: 16px; line-height: 1.75; }
-  .voice-show { margin-top: 18px; }
+  .voice-show { margin-top: 28px; }
   .voice-landscape { height: clamp(162px, 32vw, 210px); }
   .ribbons { height: 130%; }
   .chapter-layout, .install-layout { grid-template-columns: minmax(0,1fr); padding-block: 49px; gap: 25px; }
@@ -866,6 +867,7 @@ body:not(.enhanced) .voice-show { padding-bottom: 72px; }
 @media (max-height: 790px) and (min-width: 741px) {
   .hero { padding-top: 26px; padding-bottom: 44px; }
   .hero-copy p { margin-top: 21px; }
+  .voice-show { margin-top: clamp(56px, 24px + 5svh, 64px); }
   .voice-landscape { height: clamp(165px, 24vh, 192px); }
   .hero-controls { margin-top: 20px; }
 }
