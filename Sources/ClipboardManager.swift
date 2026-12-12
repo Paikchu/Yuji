@@ -49,7 +49,8 @@ import ImageIO
 
   @Published private(set) var historyLimit: Int
 
-  var onNotice: ((String) -> Void)?
+  enum Notice { case copied, changed, failed }
+  var onNotice: ((String, Notice) -> Void)?
 
   private var pollTimer: Timer?
   private var ignoredChangeCounts: Set<Int> = []
@@ -318,10 +319,10 @@ import ImageIO
         } else {
           message = "已复制到剪贴板"
         }
-        onNotice?(message)
+        onNotice?(message, .copied)
       }
     } else if showNotice {
-      onNotice?("未能复制到剪贴板")
+      onNotice?("未能复制到剪贴板", .failed)
     }
     return success
   }
@@ -333,7 +334,7 @@ import ImageIO
     canPaste: () -> Bool
   ) async {
     guard copyEntry(entry, asPlainText: asPlainText, showNotice: false) else {
-      onNotice?("未能复制到剪贴板")
+      onNotice?("未能复制到剪贴板", .failed)
       return
     }
 
@@ -353,7 +354,7 @@ import ImageIO
 
       let stillFocused = canPaste()
       guard board.changeCount == copiedChangeCount else {
-        onNotice?("剪贴板已更新，未自动粘贴")
+        onNotice?("剪贴板已更新，未自动粘贴", .changed)
         return
       }
       if stillFocused, NSWorkspace.shared.frontmostApplication?.processIdentifier == targetApp.processIdentifier,
@@ -380,7 +381,7 @@ import ImageIO
     } else {
       message = "已复制到剪贴板，按 ⌘V 粘贴"
     }
-    onNotice?(message)
+    onNotice?(message, .copied)
   }
 
   // MARK: - Queries & App Ignore List

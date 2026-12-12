@@ -6,7 +6,7 @@ enum DraftDelivery {
   case partiallyPasted, copied, copyFailed, clipboardChanged
 }
 
-@main struct VoiceJourneyChecks {
+@main @MainActor struct VoiceJourneyChecks {
   static func main() {
     for rate in [60, 120] {
       let dt = CGFloat(1) / CGFloat(rate)
@@ -33,8 +33,80 @@ enum DraftDelivery {
       precondition(journey.position == writing && writing < VoiceStage.delivering.stop)
       journey.reach(.delivering)
       waitForFrames(rate)
-      precondition(journey.position == VoiceStage.delivering.stop)
-      print("PASS at \(rate) Hz: no drift, no regression, segment and delivery stops")
+      precondition(journey.position == VoiceStage.delivering.stop && journey.position < 1)
+      checkProgressRing(rate: rate)
+      print("PASS at \(rate) Hz: stage stops, centered ring, checkmark, yellow clipboard and paste notice")
     }
+  }
+
+  private static func checkProgressRing(rate: Int) {
+    let bar = VoiceBar(frame: NSRect(x: 0, y: 0, width: 320, height: 64))
+    bar.configure(.listening(.dictate), animate: false)
+    defer { bar.setActive(false) }
+    guard let capsule = bar.layer?.sublayers?.first, let elements = capsule.sublayers?.first?.sublayers,
+      let ring = elements.first(where: { $0.name == "voiceProgress" }) as? CAShapeLayer,
+      let check = elements.first(where: { $0.name == "voiceCheck" }),
+      let clipboard = elements.first(where: { $0.name == "voiceClipboard" })
+    else { fatalError("Missing voice progress layers") }
+    func centered(_ layer: CALayer) -> Bool {
+      let frame = layer.convert(layer.bounds, to: bar.layer)
+      return abs(frame.midX - bar.bounds.midX) < 0.001 && abs(frame.midY - capsule.frame.midY) < 0.001
+    }
+    func tick() {
+      bar.advance(dt: 1 / CGFloat(rate))
+      precondition(centered(capsule), "Off-center capsule: \(capsule.frame)")
+    }
+
+    bar.configure(.thinking, animate: true)
+    for frame in 0..<rate {
+      if frame == rate / 2 {
+        // The capsule closes even if recognition hasn't reported progress yet.
+        precondition(capsule.frame.width == capsule.frame.height)
+        bar.reach(.delivering)
+      }
+      tick()
+      precondition(check.opacity == 0 && clipboard.opacity == 0 && ring.strokeEnd < 1)
+    }
+    precondition(ring.opacity > 0 && centered(ring))
+    precondition(abs(ring.strokeEnd - VoiceStage.delivering.stop) < 0.001)
+
+    func checkSuccess(_ result: VoiceBar.Completion) {
+      let (icon, other) = result == .clipboard ? (clipboard, check) : (check, clipboard)
+      bar.complete(result) {}
+      var startedSmall = false, overshot = false
+      for _ in 0..<(rate * 3 / 5) {
+        tick()
+        precondition(other.opacity == 0)
+        guard icon.opacity > 0 else { continue }
+        precondition(capsule.frame.width == capsule.frame.height && ring.strokeEnd == 1 && centered(icon))
+        if icon.transform.m11 < 1 { startedSmall = true }
+        if startedSmall && icon.transform.m11 > 1 { overshot = true }
+      }
+      precondition(icon.opacity == 1 && abs(icon.transform.m11 - 1) < 0.001)
+      precondition(overshot == !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
+    }
+
+    let accent = ring.strokeColor
+    checkSuccess(.clipboard)
+    precondition(clipboard.contents != nil && bar.accessibilityLabel() == "已保留到剪贴板")
+    guard let stroke = ring.strokeColor, let color = NSColor(cgColor: stroke)?.usingColorSpace(.sRGB)
+    else { fatalError("Missing clipboard ring color") }
+    precondition(color.redComponent > 0.9 && color.greenComponent > 0.75 && color.blueComponent < 0.35)
+
+    bar.configure(.listening(.dictate), animate: false)
+    checkSuccess(.inserted) // Insertion confirmed before the first progress frame.
+    precondition(ring.strokeColor == accent)
+
+    for style: VoiceNotice in [.info, .sent, .unchanged, .clipboard, .warning, .failure] {
+      precondition(style.symbol != nil, "Missing notice symbol for \(style)")
+    }
+    let message = "已发送粘贴请求"
+    bar.configure(.thinking, animate: false)
+    bar.configure(.notice(message, style: .sent), animate: true)
+    for _ in 0..<(rate / 2) {
+      tick()
+      precondition(check.opacity == 0 && clipboard.opacity == 0)
+    }
+    precondition(elements.contains { ($0 as? CATextLayer)?.string as? String == message && $0.opacity == 1 })
   }
 }

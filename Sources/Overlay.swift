@@ -7,10 +7,28 @@ enum BarPhase {
   case rewriting
   case fileCommand(String)
   case processing(String)
-  case notice(String)
+  case notice(String, style: VoiceNotice = .info)
 }
 
-// These are stops on the arrow track, not estimates of total time remaining.
+enum VoiceNotice {
+  case info, sent, unchanged, clipboard, warning, failure
+
+  var symbol: NSImage? {
+    let (name, color): (String, NSColor) = switch self {
+    case .info: ("info.circle", BottomPanelStyle.blue)
+    case .sent: ("paperplane.circle", BottomPanelStyle.blue)
+    case .unchanged: ("equal.circle", .lightGray)
+    case .clipboard: ("list.clipboard", BottomPanelStyle.clipboardYellow)
+    case .warning: ("exclamationmark.circle", BottomPanelStyle.amber)
+    case .failure: ("xmark.circle", BottomPanelStyle.coral)
+    }
+    let config = NSImage.SymbolConfiguration(pointSize: 14, weight: .medium)
+      .applying(.init(paletteColors: [color]))
+    return NSImage(systemSymbolName: name, accessibilityDescription: nil)?.withSymbolConfiguration(config)
+  }
+}
+
+// The ring follows confirmed stages. Leave a gap until insertion is verified.
 enum VoiceStage {
   case recognizing(completed: Int, total: Int)
   case composing
@@ -21,7 +39,7 @@ enum VoiceStage {
     case .recognizing(let done, let total):
       return total > 0 ? 0.55 * CGFloat(done) / CGFloat(total) : 0
     case .composing: return 0.65
-    case .delivering: return 1
+    case .delivering: return 0.88
     }
   }
 }
@@ -66,7 +84,7 @@ private extension VoiceMode {
     let image = NSImage(systemSymbolName: name, accessibilityDescription: title)
       ?? NSImage(systemSymbolName: "character.bubble", accessibilityDescription: title)
     let config = NSImage.SymbolConfiguration(pointSize: self == .translate ? 11 : 12, weight: .semibold)
-      .applying(.init(paletteColors: [.white]))
+      .applying(.init(paletteColors: [accent]))
     return image?.withSymbolConfiguration(config)
   }
 
@@ -80,11 +98,12 @@ private extension VoiceMode {
 }
 
 private struct BarContent: Equatable {
-  enum Kind { case listening, fileCommand, working, notice }
+  enum Kind { case listening, fileCommand, progress, working, notice }
   let kind: Kind
   let mode: VoiceMode
   let title: String
   let showsSymbol: Bool
+  var noticeStyle: VoiceNotice?
 
   init(_ phase: BarPhase, previous: BarContent?) {
     switch phase {
@@ -94,13 +113,13 @@ private struct BarContent: Equatable {
       showsSymbol = prompt == nil
       title = prompt ?? (mode.title + (hint.map { "，" + $0 } ?? ""))
     case .thinking:
-      kind = .working
-      showsSymbol = true
+      kind = .progress
+      showsSymbol = false
       mode = previous?.mode ?? .dictate
       title = mode == .translate ? "翻译中" : (mode == .rewrite ? "改写中" : "整理中")
     case .rewriting:
-      kind = .working
-      showsSymbol = true
+      kind = .progress
+      showsSymbol = false
       mode = .rewrite
       title = "改写中"
     case .fileCommand(let label):
@@ -113,8 +132,9 @@ private struct BarContent: Equatable {
       showsSymbol = false
       mode = previous?.mode ?? .dictate
       title = message
-    case .notice(let message):
+    case .notice(let message, let style):
       kind = .notice
+      noticeStyle = style
       showsSymbol = false
       mode = .dictate
       title = message
@@ -172,6 +192,13 @@ private final class DisplayLinkProxy: NSObject {
 }
 
 final class VoiceBar: NSView {
+  enum Completion {
+    case inserted, clipboard
+
+    var label: String { self == .clipboard ? "已保留到剪贴板" : "整理完成" }
+    var holdDuration: CGFloat { self == .clipboard ? 1.05 : 0.44 }
+  }
+
   fileprivate static let panelSize = NSSize(width: 320, height: Metrics.height + 2 * BottomPanelPlacement.gap)
   var cancel: () -> Void = {}
   var finish: () -> Void = {}
@@ -181,6 +208,8 @@ final class VoiceBar: NSView {
   private enum Metrics {
     static let height: CGFloat = 28
     static let buttonSize: CGFloat = 20
+    static let transitionDuration: CGFloat = 0.24
+    static let ringFillDuration: CGFloat = 0.14
     static let columnWidth: CGFloat = 2
     static let step: CGFloat = 3.5
     static let meterWidth = CGFloat(VoiceMeter.count - 1) * step + columnWidth
@@ -196,32 +225,39 @@ final class VoiceBar: NSView {
     var listening: CGFloat
     var notice: CGFloat
     var symbol: CGFloat
+    var ring: CGFloat
 
     init(content: BarContent, maxWidth: CGFloat) {
       listening = content.kind == .listening ? 1 : 0
       notice = content.kind == .notice ? 1 : 0
       symbol = content.showsSymbol ? 1 : 0
-      let labelWidth = content.showsSymbol ? Metrics.symbolWidth
-        : (content.title as NSString).size(withAttributes: [.font: Metrics.font]).width + 1
+      ring = content.kind == .progress ? 1 : 0
       let trailing: CGFloat
       switch content.kind {
-      case .listening, .fileCommand,
-           .working where content.showsSymbol:
+      case .progress:
+        width = Metrics.height
+        titleX = width / 2
+        titleWidth = 0
+        meterX = width / 2
+        return
+      case .listening, .fileCommand:
         titleX = Metrics.height + 3
         trailing = titleX + 8 + Metrics.meterWidth
       case .working:
         titleX = 12
         trailing = 12 + 8 + 14
       case .notice:
-        titleX = 23
+        titleX = 30
         trailing = 12
       }
+      let labelWidth = content.showsSymbol ? Metrics.symbolWidth
+        : (content.title as NSString).size(withAttributes: [.font: Metrics.font]).width + 1
       width = min(maxWidth, 2 * ceil((titleX + labelWidth + trailing) / 2))
       titleWidth = max(0, width - titleX - trailing)
       switch content.kind {
-      case .listening: meterX = width - titleX - Metrics.meterWidth / 2
-      case .fileCommand: meterX = width - trailing / 2
-      default: meterX = width - 19
+      case .listening where !content.showsSymbol, .fileCommand:
+        meterX = width - titleX - Metrics.meterWidth / 2
+      default: meterX = width / 2
       }
     }
 
@@ -235,6 +271,7 @@ final class VoiceBar: NSView {
       result.listening = mix(listening, end.listening)
       result.notice = mix(notice, end.notice)
       result.symbol = mix(symbol, end.symbol)
+      result.ring = mix(ring, end.ring)
       return result
     }
   }
@@ -246,15 +283,19 @@ final class VoiceBar: NSView {
   private let outgoingTitle = CATextLayer()
   private let modeIcon = CALayer()
   private let columns = (0..<VoiceMeter.count).map { _ in CALayer() }
-  private let noticeDot = CALayer()
+  private let noticeIcon = CALayer()
+  private let activityTrack = CAShapeLayer()
+  private let activityArc = CAShapeLayer()
+  private let commandStatus = CATextLayer()
   private let cancelButton = CAShapeLayer()
   private let finishButton = CAShapeLayer()
-  private let arrow = CAShapeLayer()
-  private let receipt = CATextLayer()
+  private let ringTrack = CAShapeLayer()
+  private let ringProgress = CAShapeLayer()
+  private let completionCheck = CAShapeLayer()
+  private let clipboardIcon = CALayer()
   private var journey = VoiceJourney()
-  private var arrival: CGFloat?
-  private var dismissAfterReceipt: (() -> Void)?
-  private var receiptWidth: CGFloat = 0
+  private var completion: (result: Completion, arrival: CGFloat)?
+  private var dismissAfterCompletion: (() -> Void)?
 
   private var content: BarContent?
   private var startLayout: Layout?
@@ -318,17 +359,26 @@ final class VoiceBar: NSView {
     for item in [capsule, surface] + (surface.sublayers ?? []) {
       item.contentsScale = scale
     }
-    if let content, content.showsSymbol { setSymbol(content.mode) }
+    if let content, content.showsSymbol { setSymbol(content.mode.symbol, on: modeIcon) }
+    if let style = content?.noticeStyle { setSymbol(style.symbol, on: noticeIcon) }
+    let config = NSImage.SymbolConfiguration(pointSize: 9.5, weight: .semibold)
+      .applying(.init(paletteColors: [BottomPanelStyle.clipboardYellow]))
+    if let clipboard = NSImage(systemSymbolName: "list.clipboard", accessibilityDescription: nil)?
+      .withSymbolConfiguration(config) {
+      setSymbol(clipboard, on: clipboardIcon)
+      // Center the symbol, excluding the extra space above its clip.
+      clipboardIcon.contentsRect.origin.y = clipboard.alignmentRect.midY / clipboard.size.height - 0.5
+    }
     render(reduceMotion: NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
   }
 
-  private func setSymbol(_ mode: VoiceMode) {
-    guard let image = mode.symbol else { return }
-    let scale = modeIcon.contentsScale
+  private func setSymbol(_ image: NSImage?, on icon: CALayer) {
+    guard let image else { return }
+    let scale = icon.contentsScale
     let size = CGSize(width: ceil(image.size.width * scale) / scale,
                       height: ceil(image.size.height * scale) / scale)
-    modeIcon.bounds = CGRect(origin: .zero, size: size)
-    modeIcon.contents = image.layerContents(forContentsScale: modeIcon.contentsScale)
+    icon.bounds = CGRect(origin: .zero, size: size)
+    icon.contents = image.layerContents(forContentsScale: scale)
   }
 
   private func setupLayers() {
@@ -357,9 +407,25 @@ final class VoiceBar: NSView {
       column.cornerRadius = Metrics.columnWidth / 2
       surface.addSublayer(column)
     }
-    noticeDot.cornerRadius = 3
-    noticeDot.backgroundColor = VoiceMode.dictate.accent.cgColor
-    surface.addSublayer(noticeDot)
+    surface.addSublayer(noticeIcon)
+    commandStatus.string = "识别中"
+    commandStatus.font = Metrics.font
+    commandStatus.fontSize = Metrics.font.pointSize
+    commandStatus.alignmentMode = .right
+    commandStatus.bounds = CGRect(x: 0, y: 0, width: 40, height: 16)
+    surface.addSublayer(commandStatus)
+    let arc = CGMutablePath()
+    arc.addArc(center: CGPoint(x: 8, y: 8), radius: 6.5, startAngle: .pi / 2, endAngle: -.pi * 1.5, clockwise: true)
+    for shape in [activityTrack, activityArc] {
+      shape.bounds = CGRect(x: 0, y: 0, width: 16, height: 16)
+      shape.fillColor = nil
+      shape.lineWidth = 1.8
+      shape.lineCap = .round
+      shape.path = arc
+      surface.addSublayer(shape)
+    }
+    activityTrack.strokeColor = NSColor(white: 1, alpha: 0.18).cgColor
+    activityArc.strokeEnd = 0.32
 
     for button in [cancelButton, finishButton] {
       button.bounds = CGRect(x: 0, y: 0, width: Metrics.buttonSize, height: Metrics.buttonSize)
@@ -370,16 +436,26 @@ final class VoiceBar: NSView {
       button.lineJoin = .round
       surface.addSublayer(button)
     }
-    arrow.bounds = cancelButton.bounds
-    arrow.cornerRadius = Metrics.buttonSize / 2
-    arrow.fillColor = nil
-    arrow.lineCap = .round
-    arrow.lineJoin = .round
-    surface.insertSublayer(arrow, below: finishButton)
-    receipt.font = Metrics.font
-    receipt.fontSize = Metrics.font.pointSize
-    receipt.foregroundColor = BottomPanelStyle.foreground.cgColor
-    surface.insertSublayer(receipt, below: finishButton)
+    let circle = CGMutablePath()
+    let center = CGPoint(x: Metrics.buttonSize / 2, y: Metrics.buttonSize / 2)
+    circle.addArc(center: center, radius: 9.5, startAngle: .pi / 2, endAngle: -.pi * 1.5, clockwise: true)
+    for shape in [ringTrack, ringProgress, completionCheck] {
+      shape.bounds = finishButton.bounds
+      shape.fillColor = nil
+      shape.lineWidth = 2
+      shape.lineCap = .round
+      shape.lineJoin = .round
+      shape.opacity = 0
+      surface.addSublayer(shape)
+    }
+    ringTrack.path = circle
+    ringTrack.strokeColor = NSColor(white: 1, alpha: 0.18).cgColor
+    ringProgress.name = "voiceProgress"
+    ringProgress.path = circle
+    completionCheck.name = "voiceCheck"
+    clipboardIcon.name = "voiceClipboard"
+    clipboardIcon.opacity = 0
+    surface.addSublayer(clipboardIcon)
 
     let cross = CGMutablePath()
     cross.move(to: CGPoint(x: 6.5, y: 6.5))
@@ -394,9 +470,10 @@ final class VoiceBar: NSView {
     check.move(to: CGPoint(x: 5.5, y: 10))
     check.addLine(to: CGPoint(x: 8.5, y: 7))
     check.addLine(to: CGPoint(x: 14.5, y: 13))
-    finishButton.path = check
-    finishButton.lineWidth = 2
-    finishButton.strokeColor = BottomPanelStyle.ink.cgColor
+    completionCheck.path = check
+    finishButton.path = CGPath(roundedRect: finishButton.bounds.insetBy(dx: 6.25, dy: 6.25),
+                               cornerWidth: 1.6, cornerHeight: 1.6, transform: nil)
+    finishButton.borderWidth = 1.4
     updateBackingScale()
   }
 
@@ -428,18 +505,18 @@ final class VoiceBar: NSView {
   private var currentLayout: Layout? {
     guard let startLayout, let endLayout else { return nil }
     if transition == 1 { return endLayout }
-    // Make room before a longer title appears, or wait for it to fade before contracting.
     let eased = transition * transition * (3 - 2 * transition)
+    if endLayout.ring == 1 { return startLayout.interpolated(to: endLayout, progress: eased) }
+    // Make room before a longer title appears, or wait for it to fade before contracting.
     let expanding = endLayout.titleWidth > startLayout.titleWidth
     let progress = expanding ? 1 - pow(1 - eased, 2) : eased * eased
     return startLayout.interpolated(to: endLayout, progress: progress)
   }
 
   func configure(_ phase: BarPhase, animate: Bool) {
-    let previous = activeRunning && arrival == nil ? content : nil
-    let wasCompleting = arrival != nil
-    arrival = nil
-    dismissAfterReceipt = nil
+    let previous = activeRunning && completion == nil ? content : nil
+    completion = nil
+    dismissAfterCompletion = nil
     let next = BarContent(phase, previous: previous)
     let reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
     let animated = animate && !reduceMotion
@@ -447,7 +524,6 @@ final class VoiceBar: NSView {
     CATransaction.setDisableActions(true)
     defer { CATransaction.commit() }
 
-    if wasCompleting { finishButton.transform = CATransform3DIdentity }
     let compact = next.kind == .listening || next.kind == .fileCommand
     let maxWidth = compact ? min(BottomPanelStyle.fileWidth, bounds.width - 24) : bounds.width - 24
     let layout = Layout(content: next, maxWidth: maxWidth)
@@ -462,14 +538,23 @@ final class VoiceBar: NSView {
         outgoingTitle.bounds = title.bounds
       }
       outgoingOpacity = max(title.opacity, outgoingTitle.opacity)
-      if next.showsSymbol { setSymbol(next.mode) }
-      title.string = next.showsSymbol ? nil : next.title
+      if next.showsSymbol { setSymbol(next.mode.symbol, on: modeIcon) }
+      if let style = next.noticeStyle { setSymbol(style.symbol, on: noticeIcon) }
+      title.string = next.showsSymbol || next.kind == .progress ? nil : next.title
       title.bounds = CGRect(x: 0, y: 0, width: layout.titleWidth, height: 16)
       let accent = next.mode.accent.cgColor
-      finishButton.backgroundColor = accent
+      finishButton.fillColor = accent
+      finishButton.borderColor = accent
+      finishButton.backgroundColor = next.mode.accent.withAlphaComponent(0.09).cgColor
+      activityArc.strokeColor = accent
+      commandStatus.foregroundColor = accent
+      if next.kind == .progress {
+        ringProgress.strokeColor = accent
+        completionCheck.strokeColor = accent
+        journey = VoiceJourney()
+      }
       for column in columns { column.backgroundColor = accent }
       processingTime = 0
-      journey = VoiceJourney()
     }
     if previous?.kind != .listening || next.kind != .listening {
       targetSample = .silent
@@ -486,7 +571,7 @@ final class VoiceBar: NSView {
   }
 
   func reach(_ stage: VoiceStage) {
-    guard activeRunning, content?.kind == .working, arrival == nil else { return }
+    guard activeRunning, content?.kind == .progress || content?.kind == .working, completion == nil else { return }
     journey.reach(stage)
     switch stage {
     case .recognizing(let done, let total):
@@ -516,47 +601,48 @@ final class VoiceBar: NSView {
     advance(dt: max(1 / 240, min(1 / 24, dt)))
   }
 
-  private func advance(dt: CGFloat) {
+  func advance(dt: CGFloat) {
     let reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
     let settled = entryProgress == 1 && transition == 1
     entryProgress = reduceMotion ? 1 : min(1, entryProgress + dt / 0.16)
-    transition = reduceMotion ? 1 : min(1, transition + dt / 0.24)
+    transition = reduceMotion ? 1 : min(1, transition + dt / Metrics.transitionDuration)
     if content?.kind == .listening {
       meterState.update(targetSample, dt: dt, reduceMotion: reduceMotion)
-    } else if content?.kind == .fileCommand {
+    } else if content?.kind != .notice {
       processingTime += dt
-    } else if content?.kind == .working {
-      processingTime += dt
-      if processingTime > 0.21 {
-        journey.advance(min(dt, processingTime - 0.21))
-      }
+      if content?.kind == .progress { journey.advance(reduceMotion ? 1 : dt) }
     }
-    render(reduceMotion: reduceMotion, meterOnly: settled)
-    if let arrival, processingTime - arrival >= (receiptWidth > 0 ? 1.85 : 0.33) {
-      let dismiss = dismissAfterReceipt
-      dismissAfterReceipt = nil
-      dismiss?()
+    render(reduceMotion: reduceMotion, settled: settled)
+    if let completion, processingTime - completion.arrival >= completion.result.holdDuration,
+      let dismiss = dismissAfterCompletion {
+      dismissAfterCompletion = nil
+      dismiss()
     }
     if entryProgress == 1, transition == 1, content?.kind == .notice, onFrame == nil {
       stopDisplayLink()
     }
   }
 
-  private func render(reduceMotion: Bool, meterOnly: Bool = false) {
+  private func render(reduceMotion: Bool, settled: Bool = false) {
     guard let layout = currentLayout else { return }
     CATransaction.begin()
     CATransaction.setDisableActions(true)
     defer { CATransaction.commit() }
 
-    if content?.kind == .working, content?.showsSymbol == true {
-      renderJourney(layout, reduceMotion: reduceMotion)
-      return
+    if layout.ring > 0 {
+      renderProgress(layout, reduceMotion: reduceMotion)
+    } else if !settled {
+      ringTrack.opacity = 0
+      ringProgress.opacity = 0
+      completionCheck.opacity = 0
+      clipboardIcon.opacity = 0
     }
-    modeIcon.transform = CATransform3DIdentity
-    arrow.opacity = 0
-    receipt.opacity = 0
-    renderMeter(layout, reduceMotion: reduceMotion)
-    if meterOnly { return }
+    if !settled || layout.listening > 0 { renderMeter(layout) }
+    if content?.kind == .working || content?.kind == .fileCommand {
+      let angle = reduceMotion ? 0 : -processingTime * 5
+      activityArc.setAffineTransform(CGAffineTransform(rotationAngle: angle))
+    }
+    if settled { return }
 
     let y = Metrics.height / 2
     let width = layout.width
@@ -576,20 +662,28 @@ final class VoiceBar: NSView {
     for text in [title, outgoingTitle] {
       text.position = CGPoint(x: layout.titleX + text.bounds.width / 2, y: y)
     }
-    // Keep the filename and cancel control still while the waveform settles into three dots.
+    // Keep the filename and cancel control still while recognition starts.
     let fileCommand = content?.kind == .fileCommand
+    let busy = fileCommand || content?.kind == .working
+    let activityOpacity = busy ? Float(max(0, 1 - 1.5 * layout.listening - layout.ring)) : 0
+    for shape in [activityArc, activityTrack] {
+      shape.position = CGPoint(x: width - 16, y: y)
+      shape.opacity = activityOpacity
+    }
+    commandStatus.position = CGPoint(x: width - 49, y: y)
+    commandStatus.opacity = fileCommand ? activityOpacity : 0
     outgoingTitle.opacity = fileCommand ? 0 : outgoingOpacity * Float(max(0, 1 - transition * 3))
     let room = min(1, max(0, (layout.titleWidth - title.bounds.width + 10) / 8))
     title.opacity = fileCommand ? 1 : Float(room * max(0, min(1, (transition - 0.36) * 2)))
     let pixels = modeIcon.contentsScale
     let icon = modeIcon.bounds.size
-    let iconX = layout.titleX + (Metrics.symbolWidth - icon.width) / 2
+    let iconX = (width - icon.width) / 2
     modeIcon.position = CGPoint(
       x: (iconX * pixels).rounded() / pixels + icon.width / 2,
       y: ((y - icon.height / 2) * pixels).rounded() / pixels + icon.height / 2)
-    modeIcon.opacity = Float(max(0, layout.symbol * 2 - 1))
-    noticeDot.frame = CGRect(x: 10, y: y - 3, width: 6, height: 6)
-    noticeDot.opacity = Float(max(0, layout.notice * 2 - 1))
+    modeIcon.opacity = Float(max(0, layout.symbol * 2 - 1 - layout.ring))
+    noticeIcon.position = CGPoint(x: 15, y: y)
+    noticeIcon.opacity = Float(max(0, layout.notice * 2 - 1))
 
     let buttons = max(0, layout.listening * 4 - 3)
     cancelButton.position = CGPoint(x: y, y: y)
@@ -598,115 +692,52 @@ final class VoiceBar: NSView {
     finishButton.opacity = Float(buttons)
   }
 
-  func complete(message: String?, dismiss: @escaping () -> Void) {
-    if content?.kind != .working || content?.showsSymbol != true {
-      configure(.thinking, animate: true)
-    }
+  func complete(_ result: Completion, dismiss: @escaping () -> Void) {
+    if !activeRunning || content?.kind != .progress { configure(.thinking, animate: true) }
     let reduced = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
-    // A fast recognizer still gets a full merge. Slow recognition never reaches the check early.
-    arrival = reduced ? processingTime : max(0.30, processingTime) + 0.32
-    dismissAfterReceipt = dismiss
-    CATransaction.begin()
-    CATransaction.setDisableActions(true)
-    receipt.string = message
-    receiptWidth = message.map {
-      ceil(($0 as NSString).size(withAttributes: [.font: Metrics.font]).width) + 2
-    } ?? 0
-    receipt.bounds = CGRect(x: 0, y: 0, width: receiptWidth, height: 16)
-    CATransaction.commit()
-    setAccessibilityLabel(message ?? "整理完成")
+    // Even a fast insertion gets to finish collapsing before the ring closes.
+    let arrival = reduced ? processingTime : max(Metrics.transitionDuration, processingTime) + Metrics.ringFillDuration
+    completion = (result, arrival)
+    dismissAfterCompletion = dismiss
+    setAccessibilityLabel(result.label)
     render(reduceMotion: reduced)
   }
 
-  private func drawArrow(fold: CGFloat, shaft: CGFloat, tint: CGFloat) {
-    // The two diagonals start at the exact endpoints of the cancel glyph.
-    // Their right ends meet to form the tip, then the stem draws back from it.
-    let center = Metrics.buttonSize / 2
-    let tip = center + 3.5 + 3.5 * fold
-    let tail = center - 3.5 + 4.5 * fold
-    let reach = 3.5 + 2.5 * fold
-    let gap = 3.5 * (1 - fold)
-    let path = CGMutablePath()
-    for sign: CGFloat in [-1, 1] {
-      path.move(to: CGPoint(x: tail, y: center + sign * reach))
-      path.addLine(to: CGPoint(x: tip, y: center - sign * gap))
-    }
-    if shaft > 0 {
-      path.move(to: CGPoint(x: tip, y: center))
-      path.addLine(to: CGPoint(x: tip - 14 * shaft, y: center))
-    }
-    let accent = content?.mode.accent ?? BottomPanelStyle.mint
-    arrow.path = path
-    arrow.lineWidth = 1.7 + 0.9 * tint
-    arrow.strokeColor = BottomPanelStyle.cancelStroke.blended(withFraction: tint, of: accent)?.cgColor
-      ?? accent.cgColor
-    arrow.backgroundColor = BottomPanelStyle.cancelFill.withAlphaComponent(0.13 * (1 - tint)).cgColor
-  }
-
-  private func renderJourney(_ layout: Layout, reduceMotion: Bool) {
+  private func renderProgress(_ layout: Layout, reduceMotion: Bool) {
     func ease(_ value: CGFloat) -> CGFloat {
       let u = min(1, max(0, value))
       return u * u * (3 - 2 * u)
     }
-    let t = processingTime
-    let merge = reduceMotion ? 1 : ease(t / 0.24)
-    let fold = reduceMotion ? 1 : ease(t / 0.17)
-    let shaft = reduceMotion ? 1 : ease((t - 0.105) / 0.16)
-    let oldIcon = Float(1 - fold)
-    let elapsed = arrival.map { t - $0 } ?? -1
-    let land = reduceMotion ? (elapsed >= 0 ? 1.0 : 0.0) : ease(1 + elapsed / 0.32)
-    let reveal = reduceMotion ? land : ease((elapsed - 0.12) / 0.25)
-    let y = Metrics.height / 2
-    let end = layout.width - y
-    // Hold at the last confirmed stage. Only a delivery result can close the final gap.
-    let travel = reduceMotion ? 0 : (end - y - 44) * journey.position
-    let x = y + travel + (end - y - travel) * land
-    // Keep the arrow on the left cap and the check fixed while the receipt opens.
-    let left = x - y - (receiptWidth > 0 && arrival != nil ? (receiptWidth + 14) * reveal : 0)
-    let width = layout.width - left
-    let result = CGRect(x: 0, y: 0, width: width, height: Metrics.height)
-    if capsule.bounds != result {
-      capsule.bounds = result
-      surface.frame = result
-      capsule.shadowPath = CGPath(roundedRect: result, cornerWidth: y, cornerHeight: y, transform: nil)
+    let center = CGPoint(x: layout.width / 2, y: Metrics.height / 2)
+    let reveal = ease((layout.ring - 0.25) / 0.55)
+    let elapsed = completion.map { processingTime - $0.arrival } ?? -1
+    let closing = ease(1 + elapsed / Metrics.ringFillDuration)
+    let progress = max(0.08, journey.position)
+    ringTrack.position = center
+    ringProgress.position = center
+    ringTrack.opacity = Float(reveal)
+    ringProgress.opacity = Float(reveal)
+    ringProgress.strokeEnd = progress + (1 - progress) * closing
+
+    let copied = completion?.result == .clipboard
+    if copied, let accent = content?.mode.accent {
+      let yellow = BottomPanelStyle.clipboardYellow
+      let tint = closing == 1 ? yellow : accent.blended(withFraction: closing, of: yellow) ?? yellow
+      ringProgress.strokeColor = tint.cgColor
     }
-    capsule.position = CGPoint(x: bounds.midX + left / 2, y: BottomPanelPlacement.gap + y)
-    capsule.transform = CATransform3DIdentity
-    capsule.opacity = 1
-    noticeDot.opacity = 0
-    title.opacity = 0
-    outgoingTitle.opacity = outgoingOpacity * oldIcon
-    cancelButton.opacity = 0
-    modeIcon.position = CGPoint(x: layout.titleX + Metrics.symbolWidth / 2 - 18 * fold, y: y)
-    modeIcon.opacity = oldIcon * Float(layout.symbol)
-    let iconScale = 1 - 0.65 * fold
-    modeIcon.setAffineTransform(CGAffineTransform(scaleX: iconScale, y: iconScale))
-    arrow.position = CGPoint(x: y, y: y)
-    arrow.opacity = Float(ease((end - x - 10) / 13))
-    if t <= 0.32 || arrow.path == nil || reduceMotion {
-      drawArrow(fold: fold, shaft: shaft, tint: merge)
+    let icon = copied ? clipboardIcon : completionCheck
+    let other = copied ? completionCheck : clipboardIcon
+    other.opacity = 0
+    guard elapsed >= 0 else {
+      icon.opacity = 0
+      return
     }
-    // Fill the departing symbol’s space from right to left without moving the last dot.
-    let spread = reduceMotion ? 1 : ease((t - 0.06) / 0.24)
-    let lastDot = layout.width - layout.titleX - Metrics.columnWidth / 2
-    let expanded = (lastDot - y - 21) / CGFloat(columns.count - 1)
-    let spacing = Metrics.step + (expanded - Metrics.step) * spread
-    for (index, column) in columns.enumerated() {
-      let px = lastDot - CGFloat(columns.count - 1 - index) * spacing
-      let height = Metrics.columnWidth + meterState.levels[index] * 16 * (1 - merge)
-      column.cornerRadius = Metrics.columnWidth / 2
-      column.frame = CGRect(x: px - left - 1, y: y - height / 2, width: 2, height: height)
-      let pulse = reduceMotion ? 0.5 : BottomPanelStyle.pulse(time: Double(t), offset: CGFloat(index))
-      let live = min(1, 0.74 + meterState.levels[index] - 0.045 * abs(CGFloat(index - columns.count / 2)))
-      column.opacity = Float(ease((px - x - 8) / 10) * (live * (1 - merge) + merge * (0.32 + 0.42 * pulse)))
-    }
-    finishButton.position = CGPoint(x: width - y, y: y)
-    finishButton.opacity = 1
-    let pop = reduceMotion ? 0 : pow(sin(.pi * min(1, max(0, elapsed / 0.24))), 2)
-    let scale = 1 + 0.18 * pop
-    finishButton.transform = CATransform3DMakeScale(scale, scale, 1)
-    receipt.position = CGPoint(x: 10 + receiptWidth / 2, y: y)
-    receipt.opacity = Float(ease((reveal - 0.56) / 0.44))
+    icon.position = center
+    let rise = ease(elapsed / 0.11)
+    let settle = ease((elapsed - 0.11) / 0.11)
+    let pop = reduceMotion ? 1 : 1 - 0.65 * (1 - rise) + 0.16 * (rise - settle)
+    icon.opacity = reduceMotion ? 1 : Float(ease(elapsed / 0.06))
+    icon.setAffineTransform(CGAffineTransform(scaleX: pop, y: pop))
   }
 
   private func updateButtons() {
@@ -724,28 +755,21 @@ final class VoiceBar: NSView {
     CATransaction.commit()
   }
 
-  private func renderMeter(_ layout: Layout, reduceMotion: Bool) {
-    let visibility = max(0, 1 - layout.notice * 3)
-    let live = layout.listening
-    for (i, column) in columns.enumerated() {
-      let offset = CGFloat(i - columns.count / 2)
-      let central = abs(offset) <= 1
-      let pulse = reduceMotion || !central || live == 1
-        ? 1 : BottomPanelStyle.pulse(time: processingTime, offset: offset)
-      let level = meterState.levels[i]
+  private func renderMeter(_ layout: Layout) {
+    // Split the waveform around the mode symbol. Prompts keep one continuous meter.
+    let live = max(0, layout.listening * 3 - 2)
+    let gap = (Metrics.symbolWidth / 2 + 1.5) * layout.symbol
+    for (index, column) in columns.enumerated() {
+      let distance = index - columns.count / 2
+      let offset = CGFloat(distance)
+      let level = meterState.levels[index]
       let opacity = min(1, 0.74 + level - 0.045 * abs(offset))
-      // Retire the outside columns first. The middle three become the processing indicator.
-      let fade = min(1, max(0, live * CGFloat(columns.count / 2 + 1) - abs(offset)))
-      let alpha = central ? live * opacity + (1 - live) * (0.38 + 0.62 * pulse) : opacity * fade
-      column.opacity = Float(visibility * alpha)
-      if column.opacity == 0 { continue }
-      let diameter = Metrics.columnWidth + (central ? (1 - live) * (1.0 + 0.8 * pulse) : 0)
-      let height = diameter + level * 16 * live
-      let spacing = Metrics.step + max(0, 1 - live * 3) * 1.5
-      column.cornerRadius = diameter / 2
-      column.frame = CGRect(
-        x: layout.meterX + offset * spacing - diameter / 2,
-        y: (Metrics.height - height) / 2, width: diameter, height: height)
+      column.opacity = Float(live * opacity * (offset == 0 ? 1 - layout.symbol : 1))
+      guard column.opacity > 0 else { continue }
+      let height = Metrics.columnWidth + level * 16 * live
+      let x = layout.meterX + offset * Metrics.step + CGFloat(distance.signum()) * gap
+      column.frame = CGRect(x: x - Metrics.columnWidth / 2, y: (Metrics.height - height) / 2,
+                            width: Metrics.columnWidth, height: height)
     }
   }
 
@@ -831,23 +855,50 @@ final class VoiceBar: NSView {
     panel.ignoresMouseEvents = false
     panel.alphaValue = 1
     let width: CGFloat = 220
-    let height = CGFloat(38 + options.count * 28)
+    let row = BottomPanelStyle.hitSize
+    let hasCancel = options.last?.0 == "取消"
+    let height = 42 + CGFloat(options.count) * row + (hasCancel ? 8 : 0)
     let frame = NSRect(x: 0, y: 0, width: width, height: height)
     let content = NSView(frame: frame)
+    let surface = CAGradientLayer()
+    surface.colors = BottomPanelStyle.surface.map(\.cgColor)
+    surface.cornerRadius = 16
+    surface.cornerCurve = .continuous
+    surface.borderColor = BottomPanelStyle.border.cgColor
+    surface.borderWidth = BottomPanelStyle.borderWidth
+    content.layer = surface
     content.wantsLayer = true
-    content.layer?.backgroundColor = NSColor.windowBackgroundColor.cgColor
-    content.layer?.cornerRadius = 10
+    content.appearance = NSAppearance(named: .darkAqua)
     let title = NSTextField(labelWithString: "选择要运行的技能")
-    title.font = .systemFont(ofSize: 12, weight: .semibold)
-    title.frame = NSRect(x: 12, y: height - 25, width: width - 24, height: 18)
+    title.font = .systemFont(ofSize: 11.5, weight: .medium)
+    title.textColor = .white.withAlphaComponent(0.62)
+    title.frame = NSRect(x: 14, y: height - 29, width: width - 30, height: 18)
     content.addSubview(title)
+    if hasCancel {
+      let separator = CALayer()
+      separator.backgroundColor = BottomPanelStyle.border.cgColor
+      separator.frame = NSRect(x: 16, y: row + 10, width: width - 32, height: 0.5)
+      surface.addSublayer(separator)
+    }
     for (i, option) in options.enumerated() {
+      let cancel = hasCancel && i == options.count - 1
+      let y = height - 36 - CGFloat(i + 1) * row - (cancel ? 8 : 0)
       let button = ChoiceButton(frame: NSRect(
-        x: 12, y: height - 54 - CGFloat(i * 28), width: width - 24, height: 24))
-      button.controlSize = .small
+        x: 6, y: y, width: width - 12, height: row))
       button.toolTip = option.0
       button.title = option.0
-      button.bezelStyle = .rounded
+      button.isBordered = false
+      button.font = BottomPanelStyle.font
+      button.alignment = .left
+      button.lineBreakMode = .byTruncatingTail
+      let symbol = cancel ? "xmark" : (option.0 == "普通改写" ? "square.and.pencil" : "square.stack")
+      let tint: NSColor = cancel ? .white.withAlphaComponent(0.65) : BottomPanelStyle.mint
+      button.icon = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)?
+        .withSymbolConfiguration(NSImage.SymbolConfiguration(pointSize: 12, weight: .medium)
+          .applying(.init(paletteColors: [tint])))
+      button.contentTintColor = cancel ? .white.withAlphaComponent(0.68) : BottomPanelStyle.foreground
+      button.addTrackingArea(NSTrackingArea(rect: .zero,
+        options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect], owner: button))
       button.performChoice = option.1
       button.target = button
       button.action = #selector(ChoiceButton.choose)
@@ -880,28 +931,28 @@ final class VoiceBar: NSView {
 
   func finish(_ delivery: DraftDelivery) {
     switch delivery {
-    case .inserted: complete()
-    case .pasteRequested: complete("已发送粘贴请求")
-    case .unchanged: showNotice("原文未改动")
-    case .unverifiedSkillPaste: showNotice("未确认写入，可在识别历史查看")
-    case .unverifiedRewriteCopied, .copied: complete("已保留到剪贴板")
-    case .partiallyPasted: showNotice("长稿未完整写入，可在识别历史查看")
-    case .clipboardChanged: showNotice("剪贴板已更改，可在识别历史查看")
-    case .copyFailed: showNotice("未能复制到剪贴板")
+    case .inserted: complete(.inserted)
+    case .pasteRequested: showNotice("已发送粘贴请求", style: .sent)
+    case .unchanged: showNotice("原文未改动", style: .unchanged)
+    case .unverifiedSkillPaste: showNotice("未确认写入，可在识别历史查看", style: .warning)
+    case .unverifiedRewriteCopied, .copied: complete(.clipboard)
+    case .partiallyPasted: showNotice("长稿未完整写入，可在识别历史查看", style: .warning)
+    case .clipboardChanged: showNotice("剪贴板已更改，可在识别历史查看", style: .warning)
+    case .copyFailed: showNotice("未能复制到剪贴板", style: .failure)
     }
   }
 
-  private func complete(_ message: String? = nil) {
+  private func complete(_ result: VoiceBar.Completion) {
     if !panel.isVisible || panel.contentView !== bar { show(.thinking) }
     generation += 1
     let token = generation
     showingNotice = true
     panel.ignoresMouseEvents = true
-    bar.complete(message: message) { [weak self] in
+    bar.complete(result) { [weak self] in
       guard let self, generation == token else { return }
       hide()
     }
-    if let message { announce(message) }
+    if result == .clipboard { announce(result.label) }
   }
 
   private func announce(_ message: String) {
@@ -912,8 +963,8 @@ final class VoiceBar: NSView {
       ])
   }
 
-  func showNotice(_ message: String) {
-    show(.notice(message))
+  func showNotice(_ message: String, style: VoiceNotice = .info) {
+    show(.notice(message, style: style))
     announce(message)
     let token = generation
     DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in
@@ -944,6 +995,22 @@ final class VoiceBar: NSView {
 
 private final class ChoiceButton: NSButton {
   var performChoice: () -> Void = {}
+  var icon: NSImage?
+  private var hovered = false { didSet { needsDisplay = true } }
+  override func mouseEntered(with event: NSEvent) { hovered = true }
+  override func mouseExited(with event: NSEvent) { hovered = false }
+  override func draw(_ dirtyRect: NSRect) {
+    if hovered || isHighlighted {
+      NSColor.white.withAlphaComponent(isHighlighted ? 0.18 : 0.10).setFill()
+      NSBezierPath(roundedRect: bounds, xRadius: 10, yRadius: 10).fill()
+    }
+    if let icon {
+      let rect = NSRect(x: 17 - icon.size.width / 2, y: bounds.midY - icon.size.height / 2,
+                        width: icon.size.width, height: icon.size.height)
+      icon.draw(in: rect, from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
+    }
+    cell?.drawInterior(withFrame: NSRect(x: 32, y: 0, width: bounds.width - 42, height: bounds.height), in: self)
+  }
   override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
   @objc func choose() { performChoice() }
 }

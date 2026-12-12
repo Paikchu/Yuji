@@ -142,8 +142,13 @@ private enum CapturePurpose {
     lexicon.onCorrection = { [weak clipboard] recordID, corrected in
       clipboard?.updateVoiceEntry(recognitionID: recordID, text: corrected)
     }
-    clipboard.onNotice = { [weak self] message in
-      self?.overlay.showNotice(message)
+    clipboard.onNotice = { [weak self] message, notice in
+      let style: VoiceNotice = switch notice {
+      case .copied: .clipboard
+      case .changed: .warning
+      case .failed: .failure
+      }
+      self?.overlay.showNotice(message, style: style)
     }
     clipboard.startMonitoring()
     keys.toggle = { [weak self] action in self?.trigger(action) }
@@ -483,7 +488,7 @@ private enum CapturePurpose {
       DispatchQueue.main.async {
         guard let self, let s, self.active === s else { return }
         self.cancel()
-        self.show(message: error.localizedDescription)
+        self.overlay.showNotice(error.localizedDescription, style: .failure)
       }
     }
     if case .voice = purpose {
@@ -578,7 +583,7 @@ private enum CapturePurpose {
             filePanel.finish(id, error is CancellationError ? .cancelled : .failed(error.localizedDescription))
           }
         } else {
-          show(message: error.localizedDescription)
+          overlay.showNotice(error.localizedDescription, style: .failure)
         }
         scheduleIdle()
       }

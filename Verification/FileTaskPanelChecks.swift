@@ -68,8 +68,11 @@ struct VoiceError: Error {
       try! await Task.sleep(for: .milliseconds(240))
       snapshot("audit")
       panel.update(id, stage: .saving)
+      let workingFrame = hud.frame
       panel.finish(id, .saved(file: "示例 - 处理后.jpg", size: "141 KB"))
-      precondition(hud.ignoresMouseEvents)
+      try! await Task.sleep(for: .milliseconds(320))
+      precondition(hud.ignoresMouseEvents && hud.frame == workingFrame)
+      snapshot("saved")
       let recording = BottomPanelPlacement(visible: visible)
         .frame(size: NSSize(width: 320, height: 70), bottomInset: 18)
       panel.avoidOverlap(with: recording)

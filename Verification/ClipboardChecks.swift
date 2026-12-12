@@ -210,7 +210,11 @@ import Foundation
     }
 
     // Plain-text copy back
-    try check(manager.copyEntry(richEntry, asPlainText: true, showNotice: false), "Plain text copy failed")
+    var copyNotice: (String, ClipboardManager.Notice)?
+    manager.onNotice = { copyNotice = ($0, $1) }
+    try check(manager.copyEntry(richEntry, asPlainText: true), "Plain text copy failed")
+    try check(copyNotice?.0 == "已复制纯文本" && copyNotice?.1 == .copied, "Wrong plain text copy notice")
+    manager.onNotice = nil
     let plainRestored = board.pasteboardItems ?? []
     try check(plainRestored.count == 1, "Plain text copy should have 1 item")
     let plainTypes = plainRestored[0].types.map(\.rawValue)

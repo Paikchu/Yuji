@@ -227,6 +227,15 @@ struct FileProgress {
     if case .finished(.saved(let file, let size)) = phase { return name + "，已另存 " + size + "，" + file }
     return name + "，" + detail
   }
+  var fraction: Double? {
+    if let download { return download.fraction == 1 ? nil : download.fraction }
+    if case .working(let file) = phase { return file.fraction }
+    return nil
+  }
+  var outcome: FileTaskPanel.Outcome? {
+    guard download == nil, case .finished(let result) = phase else { return nil }
+    return result
+  }
   var hasFilename: Bool {
     if download != nil { return false }
     return switch phase {
@@ -246,37 +255,27 @@ private struct FileTaskView: View {
       VStack(alignment: .leading, spacing: 2) {
         HStack(spacing: 6) {
           Text(verbatim: state.title)
-            .font(Font(BottomPanelStyle.font))
+            .font(Font(BottomPanelStyle.font).weight(.semibold))
             .lineLimit(1)
           if let counter = state.counter {
             Text(verbatim: counter)
               .font(.system(size: 11).monospacedDigit())
-              .foregroundStyle(.white.opacity(0.7))
+              .foregroundStyle(.white.opacity(0.64))
               .lineLimit(1).minimumScaleFactor(0.75).layoutPriority(1)
           }
         }
         if !state.detail.isEmpty {
           detail
             .font(.system(size: 11.5))
-            .foregroundStyle(.white.opacity(0.76))
+            .foregroundStyle(.white.opacity(0.74))
         }
       }
       .frame(maxWidth: .infinity, alignment: .leading)
       .padding(.vertical, 9)
-      if let download = state.download {
-        FileProgressRing(fraction: download.fraction == 1 ? nil : download.fraction)
-          .accessibilityLabel(state.title)
-      } else {
-        switch state.phase {
-        case .preparing: FileProgressRing(fraction: nil)
-        case .working(let file): FileProgressRing(fraction: file.fraction)
-        case .finished(.saved), .finished(.batch(_, false)): FileProgressRing(fraction: 1)
-        case .finished: Color.clear.frame(width: 10, height: 1)
-        }
-      }
+      FileProgressRing(fraction: state.fraction, outcome: state.outcome)
+        .accessibilityLabel(state.download == nil ? "文件处理" : state.title)
     }
-    .padding(.leading, 9)
-    .padding(.trailing, 4)
+    .padding(.horizontal, 9)
     .frame(maxWidth: .infinity, minHeight: BottomPanelStyle.fileHeight)
     .foregroundStyle(Color(nsColor: BottomPanelStyle.foreground))
     .modifier(FileSurface(source: state.sourceSize, progress: state.expanded ? 1 : 0))
@@ -297,33 +296,27 @@ private struct FileTaskView: View {
 
   @ViewBuilder private var leadingIcon: some View {
     Group {
-      if state.download != nil && state.cancel == nil {
-        badge("arrow.down", color: BottomPanelStyle.mint)
-      } else if state.cancel != nil {
+      if state.cancel != nil {
         Button { state.cancel?() } label: {
-          Image(systemName: "xmark").font(.system(size: 11, weight: .semibold))
+          Image(systemName: "xmark").font(.system(size: 11, weight: .medium))
         }
         .buttonStyle(FileCancelStyle())
+        .transition(.identity)
         .accessibilityLabel("取消任务").help("取消任务")
-      } else if case .finished(let outcome) = state.phase {
-        switch outcome {
-        case .saved, .batch(_, false): badge("checkmark", color: BottomPanelStyle.mint)
-        case .empty: badge("info", color: BottomPanelStyle.blue)
-        case .failed, .batch(_, true): badge("exclamationmark", color: BottomPanelStyle.amber)
-        case .cancelled: badge("minus", color: .lightGray)
-        }
+      } else {
+        Image(systemName: leadingSymbol)
+          .font(.system(size: 15, weight: .medium))
+          .foregroundStyle(.white.opacity(0.64))
+          .accessibilityHidden(true)
       }
     }
     .frame(width: BottomPanelStyle.hitSize, height: BottomPanelStyle.hitSize)
   }
 
-  private func badge(_ symbol: String, color: NSColor) -> some View {
-    Image(systemName: symbol)
-      .font(.system(size: 12, weight: .bold))
-      .foregroundStyle(Color(nsColor: BottomPanelStyle.ink))
-      .frame(width: BottomPanelStyle.buttonSize, height: BottomPanelStyle.buttonSize)
-      .background(Color(nsColor: color), in: Circle())
-      .accessibilityHidden(true)
+  private var leadingSymbol: String {
+    if state.download != nil { return "arrow.down.to.line" }
+    if case .batch = state.outcome { return "doc.on.doc" }
+    return "doc"
   }
 }
 
@@ -382,32 +375,57 @@ private struct FileCancelStyle: ButtonStyle {
 
 private struct FileProgressRing: View {
   let fraction: Double?
+  let outcome: FileTaskPanel.Outcome?
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
-  private let stroke: CGFloat = 3.5
+  private let stroke: CGFloat = 2.25
+
+  private var result: (symbol: String, color: NSColor, label: String)? {
+    switch outcome {
+    case .saved, .batch(_, false): ("checkmark", BottomPanelStyle.mint, "处理完成")
+    case .batch(_, true): ("exclamationmark", BottomPanelStyle.amber, "部分失败")
+    case .failed: ("exclamationmark", BottomPanelStyle.coral, "处理失败")
+    case .empty: ("info", BottomPanelStyle.blue, "没有结果")
+    case .cancelled: ("minus", .lightGray, "已取消")
+    case nil: nil
+    }
+  }
 
   private var label: String {
+    if let result { return result.label }
     guard let fraction else { return "正在执行" }
-    return fraction < 0.01 ? "<1%" : "\(Int((fraction * 100).rounded()))%"
+    // A download can report 99.9% before it enters verification.
+    return fraction < 0.01 ? "<1%" : "\(min(99, Int((fraction * 100).rounded())))%"
   }
 
   var body: some View {
     ZStack {
       Circle().strokeBorder(.white.opacity(0.15), lineWidth: stroke)
-      if let fraction {
+      if let result {
+        Circle().strokeBorder(Color(nsColor: result.color), lineWidth: stroke)
+          .transition(.identity)
+        Image(systemName: result.symbol)
+          .font(.system(size: 15, weight: .bold))
+          .foregroundStyle(Color(nsColor: result.color))
+          .transition(reduceMotion ? .identity : .asymmetric(
+            insertion: .scale(scale: 0.35).combined(with: .opacity), removal: .identity))
+      } else if let fraction {
         // Reports can arrive every 25 ms. Draw the arc and the number from the same sample.
         arc(fraction).rotationEffect(.degrees(-90))
+          .transition(.identity)
         Text(verbatim: label)
           .font(.system(size: 11, weight: .semibold).monospacedDigit())
+          .transition(.identity)
       } else {
         TimelineView(.animation(minimumInterval: 1 / 30, paused: reduceMotion)) { tick in
           let seconds = tick.date.timeIntervalSinceReferenceDate
           arc(0.28).rotationEffect(.degrees(reduceMotion ? -90 : seconds * 300))
         }
+        .transition(.identity)
       }
     }
-    .frame(width: 44, height: 44)
+    .frame(width: 34, height: 34)
+    .animation(reduceMotion ? nil : .spring(duration: 0.26, bounce: 0.26), value: outcome != nil)
     .accessibilityElement(children: .ignore)
-    .accessibilityLabel("执行进度")
     .accessibilityValue(label)
   }
 
