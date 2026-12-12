@@ -58,9 +58,9 @@ struct PythonScript: Sendable {
     try await checkSyntax(requireProgress: requireProgress)
     if combinesFiles && requirements.verticalStack {
       // Different widths, heights and colors expose first-image-only, stretch and ordering bugs.
-      let samples = try [Self.testPNG(width: 48, color: 0xff0000ff),
-                         Self.testPNG(width: 96, color: 0xff00ff00),
-                         Self.testPNG(width: 72, color: 0xffff0000)]
+      let samples = try [Self.testImage(width: 48, color: 0xff0000ff),
+                         Self.testImage(width: 96, color: 0xff00ff00),
+                         Self.testImage(width: 72, color: 0xffff0000)]
       _ = try await run(on: samples[0], sample: true, requireProgress: requireProgress,
                         additionalCount: 2, load: { index, _ in samples[index + 1] })
       return
@@ -78,7 +78,7 @@ struct PythonScript: Sendable {
       // An explicit fixed size may legitimately be impossible on a large noisy input.
       let dimensions = requirements.keepDimensions || requirements.width != nil || requirements.height != nil
       for width in dimensions || requirements.byteLimit == nil ? [48] : [48, 1800] {
-        try await test(Self.testPNG(width: width), requireProgress: requireProgress)
+        try await test(Self.testImage(width: width), requireProgress: requireProgress)
       }
     } else if requirements.inputFormat == nil || requirements.textInput {
       let fixture: String
@@ -139,14 +139,14 @@ struct PythonScript: Sendable {
   }
 
   // Test both branches of size-sensitive generated code without exposing any personal image.
-  static func testPNG(width: Int, color: UInt32? = nil) throws -> Data {
+  static func testImage(width: Int, color: UInt32? = nil, type: UTType = .png) throws -> Data {
     let height = width * 2 / 3
     let data = NSMutableData()
     guard let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8,
       bytesPerRow: width * 4, space: CGColorSpaceCreateDeviceRGB(),
       bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue),
       let pixels = context.data?.bindMemory(to: UInt32.self, capacity: width * height),
-      let output = CGImageDestinationCreateWithData(data, UTType.png.identifier as CFString, 1, nil)
+      let output = CGImageDestinationCreateWithData(data, type.identifier as CFString, 1, nil)
     else { throw VoiceError("无法准备脚本测试图片") }
     var seed: UInt32 = 42
     for index in 0..<(width * height) {
@@ -163,7 +163,6 @@ struct PythonScript: Sendable {
     _ = try await PythonSandbox.run(code, input: nil, requireProgress: requireProgress, many: combinesFiles)
   }
 
-  // Only fresh drafts go through this pass. Saved skills always run their stored source.
   func repairingDraft() async throws -> PythonScript {
     let fixed = try await PythonSandbox.repair(code)
     return fixed == code ? self : try PythonScript(fixed, instruction: instruction)
@@ -171,18 +170,18 @@ struct PythonScript: Sendable {
 
   func execute(on copy: Data, requireProgress: Bool = false, additionalCount: Int = 0,
     load: (Int, Int) throws -> Data = { _, _ in throw VoiceError("缺少合并文件") },
-    progress: SkillFile.Progress = { _ in }
+    progress: TaskFile.Progress = { _ in }
   ) async throws -> Data {
     try await run(on: copy, requireProgress: requireProgress, additionalCount: additionalCount,
                   load: load, progress: progress).data
   }
 
   func run(on copy: Data, sample: Bool = false, requireProgress: Bool = false, additionalCount: Int = 0,
-    load: (Int, Int) throws -> Data, progress: SkillFile.Progress = { _ in }
+    load: (Int, Int) throws -> Data, progress: TaskFile.Progress = { _ in }
   ) async throws -> AuditedFile {
     let source = try ImageInfo(copy)
     func normalized(_ bytes: Data, _ image: ImageInfo?) throws -> Data {
-      if requirements.textInput && image != nil { throw VoiceError("这个技能需要文字文件，请重新选择") }
+      if requirements.textInput && image != nil { throw VoiceError("这次操作需要文字文件，请重新选择") }
       let flatten = image?.alpha == true && format == .jpg && requirements.whiteBackground
       if let image, flatten || [UTType.heic.identifier, UTType.heif.identifier].contains(image.type) {
         return try image.normalizedPNG(flatten: flatten)
@@ -377,7 +376,7 @@ enum PythonSandbox {
         functions = [node for node in tree.body if isinstance(node, ast.FunctionDef) and node.name in ('process','process_many')]
         if len(functions) != 1 or functions[0].name != entry or len(functions[0].args.args) != 1 or functions[0].args.kwonlyargs:
             sys.exit(71)
-        compiled = compile(tree, '<skill>', 'exec')
+        compiled = compile(tree, '<task>', 'exec')
     except SyntaxError as error:
         fail(82, error)
     except (ValueError, RecursionError):
@@ -421,7 +420,7 @@ enum PythonSandbox {
                 payload.append(chunk)
         else:
             payload = stream.read()
-        namespace = {'__name__': 'yuji_skill'}
+        namespace = {'__name__': 'yuji_task'}
         with contextlib.redirect_stdout(sys.stderr):
             exec(compiled, namespace)
             result = namespace[entry](payload)
@@ -484,7 +483,7 @@ enum PythonSandbox {
 
   static func run(_ code: String, input: Data?, csv: Bool = false, requireProgress: Bool = false, many: Bool = false,
     manager: ScriptPackageManager? = nil,
-    progress: SkillFile.Progress = { _ in }
+    progress: TaskFile.Progress = { _ in }
   ) async throws -> Data {
     var wheels: [ScriptPackage: Data] = [:]
     let candidates = ScriptPackage.allCases.filter { code.contains($0.rawValue) }
@@ -541,7 +540,7 @@ enum PythonSandbox {
 
   private static func invoke(_ code: String, input: Data?, csv: Bool = false, requireProgress: Bool = false,
     many: Bool = false, inspectImports: Bool = false, repairDraft: Bool = false, wheels: [ScriptPackage: Data] = [:],
-    progress: SkillFile.Progress = { _ in }
+    progress: TaskFile.Progress = { _ in }
   ) async throws -> Data {
     try Task.checkCancellation()
     guard FileManager.default.isExecutableFile(atPath: launcher) else {
@@ -665,7 +664,7 @@ enum PythonSandbox {
   }
 }
 
-extension SkillFile {
+extension TaskFile {
   func process(_ script: PythonScript, progress: Progress = { _ in }) async throws -> Result {
     try await export(suffix: script.format.rawValue, progress: progress) {
       try await script.execute(on: $0, progress: progress)

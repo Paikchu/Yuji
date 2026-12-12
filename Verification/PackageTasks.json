@@ -1,0 +1,29 @@
+{
+  "cases": [
+    {
+      "request": "把选中的多张图片按顺序合并成一个 PDF 文件，每张图片一页。",
+      "expected": "file",
+      "expectedFormat": "pdf"
+    },
+    {
+      "request": "把选中的多个 PDF 文档按顺序合并成一个 PDF 文件。",
+      "expected": "file",
+      "expectedFormat": "pdf"
+    },
+    {
+      "request": "提取这份 PDF 中的所有文字，输出 TXT 文件。",
+      "expected": "file",
+      "expectedFormat": "txt"
+    },
+    {
+      "request": "把选中文本文件中的网址生成二维码，导出 PNG。",
+      "expected": "file",
+      "expectedFormat": "png"
+    },
+    {
+      "request": "识别文本文件的字符编码，转换为 UTF-8 编码，输出 TXT。",
+      "expected": "file",
+      "expectedFormat": "txt"
+    }
+  ]
+}

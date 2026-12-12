@@ -9,7 +9,7 @@ enum VoiceMode: String, CaseIterable {
     switch self {
     case .dictate: "听写"
     case .translate: "翻译"
-    case .rewrite: "语音改写"
+    case .rewrite: "语音任务"
     }
   }
 }
@@ -58,7 +58,6 @@ enum ShortcutModifier: UInt16, Codable, CaseIterable {
 
 enum ShortcutAction: Equatable {
   case voice(VoiceMode)
-  case skill(UUID)
   case clipboard
 }
 

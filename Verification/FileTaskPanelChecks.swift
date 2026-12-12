@@ -1,5 +1,5 @@
 // Run in a macOS desktop session. No models, personal files or permissions are required.
-// swiftc Sources/{ImageSkill,BottomPanel,FileTaskPanel}.swift Verification/FileTaskPanelChecks.swift -o /tmp/yuji-panel && /tmp/yuji-panel
+// swiftc Sources/{TaskFile,BottomPanel,FileTaskPanel}.swift Verification/FileTaskPanelChecks.swift -o /tmp/yuji-panel && /tmp/yuji-panel
 import AppKit
 
 struct VoiceError: Error {

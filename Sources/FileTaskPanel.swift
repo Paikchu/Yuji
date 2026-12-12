@@ -108,7 +108,7 @@ import SwiftUI
     state.phase = .working(FileProgress(index: index, total: total))
   }
 
-  func update(_ id: UUID, stage: SkillFile.Stage) {
+  func update(_ id: UUID, stage: TaskFile.Stage) {
     guard running == id, case .working(var current) = state.phase else { return }
     if stage == .auditing {
       // Most checks finish within a frame. Only change the label for a noticeable wait.
@@ -172,7 +172,7 @@ struct FileProgress {
     return min(0.99, (Double(index - 1) + (reported ?? 0)) / Double(total))
   }
 
-  mutating func advance(_ stage: SkillFile.Stage) -> Bool {
+  mutating func advance(_ stage: TaskFile.Stage) -> Bool {
     switch stage {
     case .reported(let fraction) where fraction.isFinite && fraction > (reported ?? 0) && fraction <= 1:
       reported = fraction

@@ -1,0 +1,54 @@
+{
+  "cases": [
+    {
+      "request": "改写成英文",
+      "finderFile": true,
+      "expected": "file"
+    },
+    {
+      "request": "将图片压缩到 150 KB 以下，格式转为 JPG。",
+      "finderFile": true,
+      "expected": "file"
+    },
+    {
+      "request": "把这些照片转成 PNG 文件",
+      "finderFile": true,
+      "expected": "file"
+    },
+    {
+      "request": "把这几个TXT文件合并成一个TXT文件",
+      "finderFile": true,
+      "expected": "file"
+    },
+    {
+      "request": "把每份文本都转成大写，输出 TXT",
+      "finderFile": true,
+      "expected": "file"
+    },
+    {
+      "request": "把名单转换成 CSV 文件",
+      "finderFile": true,
+      "expected": "file"
+    },
+    {
+      "request": "把所有图片压缩到 80KB 以内，保存成 JPG",
+      "finderFile": true,
+      "expected": "file"
+    },
+    {
+      "request": "明天去看电影",
+      "finderFile": true,
+      "expected": "ignore"
+    },
+    {
+      "request": "把这张图压缩到 50 KB，输出 JPG",
+      "expected": "file",
+      "finderFile": true
+    },
+    {
+      "request": "先不要压缩照片",
+      "expected": "ignore",
+      "finderFile": true
+    }
+  ]
+}

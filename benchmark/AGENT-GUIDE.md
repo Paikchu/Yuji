@@ -72,7 +72,7 @@
 # 2. 内置 CLI 自检
 "dist/语记.app/Contents/MacOS/Yuji" --check-pipeline
 "dist/语记.app/Contents/MacOS/Yuji" --check-learning "$(mktemp -d)"
-"dist/语记.app/Contents/MacOS/Yuji" --check-skill-matching Verification/SkillMatching.json
+"dist/语记.app/Contents/MacOS/Yuji" --check-voice-tasks Verification/SpokenFileTasks.json
 
 # 3. 旧更新兼容性与模型下载检查
 swiftc -O -parse-as-library Sources/ModelInventory.swift Verification/LegacyUpdater.swift \

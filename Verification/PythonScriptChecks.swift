@@ -8,7 +8,7 @@ struct VoiceError: LocalizedError {
   var errorDescription: String? { message }
 }
 
-@main struct PythonSkillChecks {
+@main struct PythonScriptChecks {
   static func main() async throws {
     let fm = FileManager.default
     let dir = fm.temporaryDirectory.appendingPathComponent("Yuji-Python-\(UUID())", isDirectory: true)
@@ -17,7 +17,7 @@ struct VoiceError: LocalizedError {
     let input = dir.appendingPathComponent("姓名 #1.txt")
     let bytes = Data("alice\nBob\nalice".utf8)
     try bytes.write(to: input)
-    let file = SkillFile(path: input.path)
+    let file = TaskFile(path: input.path)
     let code = """
       # output: txt
       def process(data):
@@ -25,7 +25,7 @@ struct VoiceError: LocalizedError {
       """
     let script = try PythonScript(code, instruction: "转大写并去重")
     try await script.checkSyntax()
-    var stages: [SkillFile.Stage] = []
+    var stages: [TaskFile.Stage] = []
     let result = try await file.process(script) { stage in stages.append(stage) }
     precondition(stages == [.copying, .processing, .auditing, .saving])
     print("PASS file task progress tracks copy, processing and save")
@@ -94,7 +94,7 @@ struct VoiceError: LocalizedError {
     precondition(unique == "alice,Bob" && stages.suffix(3) == [.reported(1), .auditing, .saving])
     print("PASS yuji_progress import, legacy compatibility, monotonic live reports and fast final report")
 
-    // Deliberately provide the path of a disposable fixture. Actual skills never receive it.
+    // Deliberately provide the path of a disposable fixture. Actual tasks never receive it.
     let marker = dir.appendingPathComponent("escape")
     let isolation = try PythonScript("""
       # output: txt
@@ -150,10 +150,9 @@ struct VoiceError: LocalizedError {
     precondition(filter.format == .json && filter.byteLimit == nil && filter.inputFormat == "csv")
     let rotatedInput = try FileRequirements("把 3000×2000 的图片缩放到 800×600 并导出 JPG")
     precondition(rotatedInput.width == 800 && rotatedInput.height == 600)
-    let saved = try FileRequirements("导出 JPG，小于 150 KB")
-    let conflicting = try FileRequirements("请压缩到 50 KB")
-    precondition(conflicting.conflicts(with: saved))
-    let png = try PythonScript.testPNG(width: 900)
+    let compressed = try FileRequirements("请压缩到 50 KB")
+    precondition(compressed.byteLimit == 50000)
+    let png = try PythonScript.testImage(width: 900)
     let im = CGImageSourceCreateImageAtIndex(CGImageSourceCreateWithData(png as CFData, nil)!, 0, nil)!
     func encode(_ image: CGImage, _ type: UTType) -> Data {
       let bytes = NSMutableData()
@@ -185,7 +184,7 @@ struct VoiceError: LocalizedError {
     let maxWidth = try PythonScript(shrink, instruction: "缩小到宽度不超过 200px，导出 PNG")
     _ = try await maxWidth.execute(on: png)
     let noEnlarge = try PythonScript(shrink, instruction: "长边缩小到 80 像素以内，导出 PNG")
-    let tiny = try PythonScript.testPNG(width: 6)
+    let tiny = try PythonScript.testImage(width: 6)
     do { _ = try await noEnlarge.execute(on: tiny); fatalError("Enlargement accepted") }
     catch let error as FileAuditFailure { precondition(error.reason.contains("放大")) }
     let frozen = try PythonScript(shrink, instruction: "保持原始像素宽高，不允许缩放，输出 PNG")
@@ -233,7 +232,7 @@ struct VoiceError: LocalizedError {
     try fm.createDirectory(at: oldFolder, withIntermediateDirectories: false)
     let src = oldFolder.appendingPathComponent("input.txt")
     try bytes.write(to: src)
-    let moved = try await SkillFile(path: src.path).export(suffix: "txt", progress: { _ in }) { copy in
+    let moved = try await TaskFile(path: src.path).export(suffix: "txt", progress: { _ in }) { copy in
       try fm.moveItem(at: oldFolder, to: newFolder)
       return copy
     }

@@ -43,24 +43,21 @@ struct VoiceError: LocalizedError {
     let dir = fm.temporaryDirectory.appendingPathComponent("YujiRepair-\(UUID())")
     try fm.createDirectory(at: dir, withIntermediateDirectories: false)
     defer { try? fm.removeItem(at: dir) }
-    let files = try [120, 240, 180].enumerated().map { index, width -> SkillFile in
+    let files = try [120, 240, 180].enumerated().map { index, width -> TaskFile in
       let url = dir.appendingPathComponent("image-\(index).png")
       let colors: [UInt32] = [0xff0000ff, 0xff00ff00, 0xffff0000]
-      try PythonScript.testPNG(width: width, color: colors[index]).write(to: url)
-      return SkillFile(path: url.path)
+      try PythonScript.testImage(width: width, color: colors[index]).write(to: url)
+      return TaskFile(path: url.path)
     }
     var attempts = [Int]()
-    let stack = await FileBatch.run(files: files, instruction: request, existing: nil, generate: { _ in bad },
+    let stack = await FileBatch.run(files: files, instruction: request, generate: { _ in bad },
                                     attempt: { n, _ in attempts.append(n) })
     guard let script = stack.program?.code, let url = stack.outputs.first?.url,
       let image = try ImageInfo(Data(contentsOf: url)) else { fatalError(stack.historySummary) }
     precondition(stack.successful && attempts == [1] && stack.repairedDraft && stack.outputs.count == 1)
     precondition(!script.contains("description=") && script.contains("import ImageOps") && script.contains("import io"))
     precondition(image.width == 240 && image.height == 360 && stack.auditChecks["分段画面和顺序"] == 1)
-    let replay = await FileBatch.run(files: files, instruction: request, existing: stack.program,
-                                     generate: { _ in fatalError("Unexpected inference on saved script") })
-    precondition(replay.successful && replay.program?.code == script)
-    print("PASS corrected progress call and missing imports without a second model call, reused the verified script")
+    print("PASS corrected progress call and missing imports without a second model call")
 
     for wrong in [
       bad.replacingOccurrences(of: "width = max(im.width for im in images)", with: "width = images[0].width"),
@@ -116,7 +113,7 @@ struct VoiceError: LocalizedError {
       generate: { _ in single })
     precondition(completed.script.code.contains("from yuji_progress import progress") &&
       completed.script.code.contains("progress(1, 1)"))
-    var events: [SkillFile.Stage] = []
+    var events: [TaskFile.Stage] = []
     let value = try await completed.script.execute(on: input, requireProgress: true, progress: { events.append($0) })
     precondition(value == Data("CONFIDENTIAL-753".utf8) && events == [.reported(1), .auditing])
     let missing = good.replacingOccurrences(of: "from yuji_progress import progress\n", with: "")

@@ -12,7 +12,7 @@ def fail(status, error=None, line=0):
     elif error is not None:
         frame = error.__traceback__
         while frame:
-            if frame.tb_frame.f_code.co_filename == "<skill>":
+            if frame.tb_frame.f_code.co_filename == "<task>":
                 line = frame.tb_lineno
             frame = frame.tb_next
     # Bytes 0..3 are reserved for progress. No traceback, exception text or file data.

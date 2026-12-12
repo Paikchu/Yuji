@@ -9,7 +9,7 @@ test -x "$helper/Contents/MacOS/YujiPython"
 contents="$work/Check.app/Contents"
 mkdir -p "$contents/MacOS" "$contents/Helpers"
 ln -s "$helper" "$contents/Helpers/YujiPython.app"
-sources=(Sources/{ImageSkill,FileRequirements,OfficeDocument,ScriptPackage,ScriptPackageManager,PythonSkill,FileResultAudit,ImageResultAudit,TextResultAudit}.swift)
+sources=(Sources/{TaskFile,FileRequirements,OfficeDocument,ScriptPackage,ScriptPackageManager,PythonScript,FileResultAudit,ImageResultAudit,TextResultAudit}.swift)
 check() {
   local suite=$1
   shift
@@ -17,7 +17,7 @@ check() {
   "$contents/MacOS/$suite"
 }
 
-check PythonSkillChecks "${sources[@]}"
+check PythonScriptChecks "${sources[@]}"
 check FileAutomationChecks "${sources[@]}" Sources/FileAutomation.swift
 check ScriptRepairChecks "${sources[@]}" Sources/FileAutomation.swift
 check ScriptPackageChecks Sources/ScriptPackage.swift

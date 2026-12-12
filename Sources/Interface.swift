@@ -7,14 +7,13 @@ enum SettingsPane: String, CaseIterable, Identifiable {
   case permissions = "使用与权限"
   case models = "模型管理"
   case shortcuts = "快捷键"
-  case skills = "我的技能"
   case packages = "脚本扩展"
   case dictionary = "个人词典"
   case clipboard = "剪贴板历史"
   case history = "识别历史"
 
   static let input: [Self] = [.permissions, .shortcuts]
-  static let voice: [Self] = [.models, .skills, .packages, .dictionary]
+  static let voice: [Self] = [.models, .packages, .dictionary]
   static let historyPanes: [Self] = [.clipboard, .history]
 
   var id: Self { self }
@@ -23,7 +22,6 @@ enum SettingsPane: String, CaseIterable, Identifiable {
     case .permissions: "hand.raised"
     case .models: "arrow.down.circle"
     case .shortcuts: "keyboard"
-    case .skills: "square.stack"
     case .packages: "shippingbox"
     case .dictionary: "text.book.closed"
     case .clipboard: "doc.on.clipboard"
@@ -173,8 +171,6 @@ private struct SettingsView: View {
         .onAppear { owner.modelSettings.reload() }
     case .shortcuts:
       ShortcutSettings(keys: owner.keys)
-    case .skills:
-      SkillSettings(store: owner.keys.skills, keys: owner.keys, writer: owner.writer)
     case .packages:
       ScriptPackageSettings(store: ScriptPackageManager.shared)
     case .dictionary:
@@ -182,7 +178,7 @@ private struct SettingsView: View {
     case .clipboard:
       ClipboardSettingsView(manager: owner.clipboard)
     case .history:
-      HistoryView(store: owner.lexicon, skills: owner.keys.skills)
+      HistoryView(store: owner.lexicon)
     }
   }
 }
@@ -234,13 +230,11 @@ struct HelpView: View {
 
 struct HistoryView: View {
   @ObservedObject var store: Lexicon
-  @ObservedObject var skills: SkillStore
   @State private var rows: [RecognitionEntry] = []
   @State private var pages = [Int64.max]
   @State private var selected: Int64?
   @State private var editing: RecognitionEntry?
   @State private var deleting: RecognitionEntry?
-  @State private var adding: RecognitionEntry?
 
   var body: some View {
     SettingsPage(.history) {
@@ -292,11 +286,6 @@ struct HistoryView: View {
     }
     .onAppear { reload() }.onChange(of: store.historyRevision) { reload() }
     .sheet(item: $editing) { entry in CorrectionView(store: store, entry: entry) }
-    .sheet(item: $adding) { entry in
-      if let task = entry.fileTask, let script = task.reusableScript {
-        AddRecordedSkillSheet(store: skills, task: task, script: script)
-      }
-    }
     .alert(
       "删除这条识别记录？",
       isPresented: Binding(
@@ -309,10 +298,7 @@ struct HistoryView: View {
   }
 
   private func fileDetail(_ entry: RecognitionEntry) -> some View {
-    let existing = entry.fileTask.flatMap { task in
-      task.script.flatMap { skills.savedFileSkill(instruction: task.instruction, script: $0, isPython: task.isPython) }
-    }
-    return VStack(alignment: .leading, spacing: SettingsStyle.sectionGap) {
+    VStack(alignment: .leading, spacing: SettingsStyle.sectionGap) {
       Label(entry.skill ?? "文件任务", systemImage: "doc.badge.gearshape").font(.headline).lineLimit(1)
       ScrollView {
         VStack(alignment: .leading, spacing: SettingsStyle.sectionGap) {
@@ -347,15 +333,7 @@ struct HistoryView: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
       }
-      if let existing {
-        Label("已保存为「\(existing.name)」", systemImage: "checkmark.circle").settingsNote().lineLimit(2)
-      } else if skills.readOnly, let issue = skills.storageNotice {
-        Text(issue).settingsNote()
-      }
       HStack(spacing: SettingsStyle.controlGap) {
-        if existing == nil, entry.fileTask?.reusableScript != nil {
-          Button("添加为技能…") { adding = entry }.disabled(skills.readOnly)
-        }
         if let script = entry.fileTask?.script, !script.isEmpty {
           Button("复制脚本") {
             NSPasteboard.general.clearContents()
@@ -404,41 +382,6 @@ struct HistoryView: View {
     VStack(alignment: .leading, spacing: 5) {
       Text(title).settingsNote()
       Text(value).lineSpacing(3).textSelection(.enabled)
-    }
-  }
-}
-
-private struct AddRecordedSkillSheet: View {
-  @ObservedObject var store: SkillStore
-  let task: RecordedFileTask
-  let script: String
-  @Environment(\.dismiss) private var dismiss
-  @State private var name = ""
-  @State private var error: String?
-
-  var body: some View {
-    SettingsSheet("添加为技能") {
-      TextField("技能名称", text: $name, prompt: Text("输入技能名称"))
-      Text("直接保存本次执行的脚本，之后可在「我的技能」中设置快捷键。").settingsNote()
-      Text(task.instruction).lineLimit(4).textSelection(.enabled)
-      if store.nameInUse(name) {
-        Text("已有同名技能").foregroundStyle(.red)
-      } else if let error {
-        Text(error).foregroundStyle(.red)
-      }
-      HStack {
-        Spacer()
-        Button("取消") { dismiss() }.keyboardShortcut(.cancelAction)
-        Button("添加") {
-          if store.addRecordedSkill(name: name, instruction: task.instruction, script: script, isPython: task.isPython) {
-            dismiss()
-          } else {
-            error = store.storageNotice ?? "未能添加，请检查技能名称和技能库。"
-          }
-        }
-        .keyboardShortcut(.defaultAction)
-        .disabled(store.readOnly || SkillRoute.normalized(name).isEmpty || store.nameInUse(name))
-      }
     }
   }
 }

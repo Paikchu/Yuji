@@ -18,12 +18,10 @@ import IOKit.hidsystem
   @Published private(set) var bindings: ShortcutBindings
   @Published private(set) var editor = Editor.idle
   @Published private(set) var usesFn = false
-  let skills: SkillStore
   var toggle: (ShortcutAction) -> Void = { _ in }
 
   private var routes: [Shortcut: ShortcutAction] = [:]
   private var registeredKeys: Set<CGKeyCode> = []
-  private var skillChanges: AnyCancellable?
   var cancel: () -> Bool = { false }
   var bindingsChanged: () -> Void = {}
 
@@ -40,22 +38,15 @@ import IOKit.hidsystem
 
   init(defaults: UserDefaults = .standard) {
     self.defaults = defaults
-    skills = SkillStore(defaults: defaults)
     bindings =
       defaults.data(forKey: preference).flatMap {
         try? JSONDecoder().decode(ShortcutBindings.self, from: $0)
       } ?? ShortcutBindings()
-    if let clipboard = bindings.clipboard, skills.skills.contains(where: { $0.shortcut == clipboard }) {
-      bindings.clipboard = nil
-    }
-    skillChanges = skills.$skills.sink { [weak self] in self?.register(skills: $0) }
+    register()
   }
 
-  private func register(skills: [VoiceSkill]) {
+  private func register() {
     routes = [:]
-    for skill in skills {
-      if let shortcut = skill.shortcut { routes[shortcut] = .skill(skill.id) }
-    }
     for mode in VoiceMode.allCases {
       if let shortcut = bindings[mode] { routes[shortcut] = .voice(mode) }
     }
@@ -67,16 +58,7 @@ import IOKit.hidsystem
   func title(_ action: ShortcutAction) -> String {
     switch action {
     case .voice(let mode): mode.title
-    case .skill(let id): skills[id]?.name ?? "技能"
     case .clipboard: "剪贴板"
-    }
-  }
-
-  func clearSkillShortcut(_ id: UUID) {
-    endEditing()
-    if var skill = skills[id] {
-      skill.shortcut = nil
-      skills.save(skill)
     }
   }
 
@@ -118,19 +100,9 @@ import IOKit.hidsystem
     save(shortcut, for: mode)
   }
 
-  @discardableResult func restoreDefaults() -> String? {
+  func restoreDefaults() {
     endEditing()
-    let presets = ShortcutBindings()
-    for mode in VoiceMode.allCases {
-      if let key = presets[mode], let skill = skills.skills.first(where: { $0.shortcut == key }) {
-        return skill.name
-      }
-    }
-    if let key = presets.clipboard, let skill = skills.skills.first(where: { $0.shortcut == key }) {
-      return skill.name
-    }
-    update(presets)
-    return nil
+    update(ShortcutBindings())
   }
 
   private func save(_ shortcut: Shortcut, for action: ShortcutAction) {
@@ -139,11 +111,6 @@ import IOKit.hidsystem
       var next = bindings
       next.set(shortcut, for: mode)
       update(next)
-    case .skill(let id):
-      if var skill = skills[id] {
-        skill.shortcut = shortcut
-        skills.save(skill)
-      }
     case .clipboard:
       var next = bindings
       next.clipboard = shortcut
@@ -153,7 +120,7 @@ import IOKit.hidsystem
 
   private func update(_ next: ShortcutBindings) {
     bindings = next
-    register(skills: skills.skills)
+    register()
     defaults.set(try! JSONEncoder().encode(next), forKey: preference)
     bindingsChanged()
   }

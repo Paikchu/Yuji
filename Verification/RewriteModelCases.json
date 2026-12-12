@@ -1,11 +1,8 @@
 {
-  "skills": [],
   "cases": [
     {
       "request": "帮我解决这句话里面的语法错误",
-      "expected": [
-        "rewrite"
-      ],
+      "expected": "rewrite",
       "source": "他昨天已经去过了三次次。",
       "outputContains": [
         "昨天",
@@ -17,9 +14,7 @@
     },
     {
       "request": "帮我修一下这句话的语法",
-      "expected": [
-        "rewrite"
-      ],
+      "expected": "rewrite",
       "source": "这个方案可以能够上线。",
       "outputContains": [
         "方案",
@@ -33,9 +28,7 @@
     },
     {
       "request": "请把这段里的语病改掉",
-      "expected": [
-        "rewrite"
-      ],
+      "expected": "rewrite",
       "source": "因为路上下雨，所以因此迟到了。",
       "outputContains": [
         "下雨",
@@ -47,9 +40,7 @@
     },
     {
       "request": "改正这个错别字",
-      "expected": [
-        "rewrite"
-      ],
+      "expected": "rewrite",
       "source": "今天要核对帐单上的收货地扯。",
       "outputContains": [
         "地址"
@@ -60,9 +51,7 @@
     },
     {
       "request": "Correct the grammar in this sentence.",
-      "expected": [
-        "rewrite"
-      ],
+      "expected": "rewrite",
       "source": "She go to work every day.",
       "outputContains": [
         "She goes",
@@ -74,9 +63,7 @@
     },
     {
       "request": "Fix the grammar and keep the number.",
-      "expected": [
-        "rewrite"
-      ],
+      "expected": "rewrite",
       "source": "The API return 12 errors yesterday.",
       "outputContains": [
         "API",
@@ -89,9 +76,7 @@
     },
     {
       "request": "修正语病，保留否定",
-      "expected": [
-        "rewrite"
-      ],
+      "expected": "rewrite",
       "source": "我们不会不必要地去重新再部署这个版本。",
       "outputContains": [
         "不会",
@@ -103,9 +88,7 @@
     },
     {
       "request": "帮我精简一下，保留金额",
-      "expected": [
-        "rewrite"
-      ],
+      "expected": "rewrite",
       "source": "一共累计总共产生了 390 元成本。",
       "outputContains": [
         "390",
@@ -117,9 +100,7 @@
     },
     {
       "request": "删掉第二句",
-      "expected": [
-        "rewrite"
-      ],
+      "expected": "rewrite",
       "source": "接口已经上线。预算还没确认。下周安排回访。",
       "outputContains": [
         "接口已经上线",
@@ -131,9 +112,7 @@
     },
     {
       "request": "把截止日期改到周五",
-      "expected": [
-        "rewrite"
-      ],
+      "expected": "rewrite",
       "source": "截止日期是周三。演练还是周四。",
       "outputContains": [
         "周五",
@@ -145,9 +124,7 @@
     },
     {
       "request": "把标题改成项目周报",
-      "expected": [
-        "rewrite"
-      ],
+      "expected": "rewrite",
       "source": "总结\n\n本周已完成订单接口。",
       "outputContains": [
         "项目周报",
@@ -159,9 +136,7 @@
     },
     {
       "request": "把甲方换成乙方",
-      "expected": [
-        "rewrite"
-      ],
+      "expected": "rewrite",
       "source": "甲方应在当天确认收货。",
       "outputContains": [
         "乙方",
@@ -173,9 +148,7 @@
     },
     {
       "request": "加上一个标题",
-      "expected": [
-        "rewrite"
-      ],
+      "expected": "rewrite",
       "source": "本周完成 SQLite 索引升级，尚未部署。",
       "outputContains": [
         "SQLite",
@@ -185,9 +158,7 @@
     },
     {
       "request": "翻译成英文，保留 API 和 3",
-      "expected": [
-        "rewrite"
-      ],
+      "expected": "rewrite",
       "source": "API 已经重试了 3 次。",
       "outputContains": [
         "API",
@@ -199,9 +170,7 @@
     },
     {
       "request": "Translate this into Simplified Chinese.",
-      "expected": [
-        "rewrite"
-      ],
+      "expected": "rewrite",
       "source": "Do not send the draft.",
       "outputContains": [
         "不要",
@@ -213,9 +182,7 @@
     },
     {
       "request": "把这封邮件写得更礼貌",
-      "expected": [
-        "rewrite"
-      ],
+      "expected": "rewrite",
       "source": "现在给我报价单。",
       "outputContains": [
         "报价单"
@@ -231,9 +198,7 @@
     },
     {
       "request": "先谢谢对方，再礼貌拒绝",
-      "expected": [
-        "rewrite"
-      ],
+      "expected": "rewrite",
       "source": "我不能参加周五的会议。",
       "outputContains": [
         "谢",
@@ -251,9 +216,7 @@
     },
     {
       "request": "把错别字改好，保持换行",
-      "expected": [
-        "rewrite"
-      ],
+      "expected": "rewrite",
       "source": "应用在等侍同步。\n请不要退出。",
       "outputContains": [
         "等待",
@@ -266,9 +229,7 @@
     },
     {
       "request": "Correct the grammar without changing the code identifier.",
-      "expected": [
-        "rewrite"
-      ],
+      "expected": "rewrite",
       "source": "The function parseResult return a value.",
       "outputContains": [
         "parseResult",
@@ -280,9 +241,7 @@
     },
     {
       "request": "什么是语法错误？",
-      "expected": [
-        "rewrite"
-      ],
+      "expected": "rewrite",
       "source": "请在周五之前回复。",
       "outputContains": [
         "请在周五之前回复。"

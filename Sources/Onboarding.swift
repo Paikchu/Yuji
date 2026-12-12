@@ -258,7 +258,7 @@ struct OnboardingView: View {
         ShortcutNote(keys: keys.bindings.dictate.keyTitles, title: "听写")
         ShortcutNote(keys: keys.bindings.translate.keyTitles, title: "翻译")
         if let rewrite = keys.bindings.rewrite {
-          ShortcutNote(keys: rewrite.keyTitles, title: "改写")
+          ShortcutNote(keys: rewrite.keyTitles, title: "语音任务")
         }
       }
     }

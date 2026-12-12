@@ -19,14 +19,7 @@ struct RecordedFileTask: Codable, Equatable {
   let script: String?
   let isPython: Bool
   let summary: String
-  let canSave: Bool
-  var audit: String? = nil
-
-  var reusableScript: String? {
-    guard canSave, let script, !script.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
-      !instruction.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
-    return script
-  }
+  let audit: String?
 }
 
 struct RecognitionEntry: Identifiable {
@@ -158,11 +151,11 @@ final class Lexicon: ObservableObject {
     }
   }
   private func execute(_ sql: String, _ values: [String] = []) throws { try query(sql, values) }
-  func record(raw: String, mode: VoiceMode, app: String, skill: String = "") -> Int64? {
+  func record(raw: String, mode: VoiceMode, app: String) -> Int64? {
     do {
       try execute(
-        "INSERT INTO recognition(created,app,mode,raw,skill) VALUES(?,?,?,?,NULLIF(?,''))",
-        [String(Date().timeIntervalSince1970), app, mode.rawValue, raw, skill])
+        "INSERT INTO recognition(created,app,mode,raw) VALUES(?,?,?,?)",
+        [String(Date().timeIntervalSince1970), app, mode.rawValue, raw])
       let id = sqlite3_last_insert_rowid(db)
       historyRevision += 1
       return id
@@ -171,20 +164,17 @@ final class Lexicon: ObservableObject {
       return nil
     }
   }
-  // One history row per batch. Store the executed program and its outcome, never the file payload.
-  func recordFileTask(
-    request: String, instruction: String, skill: String?, script: String?,
-    isPython: Bool, summary: String, canSave: Bool, audit: String? = nil
-  ) {
+  // Older rows may include a script. New tasks keep only the request and result details.
+  func recordFileTask(request: String, summary: String, audit: String? = nil) {
     do {
-      let task = RecordedFileTask(instruction: instruction, script: script, isPython: isPython,
-        summary: summary, canSave: canSave, audit: audit)
+      let task = RecordedFileTask(instruction: request, script: nil, isPython: true,
+        summary: summary, audit: audit)
       let json = String(decoding: try JSONEncoder().encode(task), as: UTF8.self)
       try execute(
         """
-        INSERT INTO recognition(created,app,mode,raw,skill,fileTask)
-        VALUES(?, 'com.apple.finder', 'file', ?, NULLIF(?,''), ?)
-        """, [String(Date().timeIntervalSince1970), request, skill ?? "", json])
+        INSERT INTO recognition(created,app,mode,raw,fileTask)
+        VALUES(?, 'com.apple.finder', 'file', ?, ?)
+        """, [String(Date().timeIntervalSince1970), request, json])
       historyRevision += 1
     } catch { storageError = error.localizedDescription }
   }

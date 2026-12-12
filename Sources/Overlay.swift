@@ -2,11 +2,10 @@ import AppKit
 import QuartzCore
 
 enum BarPhase {
-  case listening(VoiceMode, prompt: String? = nil, hint: String? = nil)
+  case listening(VoiceMode, prompt: String? = nil)
   case thinking
   case rewriting
   case fileCommand(String)
-  case processing(String)
   case notice(String, style: VoiceNotice = .info)
 }
 
@@ -98,7 +97,7 @@ private extension VoiceMode {
 }
 
 private struct BarContent: Equatable {
-  enum Kind { case listening, fileCommand, progress, working, notice }
+  enum Kind { case listening, fileCommand, progress, notice }
   let kind: Kind
   let mode: VoiceMode
   let title: String
@@ -107,16 +106,16 @@ private struct BarContent: Equatable {
 
   init(_ phase: BarPhase, previous: BarContent?) {
     switch phase {
-    case .listening(let mode, let prompt, let hint):
+    case .listening(let mode, let prompt):
       kind = .listening
       self.mode = mode
       showsSymbol = prompt == nil
-      title = prompt ?? (mode.title + (hint.map { "，" + $0 } ?? ""))
+      title = prompt ?? mode.title
     case .thinking:
       kind = .progress
       showsSymbol = false
       mode = previous?.mode ?? .dictate
-      title = mode == .translate ? "翻译中" : (mode == .rewrite ? "改写中" : "整理中")
+      title = mode == .translate ? "翻译中" : (mode == .rewrite ? "生成中" : "整理中")
     case .rewriting:
       kind = .progress
       showsSymbol = false
@@ -127,11 +126,6 @@ private struct BarContent: Equatable {
       mode = .rewrite
       showsSymbol = false
       title = label
-    case .processing(let message):
-      kind = .working
-      showsSymbol = false
-      mode = previous?.mode ?? .dictate
-      title = message
     case .notice(let message, let style):
       kind = .notice
       noticeStyle = style
@@ -243,9 +237,6 @@ final class VoiceBar: NSView {
       case .listening, .fileCommand:
         titleX = Metrics.height + 3
         trailing = titleX + 8 + Metrics.meterWidth
-      case .working:
-        titleX = 12
-        trailing = 12 + 8 + 14
       case .notice:
         titleX = 30
         trailing = 12
@@ -526,7 +517,12 @@ final class VoiceBar: NSView {
 
     let compact = next.kind == .listening || next.kind == .fileCommand
     let maxWidth = compact ? min(BottomPanelStyle.fileWidth, bounds.width - 24) : bounds.width - 24
-    let layout = Layout(content: next, maxWidth: maxWidth)
+    var layout = Layout(content: next, maxWidth: maxWidth)
+    if next.kind == .fileCommand, previous?.kind == .listening, let recording = endLayout {
+      // Keep the cancel target in place when the spoken prompt gives way to the file name.
+      layout.width = recording.width
+      layout.titleWidth = recording.titleWidth
+    }
     let changed = previous != nil && previous != next
     if changed || previous == nil || !animated {
       startLayout = changed ? currentLayout : layout
@@ -571,7 +567,7 @@ final class VoiceBar: NSView {
   }
 
   func reach(_ stage: VoiceStage) {
-    guard activeRunning, content?.kind == .progress || content?.kind == .working, completion == nil else { return }
+    guard activeRunning, content?.kind == .progress, completion == nil else { return }
     journey.reach(stage)
     switch stage {
     case .recognizing(let done, let total):
@@ -638,7 +634,7 @@ final class VoiceBar: NSView {
       clipboardIcon.opacity = 0
     }
     if !settled || layout.listening > 0 { renderMeter(layout) }
-    if content?.kind == .working || content?.kind == .fileCommand {
+    if content?.kind == .fileCommand {
       let angle = reduceMotion ? 0 : -processingTime * 5
       activityArc.setAffineTransform(CGAffineTransform(rotationAngle: angle))
     }
@@ -664,8 +660,7 @@ final class VoiceBar: NSView {
     }
     // Keep the filename and cancel control still while recognition starts.
     let fileCommand = content?.kind == .fileCommand
-    let busy = fileCommand || content?.kind == .working
-    let activityOpacity = busy ? Float(max(0, 1 - 1.5 * layout.listening - layout.ring)) : 0
+    let activityOpacity = fileCommand ? Float(max(0, 1 - 1.5 * layout.listening - layout.ring)) : 0
     for shape in [activityArc, activityTrack] {
       shape.position = CGPoint(x: width - 16, y: y)
       shape.opacity = activityOpacity
@@ -836,80 +831,15 @@ final class VoiceBar: NSView {
   }
 
   private func restoreBar() {
-    if panel.contentView !== bar { panel.contentView = bar }
     guard let placement else { return }
     let frame = placement.frame(size: VoiceBar.panelSize, bottomInset: BottomPanelPlacement.gap)
     panel.setFrame(frame, display: false)
   }
 
   var fileHandoff: VoiceHandoff? {
-    guard panel.isVisible, panel.contentView === bar, !showingNotice,
+    guard panel.isVisible, !showingNotice,
       !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else { return nil }
     return VoiceHandoff(window: panel, size: bar.visibleSize)
-  }
-
-  func choose(_ options: [(String, () -> Void)], on screen: NSScreen? = nil) {
-    generation += 1
-    bar.setActive(false)
-    if screen != nil || placement == nil { placement = BottomPanelPlacement(screen: screen) }
-    panel.ignoresMouseEvents = false
-    panel.alphaValue = 1
-    let width: CGFloat = 220
-    let row = BottomPanelStyle.hitSize
-    let hasCancel = options.last?.0 == "取消"
-    let height = 42 + CGFloat(options.count) * row + (hasCancel ? 8 : 0)
-    let frame = NSRect(x: 0, y: 0, width: width, height: height)
-    let content = NSView(frame: frame)
-    let surface = CAGradientLayer()
-    surface.colors = BottomPanelStyle.surface.map(\.cgColor)
-    surface.cornerRadius = 16
-    surface.cornerCurve = .continuous
-    surface.borderColor = BottomPanelStyle.border.cgColor
-    surface.borderWidth = BottomPanelStyle.borderWidth
-    content.layer = surface
-    content.wantsLayer = true
-    content.appearance = NSAppearance(named: .darkAqua)
-    let title = NSTextField(labelWithString: "选择要运行的技能")
-    title.font = .systemFont(ofSize: 11.5, weight: .medium)
-    title.textColor = .white.withAlphaComponent(0.62)
-    title.frame = NSRect(x: 14, y: height - 29, width: width - 30, height: 18)
-    content.addSubview(title)
-    if hasCancel {
-      let separator = CALayer()
-      separator.backgroundColor = BottomPanelStyle.border.cgColor
-      separator.frame = NSRect(x: 16, y: row + 10, width: width - 32, height: 0.5)
-      surface.addSublayer(separator)
-    }
-    for (i, option) in options.enumerated() {
-      let cancel = hasCancel && i == options.count - 1
-      let y = height - 36 - CGFloat(i + 1) * row - (cancel ? 8 : 0)
-      let button = ChoiceButton(frame: NSRect(
-        x: 6, y: y, width: width - 12, height: row))
-      button.toolTip = option.0
-      button.title = option.0
-      button.isBordered = false
-      button.font = BottomPanelStyle.font
-      button.alignment = .left
-      button.lineBreakMode = .byTruncatingTail
-      let symbol = cancel ? "xmark" : (option.0 == "普通改写" ? "square.and.pencil" : "square.stack")
-      let tint: NSColor = cancel ? .white.withAlphaComponent(0.65) : BottomPanelStyle.mint
-      button.icon = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)?
-        .withSymbolConfiguration(NSImage.SymbolConfiguration(pointSize: 12, weight: .medium)
-          .applying(.init(paletteColors: [tint])))
-      button.contentTintColor = cancel ? .white.withAlphaComponent(0.68) : BottomPanelStyle.foreground
-      button.addTrackingArea(NSTrackingArea(rect: .zero,
-        options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect], owner: button))
-      button.performChoice = option.1
-      button.target = button
-      button.action = #selector(ChoiceButton.choose)
-      content.addSubview(button)
-    }
-    panel.contentView = content
-    if let placement {
-      panel.setFrame(placement.frame(size: frame.size), display: true)
-      willShow?(panel.frame)
-    }
-    if !panel.isVisible { panel.orderFrontRegardless() }
   }
 
   func show(_ p: BarPhase, on screen: NSScreen? = nil) {
@@ -934,7 +864,7 @@ final class VoiceBar: NSView {
     case .inserted: complete(.inserted)
     case .pasteRequested: showNotice("已发送粘贴请求", style: .sent)
     case .unchanged: showNotice("原文未改动", style: .unchanged)
-    case .unverifiedSkillPaste: showNotice("未确认写入，可在识别历史查看", style: .warning)
+    case .unverifiedCompositionPaste: showNotice("未确认写入，可在识别历史查看", style: .warning)
     case .unverifiedRewriteCopied, .copied: complete(.clipboard)
     case .partiallyPasted: showNotice("长稿未完整写入，可在识别历史查看", style: .warning)
     case .clipboardChanged: showNotice("剪贴板已更改，可在识别历史查看", style: .warning)
@@ -943,7 +873,7 @@ final class VoiceBar: NSView {
   }
 
   private func complete(_ result: VoiceBar.Completion) {
-    if !panel.isVisible || panel.contentView !== bar { show(.thinking) }
+    if !panel.isVisible { show(.thinking) }
     generation += 1
     let token = generation
     showingNotice = true
@@ -991,26 +921,4 @@ final class VoiceBar: NSView {
       }
     }
   }
-}
-
-private final class ChoiceButton: NSButton {
-  var performChoice: () -> Void = {}
-  var icon: NSImage?
-  private var hovered = false { didSet { needsDisplay = true } }
-  override func mouseEntered(with event: NSEvent) { hovered = true }
-  override func mouseExited(with event: NSEvent) { hovered = false }
-  override func draw(_ dirtyRect: NSRect) {
-    if hovered || isHighlighted {
-      NSColor.white.withAlphaComponent(isHighlighted ? 0.18 : 0.10).setFill()
-      NSBezierPath(roundedRect: bounds, xRadius: 10, yRadius: 10).fill()
-    }
-    if let icon {
-      let rect = NSRect(x: 17 - icon.size.width / 2, y: bounds.midY - icon.size.height / 2,
-                        width: icon.size.width, height: icon.size.height)
-      icon.draw(in: rect, from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
-    }
-    cell?.drawInterior(withFrame: NSRect(x: 32, y: 0, width: bounds.width - 42, height: bounds.height), in: self)
-  }
-  override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
-  @objc func choose() { performChoice() }
 }

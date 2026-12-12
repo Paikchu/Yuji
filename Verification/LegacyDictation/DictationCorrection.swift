@@ -1,6 +1,5 @@
 import Foundation
 
-// Used only to distinguish quoted skill names from commands.
 enum DictationCorrection {
   // A quotation, hypothetical, or reported example may deliberately retain the withdrawn wording.
   private static let literalContext = try! NSRegularExpression(pattern: #"(?i)[“”‘’「」『』\"《》`]|(?<![\p{L}\p{N}])'|'(?![\p{L}\p{N}])|如果|假如|假设|要是|举例|比如|例如|原话|照抄|从前|以前|历史记录|原本|原定|上次说|[他她你]说|\b(?:if|suppose|said|quote|example)\b"#)

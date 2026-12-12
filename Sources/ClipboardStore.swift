@@ -53,7 +53,7 @@ struct ClipboardEntry: Identifiable, Equatable {
       } else {
         switch voiceMode {
         case "translate": label = "翻译"
-        case "rewrite": label = "语音改写"
+        case "rewrite": label = "语音任务"
         default: label = "听写"
         }
       }
@@ -384,7 +384,6 @@ struct ClipboardPayloadItem: Equatable {
   func saveVoiceEntry(
     text: String,
     mode: VoiceMode,
-    skill: String?,
     targetAppBundleID: String,
     targetAppName: String,
     recognitionID: Int64?
@@ -398,14 +397,13 @@ struct ClipboardPayloadItem: Equatable {
     let items = [[rep]]
     let hash = computeContentHash(originKind: .voice, items: items)
     let nowTs = Date().timeIntervalSince1970
-    let skillName = (skill?.isEmpty == false) ? skill : nil
-    let formatLabel = skillName.map { "技能 · \($0)" } ?? "语音\(mode.title)"
+    let formatLabel = mode == .rewrite ? mode.title : "语音\(mode.title)"
     let formatTags = [formatLabel, "纯文本"]
     let previewTitle = ClipboardPlatformDetector.makePreviewTitle(from: text, fallback: formatLabel)
 
     do {
       if let existing = try findExistingVoiceEntry(
-        hash: hash, mode: mode.rawValue, skill: skillName)
+        hash: hash, mode: mode.rawValue)
       {
         try execute(
           """
@@ -431,11 +429,11 @@ struct ClipboardPayloadItem: Equatable {
             source_bundle_id, source_app_name, platform_id, platform_name, source_url, window_title,
             target_app_name, content_kind, format_label, format_tags, plain_text, preview_title,
             item_count, representation_count, total_bytes, content_hash, thumbnail_blob
-          ) VALUES(?,?,0,'voice',?,?,?,'local.yuji.voice','语记','yuji','语记',NULL,NULL,?, 'text', ?,?,?,?, 1, 1, ?, ?, NULL)
+          ) VALUES(?,?,0,'voice',?,NULL,?,'local.yuji.voice','语记','yuji','语记',NULL,NULL,?, 'text', ?,?,?,?, 1, 1, ?, ?, NULL)
           """,
           [
             .double(nowTs), .double(nowTs),
-            .text(mode.rawValue), .optionalText(skillName), .optionalInt64(recognitionID),
+            .text(mode.rawValue), .optionalInt64(recognitionID),
             .optionalText(targetAppName.isEmpty ? nil : targetAppName),
             .text(formatLabel), .text(encodeTags(formatTags)),
             .text(text), .text(previewTitle),
@@ -839,7 +837,7 @@ struct ClipboardPayloadItem: Equatable {
     return found
   }
 
-  private func findExistingVoiceEntry(hash: String, mode: String, skill: String?) throws -> ClipboardEntry? {
+  private func findExistingVoiceEntry(hash: String, mode: String) throws -> ClipboardEntry? {
     var found: ClipboardEntry?
     try query(
       """
@@ -849,10 +847,10 @@ struct ClipboardPayloadItem: Equatable {
              item_count, representation_count, total_bytes, content_hash, thumbnail_blob
       FROM clipboard_entries
       WHERE content_hash = ? AND origin_kind = 'voice'
-        AND COALESCE(voice_mode, '') = ? AND COALESCE(voice_skill, '') = ?
+        AND COALESCE(voice_mode, '') = ? AND COALESCE(voice_skill, '') = ''
       ORDER BY id DESC LIMIT 1
       """,
-      [.text(hash), .text(mode), .text(skill ?? "")]
+      [.text(hash), .text(mode)]
     ) { stmt in
       found = Self.decodeEntry(stmt)
     }

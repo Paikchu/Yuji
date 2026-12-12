@@ -6,6 +6,11 @@ import IOKit.hidsystem
     let suite = "local.yuji.shortcuts.check." + UUID().uuidString
     let defaults = UserDefaults(suiteName: suite)!
     defer { defaults.removePersistentDomain(forName: suite) }
+    let legacy = Data("""
+      {"skills":[{"id":"ABEA623C-935F-483C-9113-45B2B0CA724A","name":"周报","instruction":"写周报",
+      "shortcut":{"modifiers":[58],"key":13}}],"drafts":[]}
+      """.utf8)
+    defaults.set(legacy, forKey: "voiceSkills.v2")
     let keys = Hotkeys(defaults: defaults)
     var actions: [ShortcutAction] = []
     keys.toggle = { actions.append($0) }
@@ -197,42 +202,11 @@ import IOKit.hidsystem
     tap(0, false)
     expect([])
     defaults.removeObject(forKey: "voiceShortcuts")
-    let skill = VoiceSkill(name: "项目周报", instruction: "按三段整理进展。")
-    let other = VoiceSkill(name: "待办清单", instruction: "提取待办事项。")
-    keys.skills.save(skill)
-    keys.skills.save(other)
-    keys.record(.skill(skill.id))
-    mod(.fn, true)
-    tap(49, true)
-    mod(.fn, false)
-    precondition(keys.editor == .conflict(.skill(skill.id), with: .voice(.rewrite)))
-    keys.record(.skill(skill.id))
-    mod(.leftOption, true)
-    tap(13, true)
-    mod(.leftOption, false)
-    let assigned = Shortcut(modifiers: [.leftOption], key: 13)
-    precondition(Hotkeys(defaults: defaults).skills[skill.id]?.shortcut == assigned)
-    keys.record(.skill(other.id))
-    mod(.leftOption, true)
-    tap(13, true)
-    mod(.leftOption, false)
-    precondition(keys.editor == .conflict(.skill(other.id), with: .skill(skill.id)))
-    keys.record(.voice(.translate))
-    mod(.leftOption, true)
-    tap(13, true)
-    mod(.leftOption, false)
-    precondition(keys.editor == .conflict(.voice(.translate), with: .skill(skill.id)))
-    mod(.leftOption, true)
-    tap(13, true)
-    mod(.leftOption, false)
-    expect([.skill(skill.id)])
-    keys.clearSkillShortcut(skill.id)
     mod(.leftOption, true)
     tap(13, false)
     mod(.leftOption, false)
     expect([])
-    keys.skills.delete(skill.id)
-    precondition(Hotkeys(defaults: defaults).skills[skill.id] == nil)
+    precondition(defaults.data(forKey: "voiceSkills.v2") == legacy)
     print(
       "Passed shortcut activation, event forwarding, recording, conflict, confirmation and persistence checks"
     )

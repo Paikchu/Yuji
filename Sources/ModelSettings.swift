@@ -73,7 +73,11 @@ import SwiftUI
     guard let preset = defaultModels.first(where: { $0.id == model.id }) else { return model }
     var merged = model
     if merged.category == nil { merged.category = preset.category }
-    if merged.summary == nil { merged.summary = preset.summary }
+    // Refresh the old built-in wording for display while preserving custom catalog descriptions.
+    if let summary = preset.summary,
+      merged.summary == nil || merged.summary == summary.replacingOccurrences(of: "任务", with: "技能") {
+      merged.summary = summary
+    }
     if merged.downloadBytes == nil { merged.downloadBytes = preset.downloadBytes }
     if merged.recommendedMemoryGB == nil { merged.recommendedMemoryGB = preset.recommendedMemoryGB }
     if merged.tags == nil { merged.tags = preset.tags }

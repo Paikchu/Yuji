@@ -2,11 +2,10 @@ import SwiftUI
 
 struct ShortcutSettings: View {
   @ObservedObject var keys: Hotkeys
-  @State private var restoreConflict: String?
 
   var body: some View {
     SettingsPage(.shortcuts) {
-      Button("恢复默认") { restoreConflict = keys.restoreDefaults() }
+      Button("恢复默认") { keys.restoreDefaults() }
     } content: {
       SettingsForm {
         SettingsGroup {
@@ -16,10 +15,7 @@ struct ShortcutSettings: View {
           }
           ShortcutRow(keys: keys, action: .clipboard, shortcut: keys.bindings.clipboard)
         }
-        if let restoreConflict {
-          Text("请先移除「\(restoreConflict)」占用的快捷键。")
-            .font(SettingsStyle.note).foregroundStyle(.red)
-        }
+        Text("选中文字或 Finder 中的文件，按「语音任务」快捷键说出要求。没有选区时，直接说要写什么。").settingsNote()
         if keys.usesFn {
           FnKeyHint(
             message: "如果按 Fn 会触发系统听写或表情面板，请将地球仪键或 Fn 键设为「不执行任何操作」。",
@@ -63,20 +59,14 @@ struct ShortcutRow: View {
   private var title: String {
     switch action {
     case .voice(let mode): mode.title
-    case .skill: "快捷键"
     case .clipboard: "剪贴板历史"
     }
-  }
-
-  private var labelWidth: CGFloat {
-    if case .skill = action { return 58 }
-    return 148
   }
 
   var body: some View {
     VStack(alignment: .leading, spacing: SettingsStyle.controlGap) {
       HStack(spacing: SettingsStyle.controlGap) {
-        Text(title).frame(width: labelWidth, alignment: .leading)
+        Text(title).frame(width: 148, alignment: .leading)
         if keys.editor == .recording(action) {
           Text("按下并松开快捷键").foregroundStyle(.secondary)
           Spacer()
@@ -84,9 +74,7 @@ struct ShortcutRow: View {
         } else {
           ShortcutValue(shortcut: shortcut)
           Spacer()
-          if case .skill(let id) = action, shortcut != nil {
-            Button("移除") { keys.clearSkillShortcut(id) }
-          } else if case .clipboard = action, shortcut != nil {
+          if case .clipboard = action, shortcut != nil {
             Button("移除") { keys.clearClipboardShortcut() }
           }
           Button(shortcut == nil ? "设置" : "更改") { keys.record(action) }

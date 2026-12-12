@@ -33,23 +33,6 @@ enum FileResultAudit {
     return checks
   }
 
-  static func legacyImage(_ script: ImageScript, instruction: String, copy: Data,
-    progress: SkillFile.Progress
-  ) async throws -> AuditedFile {
-    let data = try script.execute(on: copy)
-    await progress(.auditing)
-    try Task.checkCancellation()
-    let requirements = try FileRequirements(instruction)
-    try requirements.verifyFormat(.jpg)
-    var checks = try image(data, type: .jpeg, instruction: instruction, requirements: requirements,
-      source: ImageInfo(copy), inputBytes: copy.count)
-    if let limit = requirements.byteLimit {
-      guard data.count < limit else { throw FileAuditFailure("图片超过大小限制") }
-      checks.append("文件大小上限")
-    }
-    return AuditedFile(data: data, checks: checks)
-  }
-
   static func text(_ data: Data, format: PythonScript.Format, instruction: String?,
     inputs: [Data.SubSequence]
   ) async throws -> [String] {

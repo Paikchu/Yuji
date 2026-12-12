@@ -50,10 +50,10 @@ if arguments.count == 2, ["--evaluate", "--evaluate-drafts"].contains(arguments[
   }
   dispatchMain()
 }
-if arguments.first == "--check-skill-matching", arguments.count == 2 {
+if arguments.first == "--check-voice-tasks", arguments.count == 2 {
   Task {
     do {
-      try await SkillMatchingCheck.run(arguments[1])
+      try await VoiceTaskCheck.run(arguments[1])
       exit(0)
     } catch {
       fputs(error.localizedDescription + "\n", stderr)

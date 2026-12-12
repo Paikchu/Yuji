@@ -238,7 +238,7 @@ enum DraftDelivery {
   case inserted(EditTarget)
   case pasteRequested
   case unverifiedRewriteCopied
-  case unverifiedSkillPaste
+  case unverifiedCompositionPaste
   case unchanged
   case partiallyPasted
   case copied
@@ -275,26 +275,25 @@ enum DraftDelivery {
       text, to: selection.target, replacing: selection, clipboard: .general)
   }
 
-  @MainActor static func deliverSkill(
-    _ text: String, to caret: EditTarget?, replacing selection: RewriteSelection?, clipboardVersion: Int
+  @MainActor static func deliverComposition(
+    _ text: String, to caret: EditTarget?, clipboardVersion: Int
   ) async throws -> Self {
     await ClipboardQueue.enter()
     defer { ClipboardQueue.leave() }
     return try await deliverWhileHoldingClipboard(
-      text, to: selection == nil ? caret : selection?.target, replacing: selection,
-      clipboard: .general, skillClipboardVersion: clipboardVersion)
+      text, to: caret, clipboard: .general, compositionVersion: clipboardVersion)
   }
 
   @MainActor private static func deliverWhileHoldingClipboard(
     _ text: String, to target: EditTarget?, replacing selection: RewriteSelection? = nil,
-    clipboard: NSPasteboard, skillClipboardVersion: Int? = nil
+    clipboard: NSPasteboard, compositionVersion: Int? = nil
   ) async throws -> Self {
     try Task.checkCancellation()
     if let selection, text == selection.text { return .unchanged }
     if let target {
-      switch await target.paste(text, replacing: selection, skillClipboardVersion: skillClipboardVersion) {
+      switch await target.paste(text, replacing: selection, compositionVersion: compositionVersion) {
       case .verified: return .inserted(target)
-      case .posted: return skillClipboardVersion == nil ? .pasteRequested : .unverifiedSkillPaste
+      case .posted: return compositionVersion == nil ? .pasteRequested : .unverifiedCompositionPaste
       case .unverifiedRewriteCopied: return .unverifiedRewriteCopied
       case .partiallyPosted: return .partiallyPasted
       case .copied: return .copied
@@ -303,7 +302,7 @@ enum DraftDelivery {
       }
     }
     try Task.checkCancellation()
-    if let expectedVersion = selection?.clipboardVersion ?? skillClipboardVersion,
+    if let expectedVersion = selection?.clipboardVersion ?? compositionVersion,
       clipboard.changeCount != expectedVersion { return .clipboardChanged }
     clipboard.clearContents()
     let copied = clipboard.setString(text, forType: .string)
@@ -508,13 +507,12 @@ struct EditTarget {
   }
 
   @MainActor fileprivate func paste(
-    _ text: String, replacing selection: RewriteSelection?, skillClipboardVersion: Int? = nil
+    _ text: String, replacing selection: RewriteSelection?, compositionVersion: Int? = nil
   ) async -> PasteResult {
-    if let skillClipboardVersion {
-      if let selection, !isEditable || textInRange != selection.text { return .notPosted }
+    if let compositionVersion {
       // Long Codex pastes are converted to attachments instead of inline text.
       if isCodexComposer && text.utf16.count > 2000 { return .notPosted }
-      return await insertOnce(text, clipboardVersion: selection?.clipboardVersion ?? skillClipboardVersion,
+      return await insertOnce(text, clipboardVersion: compositionVersion,
         confirmedFailureOnly: true)
     }
     if let selection {
@@ -603,14 +601,14 @@ struct EditTarget {
       }
       return await verifyPaste(text, expected: expected, nextCaret: nextCaret, reportRejection: confirmedFailureOnly)
     }.value
-    // Keep the existing draft only when this skill's paste is known to have failed.
+    // Keep the existing draft only when the composition paste is known to have failed.
     // Unreadable editors are not evidence of failure, and must never trigger a second paste.
     if confirmedFailureOnly, case .rejected = result {
       guard !Task.isCancelled, board.changeCount == lease.version else { return .clipboardChanged }
       keepDraft = true
       return .copied
     }
-    // Preserve the ordinary rewrite fallback separately from the skill path.
+    // Preserve the ordinary rewrite fallback separately from composition.
     if !confirmedFailureOnly, clipboardVersion != nil, case .posted = result, !Task.isCancelled {
       guard board.changeCount == lease.version else { return .clipboardChanged }
       keepDraft = true

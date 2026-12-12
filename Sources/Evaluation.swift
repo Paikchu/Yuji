@@ -5,12 +5,10 @@ import MLX
 struct Evaluation {
   static func drafts(_ path: String) async throws {
     enum Mode: String, Decodable { case dictate, rewrite }
-    struct Skill: Decodable { let name, instruction: String }
     struct Input: Decodable {
       let tag: String, raw: String, lang: String
       let mode: Mode?
       let hints: String?
-      let skills: [Skill]?
       let selection: String?
     }
     let rows = try JSONDecoder().decode([Input].self, from: Data(contentsOf: URL(fileURLWithPath: path)))
@@ -19,39 +17,14 @@ struct Evaluation {
       let start = now()
       var record: [String: Any] = ["tag": row.tag, "raw": row.raw]
       if row.mode == .rewrite {
-        let skills = (row.skills ?? []).map { VoiceSkill(name: $0.name, instruction: $0.instruction) }
-        let selection = row.selection.flatMap { $0.isEmpty ? nil : $0 }
-        let command = SkillCommand(selection == nil ? .speech : .text, in: skills)
-        let route = try await writer.command(row.raw, for: command)
-        switch route {
-        case .inline(let skill, let material):
-          record["skill"] = skill.name
-          record["dictation_route"] = "skill"
-          record["material"] = material
-          record["text"] = try await writer.runSkill(skill, on: material)
-        case .skills(let matches) where matches.count == 1:
-          record["skill"] = matches[0].name
-          if let selection {
-            record["dictation_route"] = "skill"
-            record["material"] = selection
-            record["text"] = try await writer.runSkill(matches[0], on: selection)
-          } else {
-            record["dictation_route"] = "awaiting_material"
-          }
-        case .skills(let matches):
-          record["dictation_route"] = "choose_skill"
-          record["candidates"] = matches.map(\.name)
-        case .missing:
-          record["dictation_route"] = "missing"
-        case .noFileAction:
-          throw VoiceError("文字请求进入了文件处理")
-        case .rewrite:
-          if let selection {
-            record["dictation_route"] = "rewrite"
-            record["text"] = try await writer.rewrite(selection, instruction: row.raw)
-          } else {
-            record["dictation_route"] = "needs_selection"
-          }
+        if let selection = row.selection, !selection.isEmpty {
+          record["dictation_route"] = "rewrite"
+          record["text"] = try await writer.rewrite(selection, instruction: row.raw)
+        } else if let text = try await writer.compose(row.raw) {
+          record["dictation_route"] = "compose"
+          record["text"] = text
+        } else {
+          record["dictation_route"] = "needs_input"
         }
       } else {
         record["dictation_route"] = "writer"
@@ -162,7 +135,7 @@ private func readRecording(
     (4.55, .save("translating")),
     (4.7, .show(.listening(.rewrite))),
     (5.1, .save("rewrite")),
-    (5.2, .show(.listening(.rewrite, hint: "说出技能或改写要求"))),
+    (5.2, .show(.listening(.rewrite, prompt: "请说改写要求"))),
     (5.6, .save("rewrite-command")),
     (5.7, .show(.rewriting)),
     (6.1, .save("rewriting")),
@@ -264,21 +237,16 @@ enum PythonRuntimeCheck {
           progress(1, 1)
           return out.getvalue()
       """, instruction: "")
-    let jpeg = try await script.execute(on: PythonScript.testPNG(width: 48), requireProgress: true)
+    let jpeg = try await script.execute(on: PythonScript.testImage(width: 48), requireProgress: true)
     print("PASS bundled Python 3.13.17 + Pillow 13.0.0 + yuji_progress + offline Office catalog, sandbox PNG -> JPEG (\(jpeg.count) bytes)")
   }
 }
 
-enum SkillMatchingCheck {
+enum VoiceTaskCheck {
   struct Fixture: Decodable {
-    struct Skill: Decodable {
-      let name: String
-      let instruction: String
-      let input: VoiceSkill.Input?
-    }
     struct Scenario: Decodable {
       let request: String
-      let expected: [String]
+      let expected: String
       let file: String?
       let source: String?
       let outputContains: [String]?
@@ -289,72 +257,46 @@ enum SkillMatchingCheck {
       let expectedFiles: [String]?
       let expectedAudit: String?
       let testLongImage: Bool?
-      let expectedIssue: String?
     }
-    let skills: [Skill]
     let cases: [Scenario]
   }
 
   static func run(_ path: String) async throws {
     let data = try Data(contentsOf: URL(fileURLWithPath: path))
     let fixture = try JSONDecoder().decode(Fixture.self, from: data)
-    let skills = fixture.skills.map {
-      var skill = VoiceSkill(name: $0.name, instruction: $0.instruction)
-      skill.input = $0.input ?? .text
-      return skill
-    }
     let writer = Writer()
     let speech = SpeechEngine()
     _ = try await writer.container()
     var failures = 0
     for scenario in fixture.cases {
       let file = scenario.finderFile == true || scenario.expectedFormat != nil
-      let command = SkillCommand(file ? .file : .text, in: skills)
       let request: String
       if let file = scenario.file {
         request = try await readRecording(Microphone.file(URL(fileURLWithPath: file)), using: speech,
-          terms: command.recognitionTerms).transcript.text
+          terms: []).transcript.text
       } else {
         request = scenario.request
       }
       let start = now()
-      let route: SkillRoute
-      do {
-        route = try await writer.command(request, for: command)
-      } catch {
-        guard let issue = scenario.expectedIssue, error.localizedDescription.contains(issue) else { throw error }
-        let evidence: [String: Any] = ["request": request, "issue": error.localizedDescription, "passed": true]
-        FileHandle.standardOutput.write(try JSONSerialization.data(withJSONObject: evidence) + Data([10]))
-        continue
-      }
-      let actual: [String]
-      switch route {
-      case .rewrite: actual = ["rewrite"]
-      case .noFileAction: actual = ["ignore"]
-      case .missing: actual = ["missing"]
-      case .skills(let matches): actual = matches.map(\.name)
-      case .inline(let skill, _): actual = file ? ["unexpected-inline"] : [skill.name]
-      }
+      let actual = file ? (try await writer.isFileOperation(request) ? "file" : "ignore") : "rewrite"
       let routingTime = (now() - start) * 1000
-      var passed = scenario.expectedIssue == nil && Set(actual) == Set(scenario.expected)
+      var passed = actual == scenario.expected
       var row: [String: Any] = [
         "request": scenario.request, "transcript": request, "actual": actual,
         "expected": scenario.expected, "routing_ms": routingTime,
       ]
       if passed, scenario.testLongImage == true {
-        guard case .missing = route else { throw VoiceError("临时长图任务应进入脚本生成流程") }
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
         defer { try? FileManager.default.removeItem(at: folder) }
         let colors: [UInt32] = [0xff0000ff, 0xff00ff00, 0xffff0000]
         let files = try [240, 360, 180].enumerated().map { index, width in
-          let png = try PythonScript.testPNG(width: width, color: colors[index])
-          let data = index == 1 ? png : try ImageScript("jpeg()", instruction: "").execute(on: png)
+          let data = try PythonScript.testImage(width: width, color: colors[index], type: index == 1 ? .png : .jpeg)
           let url = folder.appendingPathComponent("input-\(index)." + (index == 1 ? "png" : "jpg"))
           try data.write(to: url)
-          return SkillFile(path: url.path)
+          return TaskFile(path: url.path)
         }
-        let result = await FileBatch.run(files: files, instruction: request, existing: nil) { feedback in
+        let result = await FileBatch.run(files: files, instruction: request) { feedback in
           try await writer.pythonSource(request, many: FileScriptLoop.combines(request),
                                         inputTypes: FileBatch.inputTypes(files), feedback: feedback)
         }
@@ -368,17 +310,16 @@ enum SkillMatchingCheck {
           passed = passed && image.width == 360 && image.height == 520
         } else { passed = false }
       } else if passed, let inputs = scenario.selectedTextFiles, let expected = scenario.expectedFiles {
-        guard case .missing = route else { throw VoiceError("临时文件任务应进入脚本生成流程") }
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
         defer { try? FileManager.default.removeItem(at: folder) }
         let files = try inputs.enumerated().map { index, text in
           let url = folder.appendingPathComponent("sample-\(index).txt")
           try Data(text.utf8).write(to: url)
-          return SkillFile(path: url.path)
+          return TaskFile(path: url.path)
         }
         let many = files.count > 1 && FileScriptLoop.combines(request)
-        let result = await FileBatch.run(files: files, instruction: request, existing: nil) { feedback in
+        let result = await FileBatch.run(files: files, instruction: request) { feedback in
           try await writer.pythonSource(request, many: many, inputTypes: FileBatch.inputTypes(files), feedback: feedback)
         }
         let outputs = try result.outputs.map { try String(contentsOf: $0.url, encoding: .utf8) }
@@ -391,9 +332,7 @@ enum SkillMatchingCheck {
           passed = passed && result.auditChecks[check] == expected.count
         }
       } else if passed, let expectedFormat = scenario.expectedFormat {
-        guard case .skills(let matches) = route, matches.count == 1, matches[0].input == .file
-        else { throw VoiceError("测试需要一个文件技能") }
-        let script = try await writer.makePythonScript(matches[0].instruction)
+        let script = try await writer.makePythonScript(request)
         row["script"] = script.code
         passed = script.format.rawValue == expectedFormat
         if let source = scenario.source {
@@ -404,13 +343,7 @@ enum SkillMatchingCheck {
             && (scenario.outputOmits ?? []).allSatisfy { !text.contains($0) }
         }
       } else if passed, let source = scenario.source {
-        let output: String
-        switch route {
-        case .rewrite: output = try await writer.rewrite(source, instruction: request)
-        case .skills(let matches): output = try await writer.runSkill(matches[0], on: source)
-        case .inline(let skill, let input): output = try await writer.runSkill(skill, on: input)
-        case .missing, .noFileAction: throw VoiceError("没有匹配的技能或改写指令。")
-        }
+        let output = try await writer.rewrite(source, instruction: request)
         row["output"] = output
         passed = (scenario.outputContains ?? []).allSatisfy { output.contains($0) }
           && (scenario.outputOmits ?? []).allSatisfy { !output.contains($0) }
@@ -420,7 +353,7 @@ enum SkillMatchingCheck {
       let encoded = try JSONSerialization.data(withJSONObject: row, options: [.sortedKeys])
       FileHandle.standardOutput.write(encoded + Data([10]))
     }
-    if failures > 0 { throw VoiceError("\(failures) 个技能匹配用例未通过。") }
+    if failures > 0 { throw VoiceError("\(failures) 个语音任务用例未通过。") }
   }
 }
 

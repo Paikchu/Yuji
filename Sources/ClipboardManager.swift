@@ -238,7 +238,6 @@ import ImageIO
   func recordVoice(
     text: String,
     mode: VoiceMode,
-    skill: String?,
     targetAppBundleID: String,
     targetAppName: String,
     recognitionID: Int64?
@@ -250,7 +249,6 @@ import ImageIO
     return store.saveVoiceEntry(
       text: text,
       mode: mode,
-      skill: skill,
       targetAppBundleID: targetAppBundleID,
       targetAppName: targetAppName,
       recognitionID: recognitionID)

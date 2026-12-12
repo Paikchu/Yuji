@@ -268,7 +268,6 @@ import Foundation
     guard let voiceEntry = manager.recordVoice(
       text: "帮我把雨记的剪贴板打开。",
       mode: .dictate,
-      skill: nil,
       targetAppBundleID: "com.apple.Notes",
       targetAppName: "备忘录",
       recognitionID: 42)
@@ -348,7 +347,7 @@ import Foundation
     board.clearContents()
     board.setString("copied during pause", forType: .string)
     try check(manager.pollNow() == nil, "Captured during pause")
-    try check(manager.recordVoice(text: "paused voice", mode: .dictate, skill: nil,
+    try check(manager.recordVoice(text: "paused voice", mode: .dictate,
       targetAppBundleID: "", targetAppName: "", recognitionID: nil) == nil,
       "Voice capture ignored pause")
     manager.isPaused = false
@@ -439,7 +438,7 @@ import Foundation
     configurable.setHistoryLimit(25)
     try check(configurable.historyLimit == 25, "The new limit was not applied")
     for n in 1...27 {
-      try check(configurable.recordVoice(text: "retention test \(n)", mode: .dictate, skill: nil,
+      try check(configurable.recordVoice(text: "retention test \(n)", mode: .dictate,
         targetAppBundleID: "", targetAppName: "", recognitionID: nil) != nil,
         "Configurable capture failed at \(n)")
     }
@@ -464,7 +463,7 @@ import Foundation
     let legacy = ClipboardStore(at: legacyURL)
     let largeText = String(repeating: "旧版迁移", count: 8_000)
     guard let oldEntry = legacy.saveVoiceEntry(text: largeText, mode: .dictate,
-      skill: nil, targetAppBundleID: "", targetAppName: "", recognitionID: nil) else {
+      targetAppBundleID: "", targetAppName: "", recognitionID: nil) else {
       throw ClipboardError("Could not seed legacy clipboard")
     }
     legacy.togglePin(oldEntry.id)
@@ -475,7 +474,7 @@ import Foundation
       "Migration lost the pin or external payload")
     for n in 1...24 {
       _ = migrated.saveVoiceEntry(text: "expanded \(n)", mode: .dictate,
-        skill: nil, targetAppBundleID: "", targetAppName: "", recognitionID: nil)
+        targetAppBundleID: "", targetAppName: "", recognitionID: nil)
     }
     try check(migrated.entries.count == 25, "Expanded store should have 25 entries")
     let downgraded = ClipboardStore(at: legacyURL)

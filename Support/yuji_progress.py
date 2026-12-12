@@ -1,4 +1,4 @@
-"""Report completed work from a Yuji file skill to the host application."""
+"""Report completed work from a Yuji file task to the host application."""
 
 import os as _os
 

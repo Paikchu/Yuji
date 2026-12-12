@@ -27,7 +27,7 @@ enum FileScriptLoop {
   }
 
   /// Bound the caller's wait even if an inference backend does not cooperate with cancellation.
-  /// The worker may validate copies, but it cannot publish files or save a skill.
+  /// The worker may validate copies, but it cannot publish files.
   static func prepare(instruction: String, many: Bool, timeout: Duration = timeLimit,
     attempt: @escaping Attempt = { _, _ in }, generate: @escaping Generate,
     trial: @escaping @Sendable (PythonScript) async throws -> AuditedFile? = { _ in nil }
@@ -116,23 +116,9 @@ enum FileScriptLoop {
   }
 }
 
-enum FileProgram: Sendable {
-  case python(PythonScript)
-  case image(ImageScript)
-
-  var code: String {
-    switch self {
-    case .python(let script): script.code
-    case .image(let script): script.code
-    }
-  }
-  var isPython: Bool { if case .python = self { true } else { false } }
-  var combinesFiles: Bool { if case .python(let script) = self { script.combinesFiles } else { false } }
-}
-
 struct FileBatchResult {
-  var program: FileProgram?
-  var outputs: [SkillFile.Result] = []
+  var program: PythonScript?
+  var outputs: [TaskFile.Result] = []
   var failures: [String] = []
   var emptyCount = 0
   var cancelled = false
@@ -145,9 +131,8 @@ struct FileBatchResult {
   let combined: Bool
 
   var successful: Bool { !outputs.isEmpty && failures.isEmpty && stopped == nil && !cancelled }
-  var canSaveSkill: Bool { !outputs.isEmpty && auditFailures == 0 }
 
-  mutating func record(_ output: SkillFile.Result, checks: [String]) {
+  mutating func record(_ output: TaskFile.Result, checks: [String]) {
     outputs.append(output)
     for check in Set(checks) { auditChecks[check, default: 0] += 1 }
   }
@@ -185,28 +170,28 @@ struct FileBatchResult {
 enum FileBatch {
   typealias Begin = @MainActor @Sendable (_ input: String, _ index: Int, _ total: Int) -> Void
 
-  @concurrent static func snapshot(_ paths: [String]) async -> [SkillFile] {
-    var files: [SkillFile] = []
+  @concurrent static func snapshot(_ paths: [String]) async -> [TaskFile] {
+    var files: [TaskFile] = []
     files.reserveCapacity(paths.count)
     for path in paths {
       guard !Task.isCancelled else { return [] }
-      files.append(SkillFile(path: path))
+      files.append(TaskFile(path: path))
     }
     return files
   }
 
-  static func inputTypes(_ files: [SkillFile]) -> String {
+  static func inputTypes(_ files: [TaskFile]) -> String {
     let supported: Set<String> = ["pdf", "docx", "xlsx", "xls", "pptx", "png", "jpeg", "jpg", "webp", "heic", "heif", "csv", "txt", "md", "json"]
     return Set(files.lazy.map { $0.url.pathExtension.lowercased() }.filter(supported.contains))
       .sorted().joined(separator: ", ")
   }
 
-  static func run(files: [SkillFile], instruction: String, existing: FileProgram?,
+  static func run(files: [TaskFile], instruction: String,
     generate: @escaping FileScriptLoop.Generate, attempt: @escaping FileScriptLoop.Attempt = { _, _ in },
-    begin: @escaping Begin = { _, _, _ in }, progress: @escaping SkillFile.Progress = { _ in }
+    begin: @escaping Begin = { _, _, _ in }, progress: @escaping TaskFile.Progress = { _ in }
   ) async -> FileBatchResult {
-    let many = existing?.combinesFiles ?? FileScriptLoop.combines(instruction)
-    var result = FileBatchResult(program: existing, total: files.count, combined: many)
+    let many = FileScriptLoop.combines(instruction)
+    var result = FileBatchResult(total: files.count, combined: many)
     guard !files.isEmpty, !many || files.count > 1 else {
       result.stopped = many ? "合并操作需要至少两个文件" : "请先在 Finder 中选中文件"
       return result
@@ -214,10 +199,10 @@ enum FileBatch {
     // Independent files share a single validated program. Only open one input at a time.
     let tasks = many ? 1 : files.count
     do {
-      if existing == nil && tasks > 1 {
+      if tasks > 1 {
         let verified = try await FileScriptLoop.prepare(instruction: instruction, many: false,
           attempt: attempt, generate: generate)
-        result.program = .python(verified.script)
+        result.program = verified.script
         result.repairedAudit = verified.repairedAudit
         result.repairedDraft = verified.repairedDraft
       }
@@ -231,14 +216,10 @@ enum FileBatch {
           let output = try await file.exportCopy(progress: progress) { copy in
             let audited: AuditedFile
             let suffix: String
-            switch result.program {
-            case .image(let script):
-              audited = try await FileResultAudit.legacyImage(script, instruction: instruction, copy: copy, progress: progress)
-              suffix = "jpg"
-            case .python(let script):
+            if let script = result.program {
               audited = try await transform(script, copy: copy, files: files, progress: progress)
               suffix = script.format.rawValue
-            case nil:
+            } else {
               // Keep the exact audited bytes within the original generation budget. Never execute twice to save.
               let verified = try await FileScriptLoop.prepare(instruction: instruction, many: many,
                 attempt: attempt, generate: generate) { script in
@@ -246,7 +227,7 @@ enum FileBatch {
                 return try await transform(script, copy: copy, files: files, progress: progress)
               }
               guard let value = verified.output else { throw VoiceError("未收到验证结果") }
-              result.program = .python(verified.script)
+              result.program = verified.script
               result.repairedAudit = verified.repairedAudit
               result.repairedDraft = verified.repairedDraft
               audited = value
@@ -275,8 +256,8 @@ enum FileBatch {
     return result
   }
 
-  private static func transform(_ script: PythonScript, copy: Data, files: [SkillFile],
-    progress: SkillFile.Progress
+  private static func transform(_ script: PythonScript, copy: Data, files: [TaskFile],
+    progress: TaskFile.Progress
   ) async throws -> AuditedFile {
     let additional = script.combinesFiles ? files.count - 1 : 0
     let data = try await script.run(on: copy, additionalCount: additional, load: { index, remaining in

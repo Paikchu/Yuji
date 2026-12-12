@@ -1,4 +1,4 @@
-// Run in a disposable Check.app linked to the bundled interpreter (script/check_python_skills.sh).
+// Run in a disposable Check.app linked to the bundled interpreter (script/check_python_tasks.sh).
 import Foundation
 
 struct VoiceError: LocalizedError {
@@ -118,7 +118,7 @@ struct VoiceError: LocalizedError {
     } catch is VoiceError {}
     print("PASS rejected cross-format and macro-bearing output")
 
-    let image = try PythonScript.testPNG(width: 48)
+    let image = try PythonScript.testImage(width: 48)
     for (ext, format) in samples {
       let generate = """
         import io

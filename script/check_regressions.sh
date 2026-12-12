@@ -12,13 +12,12 @@ check() {
   "$work/$name"
 }
 
-check legacy-dictation-fidelity Sources/{Language,DictationCorrection}.swift Verification/LegacyDictation/*.swift Verification/DictationFidelityChecks.swift
+check legacy-dictation-fidelity Sources/Language.swift Verification/LegacyDictation/*.swift Verification/DictationFidelityChecks.swift
 check number-format Sources/ArabicNumerals.swift Verification/ArabicNumeralsChecks.swift
 check dictation-router -O script/dictation-router/DictationRouter.swift Verification/DictationRouterChecks.swift
 check voice-journey Sources/{Shortcut,BottomPanel,Overlay}.swift Verification/VoiceJourneyChecks.swift
-check skill-catalog Sources/{Shortcut,VoiceSkills}.swift Verification/SkillCatalogChecks.swift
-check file-history Sources/{Personalization,VoiceSkills,Language,Shortcut}.swift Verification/FileTaskHistoryChecks.swift
-check image-skill Sources/ImageSkill.swift Verification/ImageSkillChecks.swift
+check file-history Sources/{Personalization,Language,Shortcut}.swift Verification/FileTaskHistoryChecks.swift
+check task-file Sources/TaskFile.swift Verification/TaskFileChecks.swift
 check model-download Sources/{ModelDownload,NetworkRecovery}.swift Verification/ModelDownloadChecks.swift
 check legacy-update-models Sources/ModelInventory.swift Verification/{LegacyUpdater,UpdateChecks}.swift
 python3 -B benchmark/Fidelity/run.py verify

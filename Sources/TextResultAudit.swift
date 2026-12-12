@@ -68,7 +68,7 @@ enum TextResultAudit {
     }
     let actual = normalized(output)
     let joined = expected.joined(separator: "\n")
-    // Older list skills may use commas when the instruction does not specify lines.
+    // Lists may use commas when the instruction does not specify lines.
     let commaList = dedup && !removeBlank && !matches(request, #"行|\blines\b"#) && !text.contains(",")
     guard actual == joined || actual == joined + "\n" || (commaList && actual == expected.joined(separator: ",")) else {
       throw FileAuditFailure(dedup ? "去重结果与原文逐行核对不符" : "去空行后仍有空行或其他内容被改动")

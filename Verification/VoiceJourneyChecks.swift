@@ -2,7 +2,7 @@
 import AppKit
 
 enum DraftDelivery {
-  case inserted, pasteRequested, unverifiedRewriteCopied, unverifiedSkillPaste, unchanged
+  case inserted, pasteRequested, unverifiedRewriteCopied, unverifiedCompositionPaste, unchanged
   case partiallyPasted, copied, copyFailed, clipboardChanged
 }
 

@@ -7,7 +7,7 @@ struct EmptyFileResult: LocalizedError {
 }
 
 // These constraints come only from the user's instruction. No generated code or output
-// can relax them. Re-evaluate them for old saved skills as well as new ones.
+// can relax them.
 struct FileRequirements: Sendable {
   typealias Format = PythonScript.Format
   var format: Format?
@@ -201,12 +201,6 @@ struct FileRequirements: Sendable {
     if let width, widthIsMaximum ? output.width > width : output.width != width { throw VoiceError("结果宽度不符合 \(width) 像素的要求，未保存") }
     if let height, heightIsMaximum ? output.height > height : output.height != height { throw VoiceError("结果高度不符合 \(height) 像素的要求，未保存") }
   }
-
-  func conflicts(with saved: Self) -> Bool {
-    (format != nil && format != saved.format) || (byteLimit != nil && byteLimit != saved.byteLimit)
-      || (width != nil && width != saved.width) || (height != nil && height != saved.height)
-      || (maxEdge != nil && maxEdge != saved.maxEdge) || (keepDimensions && !saved.keepDimensions)
-  }
 }
 
 struct ImageInfo {
@@ -238,12 +232,27 @@ struct ImageInfo {
       kCGImageSourceCreateThumbnailWithTransform: true, kCGImageSourceThumbnailMaxPixelSize: max(width, height)]
     guard let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary),
       CGImageSourceGetStatusAtIndex(source, 0) == .statusComplete else { throw VoiceError("无法解码图片，请检查原文件") }
-    let pixels = flatten ? try ImageScript.opaqueImage(image, edge: max(width, height)) : image
+    let pixels = flatten ? try Self.opaqueImage(image) : image
     let out = NSMutableData()
     guard let dest = CGImageDestinationCreateWithData(out, UTType.png.identifier as CFString, 1, nil)
     else { throw VoiceError("无法转换图片副本") }
     CGImageDestinationAddImage(dest, pixels, nil)
     guard CGImageDestinationFinalize(dest), out.length <= 100_000_000 else { throw VoiceError("图片转换后过大，请先缩小尺寸") }
     return out as Data
+  }
+
+  private static func opaqueImage(_ image: CGImage) throws -> CGImage {
+    let width = image.width, height = image.height
+    guard let space = CGColorSpace(name: CGColorSpace.sRGB),
+      let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8,
+        bytesPerRow: 0, space: space, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)
+    else { throw VoiceError("无法创建图片副本") }
+    let bounds = CGRect(x: 0, y: 0, width: width, height: height)
+    context.setFillColor(gray: 1, alpha: 1)
+    context.fill(bounds)
+    context.interpolationQuality = .high
+    context.draw(image, in: bounds)
+    guard let result = context.makeImage() else { throw VoiceError("无法转换图片") }
+    return result
   }
 }

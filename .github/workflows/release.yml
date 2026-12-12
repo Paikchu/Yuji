@@ -76,7 +76,7 @@ jobs:
         run: |
           if [[ "$VERIFY_ONLY" != true ]]; then export YUJI_RELEASE_VERSION="${RELEASE_TAG#v}"; fi
           ./script/build_and_run.sh --package
-          ./script/check_python_skills.sh
+          ./script/check_python_tasks.sh
       - name: Notarize and staple the Developer ID app
         env:
           YUJI_NOTARY_KEY: ${{ secrets.YUJI_NOTARY_KEY }}

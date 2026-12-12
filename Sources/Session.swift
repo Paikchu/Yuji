@@ -6,23 +6,19 @@ private let traceControls = ProcessInfo.processInfo.environment["YUJI_TEST_CONTR
 private func traceControl(_ text: String) { if traceControls { fputs(text + "\n", stderr) } }
 private enum CapturePurpose {
   case voice(VoiceMode, Vocabulary)
-  case command(SkillCommand, files: [SkillFile] = [])
-  case skill(VoiceSkill)
+  case files([TaskFile])
+  case rewrite(RewriteSelection)
+  case compose(caret: EditTarget?, clipboardVersion: Int)
 }
 
 @MainActor private final class Capture {
   let id = UUID(), stream = AudioStream(), app: String
   let purpose: CapturePurpose
-  var files: [SkillFile] {
-    if case .command(_, let files) = purpose { return files }
-    return []
-  }
   var fileLabel: String {
-    files.count == 1 ? files[0].url.lastPathComponent : "\(files.count) 个文件"
+    guard case .files(let files) = purpose else { return "" }
+    return files.count == 1 ? files[0].url.lastPathComponent : "\(files.count) 个文件"
   }
   let origin: NSRunningApplication?
-  let selection: RewriteSelection?
-  let caret: EditTarget?
   var recognitionContext = ""
   lazy var recognitionTerms: Task<[String], Never> = {
     switch purpose {
@@ -30,9 +26,7 @@ private enum CapturePurpose {
       return Task.detached(priority: .userInitiated) { [app, recognitionContext] in
         vocab.recognitionTerms(app: app, context: recognitionContext)
       }
-    case .command(let command, _):
-      return Task { command.recognitionTerms }
-    case .skill:
+    case .rewrite, .compose, .files:
       return Task { [] }
     }
   }()
@@ -43,15 +37,10 @@ private enum CapturePurpose {
     for segment in segments { segment.cancel() }
   }
 
-  init(
-    _ purpose: CapturePurpose, origin: NSRunningApplication?,
-    selection: RewriteSelection?, caret: EditTarget?
-  ) {
+  init(_ purpose: CapturePurpose, origin: NSRunningApplication?) {
     self.purpose = purpose
     self.origin = origin
     self.app = origin?.bundleIdentifier ?? ""
-    self.selection = selection
-    self.caret = caret
   }
 }
 
@@ -83,8 +72,7 @@ private enum CapturePurpose {
   private var statusVoiceItems: [NSMenuItem] = []
   private var statusClipboardItem: NSMenuItem?
   private var statusUpdateItem: NSMenuItem?
-  private var foregroundBusy: Bool { modelSettings.running || selectionTask != nil || active != nil || working != nil }
-  var busy: Bool { foregroundBusy || keys.skills.isPreparing }
+  var busy: Bool { modelSettings.running || selectionTask != nil || active != nil || working != nil }
   func applicationDidFinishLaunching(_ notification: Notification) {
     // An update from an older version can leave a temporary draft pasteboard.
     if let name = UserDefaults.standard.string(forKey: "updateDraftHandoff") {
@@ -110,12 +98,11 @@ private enum CapturePurpose {
     statusVoiceItems = [
       item("开始听写", #selector(menuDictate)),
       item("中英互译", #selector(menuTranslate)),
-      item("语音改写与技能", #selector(menuRewrite)),
+      item("语音任务", #selector(menuRewrite)),
     ]
     menu.addItem(.separator())
     statusClipboardItem = item("剪贴板历史", #selector(menuClipboard))
     menu.addItem(.separator())
-    keys.skills.didFinishPreparing = { [weak self] in self?.scheduleIdle() }
     ScriptPackageManager.shared.onDownload = { [weak self] name, fraction in
       guard let self else { return }
       filePanel.packageDownload(name: name, fraction: fraction)
@@ -156,7 +143,7 @@ private enum CapturePurpose {
       guard let self else { return false }
       // Use the panel's window-local Escape handling, including IME composition.
       if self.clipboardPanel.isVisible { return false }
-      guard self.foregroundBusy, !self.modelSettings.running else { return false }
+      guard self.busy, !self.modelSettings.running else { return false }
       self.cancel()
       return true
     }
@@ -207,18 +194,18 @@ private enum CapturePurpose {
     guard statusVoiceItems.count == 3 else { return }
     let bindings = keys.bindings
     let recording = active != nil
-    let canStart = !foregroundBusy && !updates.relaunching
+    let canStart = !busy && !updates.relaunching
     func label(_ title: String, _ shortcut: String?) -> String {
       shortcut.map { title + "　" + $0 } ?? title
     }
     statusVoiceItems[0].title = recording ? "完成录音" : label("开始听写", bindings.dictate.title)
     statusVoiceItems[0].isEnabled = (recording || canStart) && !updates.relaunching
     statusVoiceItems[1].title = label("中英互译", bindings.translate.title)
-    statusVoiceItems[2].title = label("语音改写与技能", bindings.rewrite?.title)
+    statusVoiceItems[2].title = label("语音任务", bindings.rewrite?.title)
     for item in statusVoiceItems.dropFirst() { item.isEnabled = canStart }
     statusClipboardItem?.title = label("剪贴板历史", bindings.clipboard?.title)
     statusClipboardItem?.isEnabled = !updates.relaunching
-    statusUpdateItem?.isEnabled = canStart && !keys.skills.isPreparing
+    statusUpdateItem?.isEnabled = canStart
   }
 
   func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
@@ -341,16 +328,8 @@ private enum CapturePurpose {
       finish()
       return
     }
-    guard !foregroundBusy else { return }
+    guard !busy else { return }
     let origin = NSWorkspace.shared.frontmostApplication
-    if case .skill(let id) = action, let skill = keys.skills[id] {
-      if let reason = keys.skills.unavailableReason(skill) { show(message: reason); return }
-      if skill.input == .file {
-        guard requireAccessibility() else { return }
-        prepareFiles(in: origin, shortcut: skill)
-        return
-      }
-    }
     guard ModelLibrary.ready else { ui.settings(.models); return }
     switch action {
     case .voice(let mode) where mode != .rewrite:
@@ -365,22 +344,12 @@ private enum CapturePurpose {
       } else {
         prepareVoiceCommand(in: origin)
       }
-    case .skill(let id):
-      guard let skill = keys.skills[id], requireAccessibility() else { return }
-      prepareInput(in: origin, captureCaret: true) { [weak self] selection, caret in
-        guard let self else { return }
-        if let selection {
-          self.runSkill(skill, selection: selection, app: origin?.bundleIdentifier ?? "", targetApp: origin)
-        } else if self.requireMicrophone() {
-          self.startCapture(.skill(skill), in: origin, caret: caret)
-        }
-      }
     case .clipboard:
       break
     }
   }
 
-  private func prepareFiles(in origin: NSRunningApplication?, shortcut: VoiceSkill? = nil) {
+  private func prepareFiles(in origin: NSRunningApplication?) {
     selectionTask = Task { [weak self] in
       let selection = await FinderSelection.capture(in: origin)
       guard let self, !Task.isCancelled else { return }
@@ -393,37 +362,35 @@ private enum CapturePurpose {
           show(message: "Finder 选区已变化，请重新选择文件")
           return
         }
-        if let shortcut {
-          runFiles(files, skill: shortcut, request: "")
-        } else {
-          let command = SkillCommand(.file, in: keys.skills.editorSkills)
-          startCapture(.command(command, files: files), in: origin)
-        }
+        startCapture(.files(files), in: origin)
       case .unavailable(let reason):
         selectionTask = nil
         show(message: reason)
       case nil:
         selectionTask = nil
-        if shortcut != nil { show(message: "请先在 Finder 中选中文件") }
-        else { prepareVoiceCommand(in: origin) }
+        prepareVoiceCommand(in: origin)
       }
     }
   }
 
   private func prepareVoiceCommand(in origin: NSRunningApplication?) {
-    let catalog = keys.skills.editorSkills
-    prepareInput(in: origin, captureCaret: catalog.contains { $0.input == .text }) { [weak self] selection, caret in
-      guard let self else { return }
+    selectionTask = Task {
+      let caret = EditTarget.capture(in: origin)
+      let selection: RewriteSelection?
+      if let origin { selection = try? await EditTarget.captureSelection(in: origin) }
+      else { selection = nil }
+      guard !Task.isCancelled else { return }
+      selectionTask = nil
       guard NSWorkspace.shared.frontmostApplication == origin else {
-        self.show(message: "选区已变化，请重新选择")
+        show(message: "选区已变化，请重新选择")
         return
       }
-      let command = SkillCommand(selection == nil ? .speech : .text, in: catalog)
-      if command.skills.isEmpty && selection == nil {
-        self.show(message: "请先选中文字或在 Finder 中选中文件")
-        return
+      if let selection {
+        startCapture(.rewrite(selection), in: origin)
+      } else {
+        let target = caret?.range?.length == 0 ? caret : nil
+        startCapture(.compose(caret: target, clipboardVersion: NSPasteboard.general.changeCount), in: origin)
       }
-      self.startCapture(.command(command), in: origin, selection: selection, caret: caret)
     }
   }
 
@@ -445,36 +412,19 @@ private enum CapturePurpose {
     return true
   }
 
-  private func prepareInput(
-    in origin: NSRunningApplication?, captureCaret: Bool, then: @escaping (RewriteSelection?, EditTarget?) -> Void
-  ) {
-    selectionTask = Task {
-      let target = captureCaret ? EditTarget.capture(in: origin) : nil
-      let selection: RewriteSelection?
-      if let origin { selection = try? await EditTarget.captureSelection(in: origin) }
-      else { selection = nil }
-      guard !Task.isCancelled else { return }
-      selectionTask = nil
-      then(selection, target?.range?.length == 0 ? target : nil)
-    }
-  }
-
-  private func startCapture(
-    _ purpose: CapturePurpose, in origin: NSRunningApplication?,
-    selection: RewriteSelection? = nil, caret: EditTarget? = nil
-  ) {
+  private func startCapture(_ purpose: CapturePurpose, in origin: NSRunningApplication?) {
     edits.finish()
     speechSleepJob?.invalidate()
     writerSleepJob?.invalidate()
-    let s = Capture(purpose, origin: origin, selection: selection, caret: caret)
+    let s = Capture(purpose, origin: origin)
     switch purpose {
     case .voice(let mode, _): overlay.show(.listening(mode))
-    case .command(let command, _) where command.context == .file:
-      overlay.show(.listening(.rewrite, prompt: s.fileLabel))
-    case .command:
-      let hint = selection == nil ? "说出要做的事和内容" : "说出技能或改写要求"
-      overlay.show(.listening(.rewrite, hint: hint))
-    case .skill(let skill): overlay.show(.listening(.dictate, prompt: skill.name + " · 请说内容"))
+    case .files:
+      overlay.show(.listening(.rewrite, prompt: "请说处理要求 · " + s.fileLabel))
+    case .rewrite:
+      overlay.show(.listening(.rewrite, prompt: "请说改写要求"))
+    case .compose:
+      overlay.show(.listening(.rewrite, prompt: "请说要写什么"))
     }
     traceControl("panel visible \(overlay.panel.isVisible) window \(overlay.panel.windowNumber)")
     CATransaction.flush()
@@ -529,10 +479,9 @@ private enum CapturePurpose {
     meter?.invalidate()
     overlay.bar.sampleProvider = nil
     switch s.purpose {
-    case .command(let command, _) where command.context == .file:
-      overlay.show(.fileCommand(s.fileLabel))
-    case .command: overlay.show(.rewriting)
-    case .voice, .skill: overlay.show(.thinking)
+    case .files: overlay.show(.fileCommand(s.fileLabel))
+    case .rewrite: overlay.show(.rewriting)
+    case .compose, .voice: overlay.show(.thinking)
     }
     render(s.id) {
       defer { if self.finishingCapture === s { self.finishingCapture = nil } }
@@ -551,23 +500,32 @@ private enum CapturePurpose {
       self.overlay.bar.reach(.composing)
       let sourceText = raw.text
       switch s.purpose {
-      case .command(let command, _):
-        let route = try await self.writer.command(raw.text, for: command)
+      case .files(let files):
+        guard try await self.writer.isFileOperation(sourceText) else {
+          throw VoiceError("未执行文件操作，请直接说出处理要求")
+        }
         try Task.checkCancellation()
-        try await self.apply(route, capture: s, instruction: raw.text, raw: sourceText)
+        self.runFiles(files, instruction: sourceText, id: s.id)
+      case .rewrite(let selection):
+        let record = self.lexicon.record(raw: sourceText, mode: .rewrite, app: s.app)
+        let text = try await self.writer.rewrite(selection.text, instruction: sourceText)
+        try await self.deliver(text, record: record, capture: s)
+      case .compose:
+        guard let text = try await self.writer.compose(sourceText) else {
+          throw VoiceError("请说出写作要求和内容，或先选中文字或文件")
+        }
+        let record = self.lexicon.record(raw: sourceText, mode: .rewrite, app: s.app)
+        try await self.deliver(text, record: record, capture: s)
       case .voice(let mode, let vocab):
         let record = self.lexicon.record(raw: sourceText, mode: mode, app: s.app)
         let hints = vocab.hints(app: s.app, text: raw.text, includeManual: mode == .dictate)
         let text = try await self.writer.draft(raw, mode: mode, hints: hints)
-        try await self.deliver(text, record: record, learn: mode, voiceMode: mode, targetApp: s.origin)
-      case .skill(let skill):
-        try await self.generate(
-          skill, input: raw.text, raw: sourceText, app: s.app, caret: s.caret, targetApp: s.origin)
+        try await self.deliver(text, record: record, capture: s)
       }
     }
   }
 
-  private func render(_ id: UUID = UUID(), _ operation: @escaping () async throws -> Void) {
+  private func render(_ id: UUID, _ operation: @escaping () async throws -> Void) {
     working = id
     speechSleepJob?.invalidate()
     writerSleepJob?.invalidate()
@@ -590,76 +548,14 @@ private enum CapturePurpose {
     }
   }
 
-  private func rewrite(_ capture: Capture, instruction: String, raw: String) async throws {
-    guard let selection = capture.selection else { throw VoiceError("请先选中要改写的文字") }
-    overlay.show(.rewriting)
-    overlay.bar.reach(.composing)
-    let record = lexicon.record(raw: raw, mode: .rewrite, app: capture.app)
-    let text = try await writer.rewrite(selection.text, instruction: instruction)
-    try Task.checkCancellation()
-    try await deliver(
-      text, record: record, selection: selection, voiceMode: .rewrite, targetApp: capture.origin)
-  }
-
-  private func apply(
-    _ route: SkillRoute, capture: Capture, instruction: String, raw: String
-  ) async throws {
-    switch route {
-    case .noFileAction:
-      throw VoiceError("未执行文件操作，请直接说出处理要求")
-    case .rewrite:
-      try await rewrite(capture, instruction: instruction, raw: raw)
-    case .missing:
-      guard !capture.files.isEmpty else { throw VoiceError("找不到这个技能") }
-      runFiles(capture.files, skill: nil, request: raw, id: capture.id)
-    case .inline(let skill, let material):
-      if skill.input == .file { activate(skill, capture: capture, request: raw); return }
-      try await generate(skill, input: material, raw: raw, app: capture.app,
-        caret: capture.caret, targetApp: capture.origin)
-    case .skills(let matches) where matches.count == 1:
-      activate(matches[0], capture: capture, request: raw)
-    case .skills(let matches):
-      var options: [(String, () -> Void)] = matches.map { skill in
-        (skill.name, { [weak self] in self?.activate(skill, capture: capture, request: raw) })
-      }
-      if capture.selection != nil {
-        options.append(("普通改写", { [weak self] in
-          self?.render { [weak self] in
-            try await self?.rewrite(capture, instruction: instruction, raw: raw)
-          }
-        }))
-      }
-      options.append(("取消", { [weak self] in self?.cancel() }))
-      overlay.choose(options)
-    }
-  }
-
-  private func activate(_ skill: VoiceSkill, capture: Capture, request: String) {
-    if let reason = keys.skills.unavailableReason(skill) {
-      working = nil
-      show(message: reason)
-      scheduleIdle()
-      return
-    }
-    if skill.input == .file {
-      runFiles(capture.files, skill: skill, request: request, id: capture.id)
-    } else if let selection = capture.selection {
-      runSkill(skill, selection: selection, app: capture.app, targetApp: capture.origin)
-    } else {
-      working = nil
-      startCapture(.skill(skill), in: capture.origin, caret: capture.caret)
-    }
-  }
-
-  private func runFiles(_ files: [SkillFile], skill: VoiceSkill?, request: String, id: UUID = UUID()) {
+  private func runFiles(_ files: [TaskFile], instruction: String, id: UUID) {
     guard let first = files.first else {
       working = nil
       show(message: "请先在 Finder 中选中文件")
       scheduleIdle()
       return
     }
-    let name = skill?.name ?? "文件处理"
-    let instruction = skill?.instruction ?? request
+    let name = "文件处理"
     let screen = overlay.panel.isVisible ? overlay.panel.screen : nil
     let voice = finishingCapture?.id == id ? overlay.fileHandoff : nil
     filePanel.start(id, name: name, input: first.url.lastPathComponent, screen: screen, from: voice) { [weak self] in
@@ -667,20 +563,11 @@ private enum CapturePurpose {
     }
     overlay.hide()
     render(id) {
-      let existing: FileProgram?
-      if let skill {
-        if let reason = self.keys.skills.unavailableReason(skill) { throw VoiceError(reason) }
-        if let source = skill.pythonScript {
-          existing = .python(try PythonScript(source, instruction: instruction))
-        } else if let source = skill.imageScript {
-          existing = .image(try ImageScript(source, instruction: instruction))
-        } else { throw VoiceError("请先在「我的技能」中生成功能") }
-      } else { existing = nil }
       let writer = self.writer
       let many = FileScriptLoop.combines(instruction)
       let inputTypes = FileBatch.inputTypes(files)
       let panel = self.filePanel
-      let result = await FileBatch.run(files: files, instruction: instruction, existing: existing,
+      let result = await FileBatch.run(files: files, instruction: instruction,
         generate: { feedback in
           try await writer.pythonSource(instruction, many: many, inputTypes: inputTypes, feedback: feedback)
         }, attempt: { [weak panel] round, limit in
@@ -689,9 +576,7 @@ private enum CapturePurpose {
           panel?.beginFile(id, name: name, input: input, index: index, total: total)
         }, progress: { [weak panel] stage in panel?.update(id, stage: stage) })
       guard self.working == id else { return }
-      self.lexicon.recordFileTask(request: request, instruction: instruction, skill: skill?.name,
-        script: result.program?.code, isPython: result.program?.isPython ?? true,
-        summary: result.historySummary, canSave: result.canSaveSkill, audit: result.auditSummary)
+      self.lexicon.recordFileTask(request: instruction, summary: result.historySummary, audit: result.auditSummary)
       let urls = result.outputs.map(\.url)
       let outcome: FileTaskPanel.Outcome
       if let stopped = result.stopped { outcome = .failed(stopped) }
@@ -716,50 +601,24 @@ private enum CapturePurpose {
     }
   }
 
-  private func runSkill(
-    _ skill: VoiceSkill, selection: RewriteSelection, app: String,
-    targetApp: NSRunningApplication? = nil
-  ) {
-    overlay.show(.processing(skill.name + " · 生成中"))
-    render {
-      try await self.generate(skill, input: selection.text, raw: selection.text,
-        app: app, selection: selection, targetApp: targetApp)
-    }
-  }
-
-  private func generate(
-    _ skill: VoiceSkill, input: String, raw: String, app: String,
-    selection: RewriteSelection? = nil, caret: EditTarget? = nil,
-    targetApp: NSRunningApplication? = nil
-  ) async throws {
-    if let reason = keys.skills.unavailableReason(skill) { throw VoiceError(reason) }
-    let record = lexicon.record(raw: raw, mode: .rewrite, app: app, skill: skill.name)
-    let clipboardVersion = NSPasteboard.general.changeCount
-    let text = try await writer.runSkill(skill, on: input)
-    try await deliver(
-      text, record: record, selection: selection, caret: caret,
-      voiceMode: .rewrite, skillName: skill.name, targetApp: targetApp,
-      skillClipboardVersion: clipboardVersion)
-  }
-
-  private func deliver(
-    _ text: String, record: Int64?, selection: RewriteSelection? = nil, caret: EditTarget? = nil,
-    learn: VoiceMode? = nil, voiceMode: VoiceMode, skillName: String? = nil,
-    targetApp: NSRunningApplication? = nil, skillClipboardVersion: Int? = nil
-  ) async throws {
+  private func deliver(_ text: String, record: Int64?, capture: Capture) async throws {
     try Task.checkCancellation()
     if let record { lexicon.saveDraft(text, id: record) }
     overlay.bar.reach(.delivering)
     let delivery: DraftDelivery
-    if let skillClipboardVersion {
-      delivery = try await DraftDelivery.deliverSkill(
-        text, to: caret, replacing: selection, clipboardVersion: skillClipboardVersion)
-    } else if let learn, learn != .rewrite {
-      delivery = try await DraftDelivery.deliver(text)
-    } else if let selection {
+    let voiceMode: VoiceMode
+    switch capture.purpose {
+    case .compose(let caret, let version):
+      voiceMode = .rewrite
+      delivery = try await DraftDelivery.deliverComposition(text, to: caret, clipboardVersion: version)
+    case .rewrite(let selection):
+      voiceMode = .rewrite
       delivery = try await DraftDelivery.deliver(text, replacing: selection)
-    } else {
-      delivery = try await DraftDelivery.deliver(text, to: caret)
+    case .voice(let mode, _):
+      voiceMode = mode
+      delivery = try await DraftDelivery.deliver(text)
+    case .files:
+      preconditionFailure("File tasks publish a new file")
     }
     try Task.checkCancellation()
     let unchanged: Bool
@@ -768,14 +627,13 @@ private enum CapturePurpose {
       clipboard.recordVoice(
         text: text,
         mode: voiceMode,
-        skill: skillName,
-        targetAppBundleID: targetApp?.bundleIdentifier ?? "",
-        targetAppName: targetApp?.localizedName ?? "",
+        targetAppBundleID: capture.app,
+        targetAppName: capture.origin?.localizedName ?? "",
         recognitionID: record)
     }
     working = nil
     overlay.finish(delivery)
-    if let learn, case .inserted(let target) = delivery, let record {
+    if case .voice(let learn, _) = capture.purpose, case .inserted(let target) = delivery, let record {
       edits.track(target, text, id: record, mode: learn, lexicon: lexicon)
     }
     scheduleIdle()

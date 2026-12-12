@@ -1,4 +1,4 @@
-// swiftc Sources/{BottomPanel,Shortcut,ImageSkill,Overlay,FileTaskPanel}.swift Verification/VoiceFileHandoffChecks.swift -o /tmp/yuji-transfer && /tmp/yuji-transfer
+// swiftc Sources/{BottomPanel,Shortcut,TaskFile,Overlay,FileTaskPanel}.swift Verification/VoiceFileHandoffChecks.swift -o /tmp/yuji-transfer && /tmp/yuji-transfer
 import AppKit
 
 struct VoiceError: Error {
@@ -7,7 +7,7 @@ struct VoiceError: Error {
 }
 
 enum DraftDelivery {
-  case inserted, pasteRequested, unverifiedRewriteCopied, unverifiedSkillPaste, unchanged
+  case inserted, pasteRequested, unverifiedRewriteCopied, unverifiedCompositionPaste, unchanged
   case partiallyPasted, copied, copyFailed, clipboardChanged
 }
 
@@ -29,21 +29,20 @@ enum DraftDelivery {
       }
       let label = "3 个文件"
       let screen = voice.panel.screen
-      voice.show(.listening(.rewrite, hint: "说出改写要求"))
+      voice.show(.listening(.rewrite, prompt: "请说改写要求"))
       voice.show(.rewriting)
       voice.bar.reach(.composing)
       precondition(voice.bar.accessibilityLabel() == "改写中" && file.running == nil)
       voice.hide()
       try! await Task.sleep(for: .milliseconds(150))
-      voice.show(.listening(.rewrite, prompt: label), on: screen)
+      voice.show(.listening(.rewrite, prompt: "请说处理要求 · " + label), on: screen)
       try! await Task.sleep(for: .milliseconds(290))
       voice.show(.fileCommand(label))
-      voice.choose([("压缩图片", {})])
       precondition(voice.panel.isVisible && !voice.panel.ignoresMouseEvents && file.running == nil)
       precondition(voice.panel.screen == screen && !voice.panel.isKeyWindow)
       voice.hide()
       try! await Task.sleep(for: .milliseconds(150))
-      voice.show(.listening(.rewrite, prompt: label))
+      voice.show(.listening(.rewrite, prompt: "请说处理要求 · " + label))
       try! await Task.sleep(for: .milliseconds(300))
       let frame = voice.panel.frame
       let size = voice.fileHandoff?.size
@@ -92,7 +91,7 @@ enum DraftDelivery {
       precondition(cancellations == 1)
       file.finish(id, .cancelled)
       precondition(NSWorkspace.shared.frontmostApplication == front)
-      print("PASS text rewrite, stable file label through recognition, choice before handoff and cancellation at both stages")
+      print("PASS text rewrite, stable file controls through recognition, direct handoff and cancellation at both stages")
       exit(0)
     }
     app.run()
