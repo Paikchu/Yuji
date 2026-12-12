@@ -1,5 +1,5 @@
 // Run inside a temporary Check.app with YujiPython.app linked under Contents/Helpers.
-// Default checks are offline. --online explicitly grants the three pinned test downloads.
+// Default checks are offline. --online simulates a runtime missing the three pinned packages.
 import Foundation
 
 struct VoiceError: LocalizedError {
@@ -45,95 +45,54 @@ struct VoiceError: LocalizedError {
     let storage = ScriptPackageStorage(directory: directory)
     let manager = ScriptPackageManager(storage: storage)
     let payload = Data("Yuji".utf8)
+    manager.onDownload = { _, _ in fatalError("Bundled packages must not start a transfer") }
+    precondition(ScriptPackage.allCases.allSatisfy { manager.status($0) == .bundled })
+    let modules = try await PythonSandbox.run(allModules, input: payload, manager: manager)
+    let document = try await PythonSandbox.run(pdf, input: payload, manager: manager)
+    precondition(modules == payload && document == payload)
+    precondition(!FileManager.default.fileExists(atPath: directory.path))
+    print("PASS built-in PDF, QR and encoding packages work offline without a cache or network")
 
-    manager.present = { fatalError("Unexpected package request") }
+    let fallback = ScriptPackageManager(storage: storage, bundled: [])
+    fallback.onDownload = { _, _ in fatalError("Unexpected package request") }
     let inert = """
       # from qrcode import make
       url = 'https://example.invalid/pypdf.whl'
       text = 'import charset_normalizer'
       def process(data): return data
       """
-    let echo = try await PythonSandbox.run(inert, input: payload, manager: manager)
+    let echo = try await PythonSandbox.run(inert, input: payload, manager: fallback)
     precondition(echo == payload)
     for other in ["import pypdf_extra", "import missing_package", "import https://example.invalid/qrcode"] {
       do {
-        _ = try await PythonSandbox.run(other + "\ndef process(data): return data", input: nil, manager: manager)
+        _ = try await PythonSandbox.run(other + "\ndef process(data): return data", input: nil, manager: fallback)
         fatalError("Accepted an unsupported import")
       } catch is VoiceError {}
     }
     print("PASS comments, quoted URLs and non-catalog imports do not prompt")
 
-    var presentations = 0
-    manager.present = { presentations += 1 }
-    for decline in [true, false] {
-      let pending = Task { try await PythonSandbox.run(pdf, input: payload, manager: manager) }
-      let deadline = ContinuousClock.now + .seconds(5)
-      while manager.requested == nil && ContinuousClock.now < deadline {
-        try await Task.sleep(for: .milliseconds(15))
-      }
-      precondition(manager.requested == .pypdf && manager.status(.pypdf) == .available)
-      precondition(!FileManager.default.fileExists(atPath: directory.path))
-      if decline { manager.decline() } else { pending.cancel() }
-      do { _ = try await pending.value; fatalError("Ran before approval") }
-      catch is CancellationError {}
-      precondition(manager.requested == nil && manager.status(.pypdf) == .available)
+    guard CommandLine.arguments.contains("--online") else { return }
+    var downloads: [String] = []
+    var ended = 0
+    fallback.onDownload = { name, fraction in
+      if fraction == nil { downloads.append(name) }
     }
-    precondition(presentations == 2)
-    let expired = ScriptPackageManager(storage: storage, approvalTimeout: .milliseconds(100))
-    expired.present = { presentations += 1 }
-    do {
-      _ = try await PythonSandbox.run(pdf, input: nil, manager: expired)
-      fatalError("Request without approval did not expire")
-    } catch let issue as ScriptPackageIssue { precondition(issue.localizedDescription.contains("超时")) }
-    precondition(expired.requested == nil && presentations == 3)
-    precondition(!FileManager.default.fileExists(atPath: directory.path))
-    print("PASS missing import waits for approval, decline, task cancellation and timeout clean up")
-
-    if CommandLine.arguments.contains("--online") {
-      var approvals = Set<ScriptPackage>()
-      manager.present = { [weak manager] in
-        guard let manager, let package = manager.requested else { fatalError("Missing pending package") }
-        precondition(approvals.insert(package).inserted && manager.status(package) == .available)
-        manager.download(package)
-      }
-      var finished = false
-      let pending = Task {
-        defer { finished = true }
-        return try await PythonSandbox.run(allModules, input: payload, manager: manager)
-      }
-      while !finished {
-        if let package = manager.requested, case .failed(let message) = manager.status(package) {
-          manager.decline()
-          throw ScriptPackageIssue(message)
-        }
-        try await Task.sleep(for: .milliseconds(50))
-      }
-      let output = try await pending.value
-      precondition(output == payload && approvals == Set(ScriptPackage.allCases))
-      print("PASS explicit approval downloads, probes, installs and resumes waiting script")
-    } else if let flag = CommandLine.arguments.firstIndex(of: "--wheels"), flag + 1 < CommandLine.arguments.count {
-      let source = URL(fileURLWithPath: CommandLine.arguments[flag + 1], isDirectory: true)
-      for package in ScriptPackage.allCases {
-        let bytes = try Data(contentsOf: source.appendingPathComponent(package.sourceURL.lastPathComponent))
-        try storage.install(bytes, for: package)
-      }
-    } else { return }
-
-    let reopened = ScriptPackageManager(storage: storage)
-    reopened.present = { fatalError("Installed packages must work offline") }
-    precondition(ScriptPackage.allCases.allSatisfy { reopened.status($0) == .installed })
-    let modules = try await PythonSandbox.run(allModules, input: payload, manager: reopened)
-    let document = try await PythonSandbox.run(pdf, input: payload, manager: reopened)
-    precondition(modules == payload && document == payload)
-    reopened.remove(.pypdf)
-    precondition(storage.verifiedData(.pypdf) == nil && reopened.status(.pypdf) == .available)
-    reopened.present = { [weak reopened] in
-      precondition(reopened?.requested == .pypdf)
-      reopened?.decline()
-    }
-    do { _ = try await PythonSandbox.run(pdf, input: payload, manager: reopened); fatalError("Missing prompt after removal") }
+    fallback.onDownloadEnd = { ended += 1 }
+    let first = Task { try await fallback.require(.pypdf) }
+    let second = Task { try await fallback.require(.pypdf) }
+    await Task.yield()
+    first.cancel()
+    do { _ = try await first.value; fatalError("Cancelled waiter completed") }
     catch is CancellationError {}
-    precondition(reopened.requested == nil)
-    print("PASS offline reuse, PDF/QR/charset operations, network isolation and re-request after removal")
+    let bytes = try await second.value
+    precondition(bytes == storage.verifiedData(.pypdf) && downloads == ["pypdf"] && ended == 1)
+    let output = try await PythonSandbox.run(allModules, input: payload, manager: fallback)
+    precondition(output == payload && Set(downloads) == Set(ScriptPackage.allCases.map(\.name)))
+    precondition(downloads.count == 3 && ended == 3)
+    let reopened = ScriptPackageManager(storage: storage, bundled: [])
+    reopened.onDownload = { _, _ in fatalError("Cached packages must not download again") }
+    let offline = try await PythonSandbox.run(allModules, input: payload, manager: reopened)
+    precondition(offline == payload)
+    print("PASS automatic sandboxed download, progress, shared waiters, cancellation and offline cache reuse")
   }
 }

@@ -34,6 +34,7 @@ import SwiftUI
   func start(_ id: UUID, name: String, input: String? = nil, screen: NSScreen? = nil, cancel: @escaping () -> Void) {
     expiry?.cancel()
     running = id
+    state.download = nil
     state.name = name
     state.input = input
     state.phase = .working(FileProgress())
@@ -41,11 +42,38 @@ import SwiftUI
       guard self?.running == id else { return }
       cancel()
     }
+    show(on: screen)
+  }
+
+  private func show(on screen: NSScreen?) {
     guard let placement = BottomPanelPlacement(screen: screen) else { return }
     panel.setFrame(placement.frame(size: panel.frame.size, bottomInset: Self.inset), display: true)
-    panel.ignoresMouseEvents = false
+    panel.ignoresMouseEvents = running == nil
     panel.orderFrontRegardless()
     panel.displayIfNeeded()
+  }
+
+  // Temporary presentation only. The underlying file may still advance while the toast is visible.
+  func packageDownload(name: String, fraction: Double?) {
+    let first = state.download == nil
+    let changed = state.download?.name != name
+    let value = fraction.flatMap { $0.isFinite && (0...1).contains($0) ? $0 : nil }
+    state.download = (name, value)
+    if first && running == nil {
+      expiry?.cancel()
+      show(on: nil)
+    }
+    if changed {
+      NSAccessibility.post(element: panel, notification: .announcementRequested, userInfo: [
+        .announcement: state.announcement, .priority: NSAccessibilityPriorityLevel.medium.rawValue,
+      ])
+    }
+  }
+
+  func packageDownloadEnded() {
+    guard state.download != nil else { return }
+    if running == nil { panel.orderOut(nil) }
+    state.download = nil
   }
 
   func preparing(_ id: UUID, attempt: Int, limit: Int, count: Int) {
@@ -75,6 +103,7 @@ import SwiftUI
     guard running == id else { return }
     running = nil
     state.cancel = nil
+    state.download = nil
     state.phase = .finished(outcome)
     panel.ignoresMouseEvents = true
     NSAccessibility.post(element: panel, notification: .announcementRequested, userInfo: [
@@ -130,13 +159,16 @@ struct FileProgress {
   @Published var name = ""
   @Published var input: String?
   @Published var phase = Phase.working(FileProgress())
+  @Published var download: (name: String, fraction: Double?)?
   var cancel: (() -> Void)?
   var title: String {
+    if let download { return download.fraction == 1 ? "正在校验扩展" : "正在下载扩展" }
     if case .preparing(let attempt, _, _) = phase { return attempt == 1 ? "生成脚本" : "修正脚本" }
     return name
   }
   var counter: String? {
-    switch phase {
+    if download != nil { return nil }
+    return switch phase {
     case .preparing(let attempt, let limit, _): "\(attempt)/\(limit)"
     case .working(let file) where file.total > 1: "\(file.index)/\(file.total)"
     case .finished(.saved(_, let size)): size
@@ -144,7 +176,8 @@ struct FileProgress {
     }
   }
   var detail: String {
-    switch phase {
+    if let download { return download.name }
+    return switch phase {
     case .preparing(_, _, let count): "\(count) 个文件"
     case .working: input ?? ""
     case .finished(.saved(let file, _)): file
@@ -153,11 +186,13 @@ struct FileProgress {
     }
   }
   var announcement: String {
+    if let download { return title + "，" + download.name }
     if case .finished(.saved(let file, let size)) = phase { return name + "，已另存 " + size + "，" + file }
     return name + "，" + detail
   }
   var hasFilename: Bool {
-    switch phase {
+    if download != nil { return false }
+    return switch phase {
     case .working, .finished(.saved): true
     default: false
     }
@@ -191,11 +226,16 @@ private struct FileTaskView: View {
       }
       .frame(maxWidth: .infinity, alignment: .leading)
       .padding(.vertical, 9)
-      switch state.phase {
-      case .preparing: FileProgressRing(fraction: nil)
-      case .working(let file): FileProgressRing(fraction: file.fraction)
-      case .finished(.saved), .finished(.batch(_, false)): FileProgressRing(fraction: 1)
-      case .finished: Color.clear.frame(width: 10, height: 1)
+      if let download = state.download {
+        FileProgressRing(fraction: download.fraction == 1 ? nil : download.fraction)
+          .accessibilityLabel(state.title)
+      } else {
+        switch state.phase {
+        case .preparing: FileProgressRing(fraction: nil)
+        case .working(let file): FileProgressRing(fraction: file.fraction)
+        case .finished(.saved), .finished(.batch(_, false)): FileProgressRing(fraction: 1)
+        case .finished: Color.clear.frame(width: 10, height: 1)
+        }
       }
     }
     .padding(.leading, 9)
@@ -228,17 +268,21 @@ private struct FileTaskView: View {
 
   @ViewBuilder private var leadingIcon: some View {
     Group {
-      switch state.phase {
-      case .preparing, .working:
+      if state.download != nil && state.cancel == nil {
+        badge("arrow.down", color: BottomPanelStyle.mint)
+      } else if state.cancel != nil {
         Button { state.cancel?() } label: {
           Image(systemName: "xmark").font(.system(size: 11, weight: .semibold))
         }
         .buttonStyle(FileCancelStyle())
         .accessibilityLabel("取消任务").help("取消任务")
-      case .finished(.saved), .finished(.batch(_, false)): badge("checkmark", color: BottomPanelStyle.mint)
-      case .finished(.empty): badge("info", color: BottomPanelStyle.blue)
-      case .finished(.failed), .finished(.batch(_, true)): badge("exclamationmark", color: BottomPanelStyle.amber)
-      case .finished(.cancelled): badge("minus", color: .lightGray)
+      } else if case .finished(let outcome) = state.phase {
+        switch outcome {
+        case .saved, .batch(_, false): badge("checkmark", color: BottomPanelStyle.mint)
+        case .empty: badge("info", color: BottomPanelStyle.blue)
+        case .failed, .batch(_, true): badge("exclamationmark", color: BottomPanelStyle.amber)
+        case .cancelled: badge("minus", color: .lightGray)
+        }
       }
     }
     .frame(width: BottomPanelStyle.hitSize, height: BottomPanelStyle.hitSize)

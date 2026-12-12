@@ -117,7 +117,14 @@ private enum CapturePurpose {
     recentFileItem = item("在 Finder 中显示上次结果", #selector(revealLastFile))
     recentFileItem?.isHidden = true
     keys.skills.didFinishPreparing = { [weak self] in self?.scheduleIdle() }
-    ScriptPackageManager.shared.present = { [weak self] in self?.ui.settings(.packages) }
+    ScriptPackageManager.shared.onDownload = { [weak self] name, fraction in
+      guard let self else { return }
+      filePanel.packageDownload(name: name, fraction: fraction)
+      if overlay.panel.isVisible && filePanel.running == nil {
+        filePanel.avoidOverlap(with: overlay.panel.frame)
+      }
+    }
+    ScriptPackageManager.shared.onDownloadEnd = { [weak self] in self?.filePanel.packageDownloadEnded() }
     item("脚本扩展…", #selector(showPackages))
     let settingsItem = item("设置…", #selector(showSettings))
     settingsItem.keyEquivalent = ","

@@ -439,7 +439,10 @@ actor Writer {
     let qr = instruction.range(of: #"(?i)二维码|二維碼|qr\s*code"#, options: .regularExpression) != nil
     let encoding = instruction.range(of: #"(?i)乱码|识别编码|检测编码|编码转换|转码|字符编码|charset|GBK|GB18030"#,
       options: .regularExpression) != nil
-    if pdf || qr || encoding {
+    let office = OfficeDocument.prompt(for: requirements, many: many, inputTypes: inputTypes)
+    if let office {
+      prompt = office
+    } else if pdf || qr || encoding {
       let examples: String
       let target: String
       if qr {
@@ -507,7 +510,7 @@ actor Writer {
     if !inputTypes.isEmpty {
       request += "\nSelected input formats: \(inputTypes). Never assume access to paths."
     }
-    if isText && !many && !pdf && !qr && !encoding {
+    if isText && !many && !pdf && !qr && !encoding && office == nil {
       request += "\nInput is bytes. First decode data.decode('utf-8') before any string processing. " +
         "Work only with str objects. Return the final string encoded as UTF-8 bytes."
     }

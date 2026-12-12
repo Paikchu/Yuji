@@ -79,7 +79,17 @@ struct VoiceError: Error {
       panel.preparing(next, attempt: 1, limit: 3, count: 10)
       try! await Task.sleep(for: .milliseconds(220))
       snapshot("prepare")
+      let previousFrame = hud.frame
+      panel.packageDownload(name: "pypdf", fraction: 0.64)
+      try! await Task.sleep(for: .milliseconds(200))
+      precondition(panel.running == next && !hud.ignoresMouseEvents && hud.frame == previousFrame)
+      snapshot("download")
       panel.preparing(next, attempt: 2, limit: 3, count: 10)
+      panel.packageDownload(name: "pypdf", fraction: 1)
+      try! await Task.sleep(for: .milliseconds(200))
+      snapshot("verify")
+      panel.packageDownloadEnded()
+      precondition(panel.running == next && hud.isVisible && !hud.ignoresMouseEvents)
       panel.update(next, stage: .reported(0.9))
       try! await Task.sleep(for: .milliseconds(220))
       snapshot("retry")
@@ -93,6 +103,9 @@ struct VoiceError: Error {
       try! await Task.sleep(for: .milliseconds(2600))
       precondition(panel.running == next && hud.isVisible)
       snapshot("legacy")
+      panel.packageDownload(name: "charset-normalizer", fraction: nil)
+      try! await Task.sleep(for: .milliseconds(200))
+      snapshot("checking")
       let center = BottomPanelPlacement.gap + 26
       for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
         let click = NSEvent.mouseEvent(with: type, location: NSPoint(x: center, y: center),
@@ -104,7 +117,8 @@ struct VoiceError: Error {
       precondition(cancellations == 1 && !hud.isKeyWindow && NSWorkspace.shared.frontmostApplication == front)
       print("PASS cancel button delivered exactly once without taking focus")
       panel.finish(next, .cancelled)
-      precondition(hud.ignoresMouseEvents)
+      panel.packageDownloadEnded()
+      precondition(hud.isVisible && hud.ignoresMouseEvents)
       try! await Task.sleep(for: .milliseconds(3200))
       precondition(!hud.isVisible && panel.running == nil)
       print("PASS second screen bounds, stale completion ignored and automatic dismissal")
@@ -118,6 +132,18 @@ struct VoiceError: Error {
         snapshot(partial ? "partial" : "complete")
       }
       print("PASS preparation, retry, batch processing, partial and complete summaries")
+      panel.packageDownload(name: "qrcode", fraction: 0.72)
+      try! await Task.sleep(for: .milliseconds(3100))
+      precondition(hud.isVisible && hud.ignoresMouseEvents && !hud.isKeyWindow && panel.running == nil)
+      snapshot("standalone")
+      panel.packageDownloadEnded()
+      precondition(!hud.isVisible)
+      panel.packageDownload(name: "pypdf", fraction: nil)
+      let fresh = UUID()
+      panel.start(fresh, name: "整理表格", screen: screen) {}
+      panel.packageDownloadEnded()
+      precondition(hud.isVisible && !hud.ignoresMouseEvents && panel.running == fresh)
+      print("PASS package notice restores active state, retains cancel, ignores stale dismissals")
       exit(0)
     }
     app.run()

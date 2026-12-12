@@ -24,7 +24,7 @@ struct FileRequirements: Sendable {
   var shrinkOnly = false
 
   private static let formats = try! NSRegularExpression(
-    pattern: #"(?i)(?<![a-z])(?:jpe?g|png|webp|txt|md|markdown|csv|json|heic|heif|gif|pdf|tiff?|docx?|xlsx?|zip|svg|bmp|avif|mp4|mp3)(?![a-z])"#)
+    pattern: #"(?i)(?<![a-z])(?:jpe?g|png|webp|txt|md|markdown|csv|json|heic|heif|gif|pdf|tiff?|docx?|xlsx?|pptx?|xlsm|docm|pptm|excel|powerpoint|word|zip|svg|bmp|avif|mp4|mp3)(?![a-z])"#)
   private static let sizes = try! NSRegularExpression(
     pattern: #"(?i)(?<![\d.])(\d+(?:\.\d+)?)\s*(kib|mib|kb|mb|gb|千字节|兆|字节|bytes?|[km])(?![a-z])"#)
   private static let dimensions = try! NSRegularExpression(
@@ -32,7 +32,7 @@ struct FileRequirements: Sendable {
   private static let edge = try! NSRegularExpression(
     pattern: #"(?i)(最长边|长边|最大边|宽度?|高度?|long(?:est)?\s*edge|width|height)\s*(?:调整|缩小|限制|设|不超过|最多|最大|至多|小于等于|上限|到|至|在|为|=|:|：|\s){0,12}(\d+)\s*(?:像素|px)?"#)
   private static let sourceWords = #"输入|原始|原图|源图|源文件|原文件|读入|读取|input|source|original|from"#
-  private static let outputWords = #"输出|另存|导出|保存为|换成|换为|转为|转成|转换为|转换成|转到|转|改为|改成|压缩(?:为|到|至|成|成了)|压到|压至|缩小到|缩放到|调整到|提取到|限制在|目标|生成|output|export|save as|convert to|into|\bto\b|→|->"#
+  private static let outputWords = #"输出|另存|导出|写入|保存为|换成|换为|转为|转成|转换为|转换成|转到|转|改为|改成|压缩(?:为|到|至|成|成了)|压到|压至|缩小到|缩放到|调整到|提取到|限制在|目标|生成|output|export|save as|convert to|into|\bto\b|→|->"#
 
   init(_ instruction: String) throws {
     guard instruction.utf8.count <= 6000 else { throw VoiceError("要求过长，请精简文件处理指令") }
@@ -49,7 +49,14 @@ struct FileRequirements: Sendable {
       raw.range(of: pattern, options: .regularExpression) != nil
     }
     func unitName(_ raw: String) -> String {
-      switch raw { case "jpeg": "jpg"; case "markdown": "md"; default: raw }
+      switch raw {
+      case "jpeg": "jpg"
+      case "markdown": "md"
+      case "excel": "xlsx"
+      case "word": "docx"
+      case "powerpoint", "ppt": "pptx"
+      default: raw
+      }
     }
     keepDimensions = matches(text, #"(?:保持|保留|维持)(?:图片|图像|原始|原有|原|像素|\s)*(?:尺寸|大小不变|宽高|分辨率)|(?:尺寸|宽高|分辨率)不变|(?:不要|不能|不允许|禁止|不得|不)(?:缩放|改变尺寸|调整尺寸|缩小)|(?:keep|preserve) (?:original )?(?:dimensions|resolution)|no resiz"#)
     textInput = matches(text, #"文本文件|文字文件|名单|按行|utf-?8|每行|text file"#)
@@ -64,7 +71,7 @@ struct FileRequirements: Sendable {
         let src = before.range(of: Self.sourceWords, options: [.regularExpression, .backwards])
         let dst = before.range(of: Self.outputWords, options: [.regularExpression, .backwards])
         if let dst, src.map({ dst.lowerBound > $0.lowerBound }) ?? true { return (false, true) }
-        if !numeric && matches(after, #"^\s*(?:文件|图片|数据)?\s*(?:中|里|内|作为输入|作为源)"#) { return (true, false) }
+        if !numeric && matches(after, #"^\s*(?:文件|文档|表格|图片|数据)?\s*(?:中|里|内|作为输入|作为源)"#) { return (true, false) }
         if numeric && src == nil {
           if matches(before, #"筛选|匹配|过滤|提取.{0,20}(?:大于|小于|超过)"#) { return (true, false) }
           if matches(before, #"长边|宽度|高度|小于|不超过|限制|以下|最多|至多|压缩|缩到|under|below|max"#)
@@ -76,7 +83,10 @@ struct FileRequirements: Sendable {
         return (false, false)
       }
       for token in Self.formats.matches(in: clause, range: full) {
-        let kind = unitName(ns.substring(with: token.range))
+        let raw = ns.substring(with: token.range)
+        // A request to "count each word" is not a Word document request.
+        if raw == "word", !matches(clause, #"(?i)\bword\s+(?:doc|file|format)|(?:as|to|in)\s+word\b|[\p{Han}]\s*word|word\s*[\p{Han}]"#) { continue }
+        let kind = unitName(raw)
         let side = role(token.range)
         if side.input { inputFormat = kind }
         else if side.explicit { outputs.insert(kind) }
@@ -138,7 +148,7 @@ struct FileRequirements: Sendable {
     }
     if let kind = outputs.first {
       guard let selected = Format(rawValue: kind) else {
-        throw VoiceError("暂不支持导出 \(kind.uppercased())，请改用 PDF、JPG、PNG、WebP、TXT、Markdown、CSV 或 JSON")
+        throw VoiceError("暂不支持导出 \(kind.uppercased())，请改用 XLSX、DOCX、PPTX、PDF、JPG、PNG、WebP、TXT、Markdown、CSV 或 JSON")
       }
       format = selected
     }
@@ -146,6 +156,12 @@ struct FileRequirements: Sendable {
       text.range(of: #"(?i)(?:提取|读取|导出|抽取|extract).{0,20}(?:文字|文本|text)|(?:PDF).{0,12}(?:转|转换成)(?:为|成)?\s*(?:文字|文本|txt)"#, options: .regularExpression) != nil,
       format == nil || format == .pdf || format == .txt {
       inputFormat = "pdf"
+      format = .txt
+    }
+    if let type = format, [.xlsx, .docx, .pptx].contains(type),
+      inputFormat == nil, matches(text, #"提取.{0,14}(?:文字|文本)|读取.{0,14}(?:文字|文本)"#),
+      !matches(text, #"(?:输出|导出|另存为|转成|转为|生成).{0,6}(?:word|docx|excel|xlsx|ppt|powerpoint)"#) {
+      inputFormat = type.rawValue
       format = .txt
     }
     if let inputFormat {

@@ -124,13 +124,17 @@ sandbox-exec 已被 Apple 标记为弃用。沙盒或内置运行环境不可用
 
 录音条和文件进度窗共用屏幕底部中央的位置，显示在 Dock 上方。文件浮窗显示技能名和文件名。可用 Verification/FileTaskPanelChecks.swift 文件头的命令在桌面会话中检查定位、取消按钮和焦点。
 
-### 可选脚本扩展
+### 内置办公包与自动补齐
 
-`Sources/ScriptPackage.swift` 只允许主程序下载目录中固定版本的纯 Python wheel，使用固定的 HTTPS 地址、文件长度和 SHA-256，拒绝重定向。更新目录时需同步检查 Python 版本、传递依赖、许可证、哈希值、模块名、沙盒兼容性和 `Support/yuji_packages.py` 中的允许列表。安装前先在受限子进程用合成数据试运行，再原子写入 Application Support 下的 `Yuji/ScriptPackages`。不运行包安装脚本。
+`Support/OfficePackages.json` 列出随应用预装的包、版本、模块名、固定 wheel 地址和 SHA-256。打包时先检查缓存，缺少的文件才下载。纯 Python 模块和 Office 模板随签名助手一起放在 `Resources/lib/office`，许可证随包保留。lxml 的原生扩展单独放入 Frameworks 并参与签名和架构检查。openpyxl 和 XlsxWriter 使用内存写入。每次打包时，`--check-python-runtime` 会从离线沙盒逐一检查清单中模块的来源和版本。
 
-首次请求缺失模块时，子进程只解析脚本导入语句，未传入用户文件内容，也不执行脚本。脚本无法指定包版本、地址或下载参数。主程序等候用户授权，取消和超时会结束等待。脚本扩展加载前重新校验磁盘数据，以匿名输入描述符传递同一份已验证的字节。Python 加载器仅在内存中加载允许模块下的源码，沙盒不增加网络或缓存目录访问权限。
+所有当前可按需下载的包也已内置。只有当某个包未随运行环境提供且本地缓存未通过校验时，才需要补齐。只接受 `ScriptPackage` 中指定的 pypdf、qrcode 和 charset-normalizer 固定版本，脚本不能提交地址、版本、下载参数或运行安装程序。脚本内的普通字符串和注释不会触发下载。并发请求合并为一次传输，最后一个等待任务取消时中止下载。
 
-`script/check_python_skills.sh` 默认离线验证目录限制和取消流程。需要联网验收时，可分别运行 `Verification/ScriptPackageChecks.swift` 和 `Verification/ScriptPackageRuntimeChecks.swift` 编译出的测试程序并传入 `--online`。两者都使用临时目录。已安装三个包的测试环境还可执行 `--check-skill-matching Verification/PackageSkills.json` 检查本地模型生成与试运行。
+下载使用独立的 macOS 沙盒进程。主程序仅解析指定的 PyPI 文件站域名，沙盒内的系统 curl 只向固定 HTTPS 地址发出请求，禁用配置文件、代理和重定向。请求不带脚本、用户文件、环境变量或凭据。主程序验证 HTTP 状态、大小和 SHA-256，试运行后再原子写入本机缓存。下载过程中，底部浮窗临时显示包名和进度，结束后恢复任务，不打开设置或等待审批。
+
+处理文件的 Python 子进程继续禁止网络连接。动态扩展每次加载前重新校验，经匿名文件描述符传递给 `Support/yuji_packages.py` 的内存加载器。Office 输出会在独立的离线进程检查压缩包结构、宏和外部关系，并重新打开验证。旧版 XLS 可读取，导出使用 XLSX。
+
+`./script/check_python_skills.sh` 默认离线运行包目录、Office 文件和脚本回归。需要真实下载测试时，可在临时目录运行 `Verification/ScriptPackageChecks.swift` 和 `Verification/ScriptPackageRuntimeChecks.swift` 的测试程序并传入 `--online`，模拟内置包缺失。用打包应用运行 `--check-skill-matching Verification/OfficeSkills.json` 可验证本地模型编写和验证 Word、Excel 和 PowerPoint 脚本。
 
 ### Finder 批处理和临时脚本
 

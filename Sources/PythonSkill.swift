@@ -5,7 +5,7 @@ import CoreText
 
 struct PythonScript: Sendable {
   enum Format: String, Sendable {
-    case jpg, png, webp, txt, md, csv, json, pdf
+    case jpg, png, webp, txt, md, csv, json, pdf, xlsx, docx, pptx
 
     var imageType: UTType? {
       switch self {
@@ -54,6 +54,10 @@ struct PythonScript: Sendable {
 
   func preflight(requireProgress: Bool = false) async throws {
     try await checkSyntax(requireProgress: requireProgress)
+    if let sample = try await OfficeDocument.fixture(for: requirements, code: code) {
+      try await test(sample, requireProgress: requireProgress)
+      return
+    }
     if requirements.inputFormat == "pdf" || (code.contains("pypdf") && !code.contains("Image.open")) {
       try await test(Self.testPDF(), requireProgress: requireProgress)
     } else if code.contains("import qrcode") || code.contains("from qrcode") {
@@ -193,7 +197,9 @@ struct PythonScript: Sendable {
     if let limit = requirements.byteLimit, data.count >= limit {
       throw VoiceError("结果为 \(data.count) 字节，未低于 \(limit) 字节，未保存")
     }
-    if format == .pdf {
+    if OfficeDocument.isOffice(format) {
+      try await OfficeDocument.validate(data, as: format)
+    } else if format == .pdf {
       let pages = try Self.pdfPages(data)
       if checkPDFPages, pages != expectedPages { throw VoiceError("合并后的 PDF 页数不符，未保存文件") }
     } else if let type = format.imageType {
@@ -264,7 +270,7 @@ enum PythonSandbox {
     if home != root + "/Resources" or sys.prefix != home:
         sys.exit(70)
     native = root + "/Frameworks"
-    sys.path[:] = [home + "/lib/python313.zip", native]
+    sys.path[:] = [home + "/lib/python313.zip", home + "/lib/office", native]
     import ast, contextlib, resource, PIL
     PIL.__path__.append(native)
     for key, value in [(resource.RLIMIT_CORE, 0), (resource.RLIMIT_CPU, 10),
@@ -393,6 +399,7 @@ enum PythonSandbox {
       if let manager { owner = manager } else { owner = await ScriptPackageManager.shared }
       var imports: Set<String>?
       for package in candidates {
+        if await owner.status(package) == .bundled { continue }
         if let verified = await owner.verifiedData(package) {
           wheels[package] = verified
           continue

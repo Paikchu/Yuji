@@ -138,7 +138,7 @@ struct VoiceError: LocalizedError {
     precondition(roundTrip == validPDF)
     do { _ = try await pdf.execute(on: Data("%PDF-invalid".utf8)); fatalError("Invalid PDF published") }
     catch is VoiceError {}
-    for unsupported in ["导出 XLSX", "输出 JPG 或 PNG", "小于 0 KB", "输出 100KB 或 200KB"] {
+    for unsupported in ["导出 XLS", "输出 JPG 或 PNG", "小于 0 KB", "输出 100KB 或 200KB"] {
       precondition((try? FileRequirements(unsupported)) == nil, unsupported)
     }
     let filter = try FileRequirements("从 CSV 中提取大于 2 MB 的记录，输出 JSON")

@@ -111,7 +111,6 @@ enum SettingsPane: String, CaseIterable, Identifiable {
   func windowWillClose(_ notification: Notification) {
     if notification.object as? NSWindow === onboardingWindow { onboardingWindow = nil }
     if notification.object as? NSWindow === settingsWindow {
-      if ScriptPackageManager.shared.requested != nil { ScriptPackageManager.shared.decline() }
       paneAfterSheet = nil
       owner.keys.endEditing()
       NSApp.setActivationPolicy(.accessory)
@@ -149,12 +148,7 @@ private struct SettingsView: View {
       detail
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
-    .onChange(of: selection.pane) { previous, _ in
-      if previous == .packages, ScriptPackageManager.shared.requested != nil {
-        ScriptPackageManager.shared.decline()
-      }
-      owner.keys.endEditing()
-    }
+    .onChange(of: selection.pane) { owner.keys.endEditing() }
   }
 
   private func paneRows(_ panes: [SettingsPane]) -> some View {

@@ -248,13 +248,21 @@ enum PythonRuntimeCheck {
           assert features.check('jpg') and features.check('webp')
           root = os.path.dirname(os.path.dirname(sys.executable)) + '/'
           assert all(path.startswith(root) for path in sys.path + [PIL.__file__, Image.core.__file__])
+          import importlib.metadata
+          with open(root + 'Resources/OfficePackages.json', encoding='utf-8') as catalog:
+              packages = json.load(catalog)
+          assert packages
+          for package in packages:
+              module = importlib.import_module(package['module'])
+              assert module.__file__.startswith(root + 'Resources/lib/office/')
+              assert importlib.metadata.version(package['name']) == package['version']
           out = io.BytesIO()
           ImageOps.exif_transpose(Image.open(io.BytesIO(data))).convert('RGB').save(out, 'JPEG')
           progress(1, 1)
           return out.getvalue()
       """, instruction: "")
     let jpeg = try await script.execute(on: PythonScript.testPNG(width: 48), requireProgress: true)
-    print("PASS bundled Python 3.13.17 + Pillow 13.0.0 + yuji_progress, sandbox PNG -> JPEG (\(jpeg.count) bytes)")
+    print("PASS bundled Python 3.13.17 + Pillow 13.0.0 + yuji_progress + offline Office catalog, sandbox PNG -> JPEG (\(jpeg.count) bytes)")
   }
 }
 

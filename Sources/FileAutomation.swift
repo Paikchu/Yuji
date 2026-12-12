@@ -140,7 +140,7 @@ enum FileBatch {
   }
 
   static func inputTypes(_ files: [SkillFile]) -> String {
-    let supported: Set<String> = ["pdf", "png", "jpeg", "jpg", "webp", "heic", "heif", "csv", "txt", "md", "json"]
+    let supported: Set<String> = ["pdf", "docx", "xlsx", "xls", "pptx", "png", "jpeg", "jpg", "webp", "heic", "heif", "csv", "txt", "md", "json"]
     return Set(files.lazy.map { $0.url.pathExtension.lowercased() }.filter(supported.contains))
       .sorted().joined(separator: ", ")
   }

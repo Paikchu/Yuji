@@ -55,15 +55,6 @@ private enum PackageError: LocalizedError {
   }
 }
 
-private final class PackageDownloadDelegate: NSObject, URLSessionTaskDelegate {
-  func urlSession(
-    _ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
-    newRequest request: URLRequest, completionHandler: @escaping @Sendable (URLRequest?) -> Void
-  ) {
-    completionHandler(nil)
-  }
-}
-
 struct ScriptPackageStorage: Sendable {
   private let directory: URL
 
@@ -115,50 +106,95 @@ struct ScriptPackageStorage: Sendable {
 
   func download(_ package: ScriptPackage, progress: @escaping @Sendable (Double) -> Void) async throws -> Data {
     try Task.checkCancellation()
-    let config = URLSessionConfiguration.ephemeral
-    config.urlCache = nil
-    config.requestCachePolicy = .reloadIgnoringLocalCacheData
-    config.httpCookieStorage = nil
-    config.httpCookieAcceptPolicy = .never
-    config.httpShouldSetCookies = false
-    config.urlCredentialStorage = nil
-    config.timeoutIntervalForRequest = 20
-    config.timeoutIntervalForResource = 60
-    let session = URLSession(configuration: config, delegate: PackageDownloadDelegate(), delegateQueue: nil)
-    defer { session.invalidateAndCancel() }
-    var request = URLRequest(url: package.sourceURL)
-    request.httpMethod = "GET"
-    request.setValue("identity", forHTTPHeaderField: "Accept-Encoding")
-    do {
-      return try await withTaskCancellationHandler {
-        let (stream, response) = try await session.bytes(for: request)
-        guard let http = response as? HTTPURLResponse, http.statusCode == 200,
-          http.url == package.sourceURL else { throw PackageError.response }
-        let expected = package.byteCount
-        guard response.expectedContentLength < 0 || response.expectedContentLength == expected else {
-          throw PackageError.size
-        }
-        var data = Data()
-        data.reserveCapacity(expected)
-        for try await byte in stream {
-          guard data.count < expected else { throw PackageError.size }
-          data.append(byte)
-          if data.count.isMultiple(of: 8192) {
-            try Task.checkCancellation()
-            progress(Double(data.count) / Double(expected))
+    let source = package.sourceURL
+    guard source.scheme == "https", source.host == "files.pythonhosted.org" else {
+      throw PackageError.response
+    }
+    let addresses = await Self.addresses()
+    try Task.checkCancellation()
+    guard !addresses.isEmpty else { throw PackageError.download }
+
+    // This disposable process only sees fixed catalog arguments, empty stdin and an anonymous
+    // output file. No generated code or user document ever runs in the network sandbox.
+    let fetch = Process()
+    fetch.executableURL = URL(fileURLWithPath: "/usr/bin/sandbox-exec")
+    fetch.arguments = [
+      "-p", Self.networkSandbox, "/usr/bin/curl", "-q", "--cacert", "/private/etc/ssl/cert.pem",
+      "--proto", "=https", "--noproxy", "*", "--resolve", "files.pythonhosted.org:443:" + addresses,
+      "--silent", "--fail", "--connect-timeout", "15", "--max-time", "60",
+      "--max-filesize", String(package.byteCount), "--write-out", "%{http_code}", "--url", source.absoluteString,
+    ]
+    fetch.currentDirectoryURL = URL(fileURLWithPath: "/", isDirectory: true)
+    fetch.environment = [:]
+    fetch.standardInput = FileHandle.nullDevice
+    fetch.standardError = FileHandle.nullDevice
+    guard let tmp = tmpfile() else { throw PackageError.download }
+    defer { fclose(tmp) }
+    let output = FileHandle(fileDescriptor: fileno(tmp), closeOnDealloc: false)
+    fetch.standardOutput = output
+    do { try fetch.run() } catch { throw PackageError.download }
+    defer { if fetch.isRunning { kill(fetch.processIdentifier, SIGKILL) } }
+    let deadline = ContinuousClock.now + .seconds(65)
+    var last: Int64 = 0
+    while fetch.isRunning {
+      try Task.checkCancellation()
+      guard ContinuousClock.now < deadline else { throw PackageError.download }
+      var info = stat()
+      guard fstat(output.fileDescriptor, &info) == 0 else { throw PackageError.download }
+      guard info.st_size <= package.byteCount + 3 else { throw PackageError.size }
+      if info.st_size > last, info.st_size < package.byteCount {
+        last = info.st_size
+        progress(Double(last) / Double(package.byteCount))
+      }
+      try await Task.sleep(for: .milliseconds(35))
+    }
+    try Task.checkCancellation()
+    guard fetch.terminationReason == .exit, fetch.terminationStatus == 0 else { throw PackageError.download }
+    // curl does not follow redirects. Accept only the 200 response and the exact pinned wheel.
+    try output.seek(toOffset: 0)
+    guard let body = try output.read(upToCount: package.byteCount + 4),
+      body.suffix(3) == Data("200".utf8) else { throw PackageError.response }
+    let data = Data(body.dropLast(3))
+    try package.verify(data)
+    progress(1)
+    try Task.checkCancellation()
+    return data
+  }
+
+  private static let networkSandbox = """
+    (version 1)
+    (deny default)
+    (import "dyld-support.sb")
+    (allow process-exec (literal "/usr/bin/curl"))
+    (allow file-read* file-map-executable (subpath "/usr/lib") (subpath "/System/Library"))
+    (allow file-read* (literal "/dev/null") (literal "/dev/urandom")
+      (literal "/private/etc/ssl/cert.pem") (literal "/private/etc/ssl/openssl.cnf"))
+    (allow network-outbound (remote tcp "*:443"))
+    """
+
+  // Resolve the sole permitted host without exposing system DNS services to the child.
+  // curl still checks the server certificate against the original host name.
+  private static func addresses() async -> String {
+    await withCheckedContinuation { continuation in
+      DispatchQueue.global(qos: .utility).async {
+        var addresses: UnsafeMutablePointer<addrinfo>?
+        var hints = addrinfo()
+        hints.ai_socktype = SOCK_STREAM
+        hints.ai_flags = AI_ADDRCONFIG
+        guard getaddrinfo("files.pythonhosted.org", nil, &hints, &addresses) == 0,
+          let first = addresses else { continuation.resume(returning: ""); return }
+        defer { freeaddrinfo(first) }
+        var values: [String] = []
+        while let address = addresses?.pointee {
+          addresses = address.ai_next
+          var host = [CChar](repeating: 0, count: Int(NI_MAXHOST))
+          if getnameinfo(address.ai_addr, address.ai_addrlen, &host, socklen_t(host.count), nil, 0, NI_NUMERICHOST) == 0 {
+            let ip = String(decoding: host.prefix { $0 != 0 }.map { UInt8(bitPattern: $0) }, as: UTF8.self)
+            values.append(address.ai_family == AF_INET6 ? "[" + ip + "]" : ip)
           }
         }
-        try Task.checkCancellation()
-        try package.verify(data)
-        progress(1)
-        return data
-      } onCancel: {
-        session.invalidateAndCancel()
+        continuation.resume(returning: values.joined(separator: ","))
       }
-    } catch {
-      try Task.checkCancellation()
-      if let failure = error as? PackageError { throw failure }
-      throw PackageError.download
     }
   }
 }

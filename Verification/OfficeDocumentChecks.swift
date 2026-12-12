@@ -1,0 +1,105 @@
+// Run in a disposable Check.app linked to the bundled interpreter (script/check_python_skills.sh).
+import Foundation
+
+struct VoiceError: LocalizedError {
+  let message: String
+  init(_ message: String) { self.message = message }
+  var errorDescription: String? { message }
+}
+
+@main struct OfficeDocumentChecks {
+  static func main() async throws {
+    typealias Format = PythonScript.Format
+    let cases: [(String, String?, Format)] = [
+      ("把 CSV 表格转为 Excel 文件", "csv", .xlsx),
+      ("将 TXT 一行一段写入 Word 文档", "txt", .docx),
+      ("把 Markdown 转成 PPT", "md", .pptx),
+      ("读取 Excel 表格，导出 CSV", "xlsx", .csv),
+      ("提取 Word 文档里的文字，导出 TXT", "docx", .txt),
+      ("把 XLS 转成 XLSX", "xls", .xlsx),
+      ("输出 PowerPoint 文件", nil, .pptx),
+    ]
+    for (instruction, input, output) in cases {
+      let requirements = try FileRequirements(instruction)
+      precondition(requirements.inputFormat == input && requirements.format == output, instruction)
+      precondition(OfficeDocument.prompt(for: requirements, many: false, inputTypes: "") != nil)
+    }
+    for instruction in ["导出 XLSM", "输出 PPTM", "转为 DOCM", "输出 XLSX 或者 DOCX"] {
+      precondition((try? FileRequirements(instruction)) == nil, instruction)
+    }
+    let plain = try FileRequirements("Count each word and output TXT")
+    precondition(plain.inputFormat == nil && plain.format == .txt)
+    precondition(OfficeDocument.prompt(for: plain, many: false, inputTypes: "txt") == nil)
+    print("PASS Office aliases, format conflicts and plain text routing")
+
+    let conversion = try PythonScript("""
+      # output: xlsx
+      from yuji_progress import track
+      import csv, io, xlsxwriter
+      def process(data):
+          rows = list(csv.reader(io.StringIO(data.decode('utf-8-sig'))))
+          out = io.BytesIO()
+          with xlsxwriter.Workbook(out, {'in_memory': True, 'strings_to_formulas': False, 'strings_to_urls': False}) as book:
+              sheet = book.add_worksheet()
+              for i, row in enumerate(track(rows)):
+                  sheet.write_row(i, 0, row)
+          return out.getvalue()
+      """, instruction: "把 CSV 转成 Excel 表格")
+    try await conversion.preflight(requireProgress: true)
+    let sample = Data("姓名,备注\n张三,\"甲,乙\"\n".utf8)
+    let converted = try await conversion.execute(on: sample, requireProgress: true)
+    let checked = try await PythonSandbox.run("""
+      import io, openpyxl
+      def process(data):
+          with io.BytesIO(data) as buf:
+              book = openpyxl.load_workbook(buf, read_only=True)
+              rows = list(book.active.values)
+              book.close()
+              return b'OK' if rows == [('姓名','备注'), ('张三','甲,乙')] else b'bad'
+      """, input: converted)
+    precondition(checked == Data("OK".utf8))
+    print("PASS real CSV to XLSX with Chinese content, quoted field and progress")
+
+    let samples: [(String, Format)] = [("xlsx", .xlsx), ("docx", .docx), ("pptx", .pptx)]
+    var workbook = Data()
+    for (ext, format) in samples {
+      let instruction = "将 \(ext) 处理后输出 \(ext)"
+      let script = try PythonScript("""
+        # output: \(ext)
+        from yuji_progress import progress
+        def process(data):
+            progress(1, 1)
+            return data
+        """, instruction: instruction)
+      try await script.preflight(requireProgress: true)
+      let sample = try await OfficeDocument.fixture(for: script.requirements, code: script.code)!
+      let result = try await script.execute(on: sample)
+      precondition(result == sample)
+      if format == .xlsx { workbook = sample }
+      for invalid in [Data("not an Office document".utf8), Data(sample.prefix(80))] {
+        do {
+          try await OfficeDocument.validate(invalid, as: format)
+          fatalError("Malformed Office output accepted")
+        } catch is VoiceError {}
+      }
+      print("PASS create, validate, reopen and reject damaged \(ext)")
+    }
+    do {
+      try await OfficeDocument.validate(workbook, as: .docx)
+      fatalError("Wrong Office type accepted")
+    } catch is VoiceError {}
+    let active = try await PythonSandbox.run("""
+      import io, zipfile
+      def process(data):
+          out = io.BytesIO(data)
+          with zipfile.ZipFile(out, 'a') as book:
+              book.writestr('xl/vbaProject.bin', b'dummy')
+          return out.getvalue()
+      """, input: workbook)
+    do {
+      try await OfficeDocument.validate(active, as: .xlsx)
+      fatalError("Active content accepted")
+    } catch is VoiceError {}
+    print("PASS rejected cross-format and macro-bearing output")
+  }
+}
