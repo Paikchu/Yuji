@@ -5,6 +5,7 @@ enum BarPhase {
   case listening(VoiceMode, prompt: String? = nil, hint: String? = nil)
   case thinking
   case rewriting
+  case fileCommand(String)
   case processing(String)
   case notice(String)
 }
@@ -79,7 +80,7 @@ private extension VoiceMode {
 }
 
 private struct BarContent: Equatable {
-  enum Kind { case listening, working, notice }
+  enum Kind { case listening, fileCommand, working, notice }
   let kind: Kind
   let mode: VoiceMode
   let title: String
@@ -102,6 +103,11 @@ private struct BarContent: Equatable {
       showsSymbol = true
       mode = .rewrite
       title = "改写中"
+    case .fileCommand(let label):
+      kind = .fileCommand
+      mode = .rewrite
+      showsSymbol = false
+      title = label
     case .processing(let message):
       kind = .working
       showsSymbol = false
@@ -116,6 +122,7 @@ private struct BarContent: Equatable {
   }
 
   var accessibilityLabel: String {
+    if kind == .fileCommand { return "正在识别文件操作，" + title + "，左侧取消" }
     guard kind == .listening else { return title }
     return "正在录音，" + title + "，左侧取消，右侧完成"
   }
@@ -198,7 +205,7 @@ final class VoiceBar: NSView {
         : (content.title as NSString).size(withAttributes: [.font: Metrics.font]).width + 1
       let trailing: CGFloat
       switch content.kind {
-      case .listening,
+      case .listening, .fileCommand,
            .working where content.showsSymbol:
         titleX = Metrics.height + 3
         trailing = titleX + 8 + Metrics.meterWidth
@@ -211,7 +218,11 @@ final class VoiceBar: NSView {
       }
       width = min(maxWidth, 2 * ceil((titleX + labelWidth + trailing) / 2))
       titleWidth = max(0, width - titleX - trailing)
-      meterX = width - (content.kind == .listening ? titleX + Metrics.meterWidth / 2 : 19)
+      switch content.kind {
+      case .listening: meterX = width - titleX - Metrics.meterWidth / 2
+      case .fileCommand: meterX = width - trailing / 2
+      default: meterX = width - 19
+      }
     }
 
     func interpolated(to end: Layout, progress: CGFloat) -> Layout {
@@ -437,7 +448,8 @@ final class VoiceBar: NSView {
     defer { CATransaction.commit() }
 
     if wasCompleting { finishButton.transform = CATransform3DIdentity }
-    let maxWidth = next.kind == .listening ? min(BottomPanelStyle.fileWidth, bounds.width - 24) : bounds.width - 24
+    let compact = next.kind == .listening || next.kind == .fileCommand
+    let maxWidth = compact ? min(BottomPanelStyle.fileWidth, bounds.width - 24) : bounds.width - 24
     let layout = Layout(content: next, maxWidth: maxWidth)
     let changed = previous != nil && previous != next
     if changed || previous == nil || !animated {
@@ -468,7 +480,7 @@ final class VoiceBar: NSView {
     }
     content = next
     setAccessibilityLabel(next.accessibilityLabel)
-    toolTip = next.kind == .listening ? next.title : nil
+    toolTip = compact ? next.title : nil
     render(reduceMotion: reduceMotion)
     setActive(true)
   }
@@ -511,6 +523,8 @@ final class VoiceBar: NSView {
     transition = reduceMotion ? 1 : min(1, transition + dt / 0.24)
     if content?.kind == .listening {
       meterState.update(targetSample, dt: dt, reduceMotion: reduceMotion)
+    } else if content?.kind == .fileCommand {
+      processingTime += dt
     } else if content?.kind == .working {
       processingTime += dt
       if processingTime > 0.21 {
@@ -562,9 +576,11 @@ final class VoiceBar: NSView {
     for text in [title, outgoingTitle] {
       text.position = CGPoint(x: layout.titleX + text.bounds.width / 2, y: y)
     }
-    outgoingTitle.opacity = outgoingOpacity * Float(max(0, 1 - transition * 3))
+    // Keep the filename and cancel control still while the waveform settles into three dots.
+    let fileCommand = content?.kind == .fileCommand
+    outgoingTitle.opacity = fileCommand ? 0 : outgoingOpacity * Float(max(0, 1 - transition * 3))
     let room = min(1, max(0, (layout.titleWidth - title.bounds.width + 10) / 8))
-    title.opacity = Float(room * max(0, min(1, (transition - 0.36) * 2)))
+    title.opacity = fileCommand ? 1 : Float(room * max(0, min(1, (transition - 0.36) * 2)))
     let pixels = modeIcon.contentsScale
     let icon = modeIcon.bounds.size
     let iconX = layout.titleX + (Metrics.symbolWidth - icon.width) / 2
@@ -578,7 +594,7 @@ final class VoiceBar: NSView {
     let buttons = max(0, layout.listening * 4 - 3)
     cancelButton.position = CGPoint(x: y, y: y)
     finishButton.position = CGPoint(x: width - y, y: y)
-    cancelButton.opacity = Float(buttons)
+    cancelButton.opacity = fileCommand ? 1 : Float(buttons)
     finishButton.opacity = Float(buttons)
   }
 
@@ -734,13 +750,14 @@ final class VoiceBar: NSView {
   }
 
   private func control(at event: NSEvent) -> Control? {
-    guard activeRunning, content?.kind == .listening, cancelButton.opacity > 0.1 else { return nil }
+    guard activeRunning, content?.kind == .listening || content?.kind == .fileCommand,
+      cancelButton.opacity > 0.1 else { return nil }
     let point = convert(event.locationInWindow, from: nil)
     let local = surface.convert(point, from: layer)
     let radius = BottomPanelStyle.hitSize / 2
     guard abs(local.y - Metrics.height / 2) <= radius else { return nil }
     if abs(local.x - cancelButton.position.x) <= radius { return .cancel }
-    if abs(local.x - finishButton.position.x) <= radius { return .finish }
+    if content?.kind == .listening, abs(local.x - finishButton.position.x) <= radius { return .finish }
     return nil
   }
 
@@ -847,7 +864,8 @@ final class VoiceBar: NSView {
   func show(_ p: BarPhase, on screen: NSScreen? = nil) {
     generation += 1
     let listening = if case .listening = p { true } else { false }
-    panel.ignoresMouseEvents = !listening
+    let fileCommand = if case .fileCommand = p { true } else { false }
+    panel.ignoresMouseEvents = !listening && !fileCommand
     // Follow the pointer for a new recording, then stay on that display until delivery.
     if !panel.isVisible || placement == nil || screen != nil || (showingNotice && listening) {
       placement = BottomPanelPlacement(screen: screen)

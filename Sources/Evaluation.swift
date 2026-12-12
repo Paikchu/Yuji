@@ -21,7 +21,8 @@ struct Evaluation {
       if row.mode == .rewrite {
         let skills = (row.skills ?? []).map { VoiceSkill(name: $0.name, instruction: $0.instruction) }
         let selection = row.selection.flatMap { $0.isEmpty ? nil : $0 }
-        let route = try await writer.command(row.raw, in: skills, context: selection == nil ? .speech : .text)
+        let command = SkillCommand(selection == nil ? .speech : .text, in: skills)
+        let route = try await writer.command(row.raw, for: command)
         switch route {
         case .inline(let skill, let material):
           record["skill"] = skill.name
@@ -42,6 +43,8 @@ struct Evaluation {
           record["candidates"] = matches.map(\.name)
         case .missing:
           record["dictation_route"] = "missing"
+        case .noFileAction:
+          throw VoiceError("文字请求进入了文件处理")
         case .rewrite:
           if let selection {
             record["dictation_route"] = "rewrite"
@@ -304,18 +307,19 @@ enum SkillMatchingCheck {
     _ = try await writer.container()
     var failures = 0
     for scenario in fixture.cases {
+      let file = scenario.finderFile == true || scenario.expectedFormat != nil
+      let command = SkillCommand(file ? .file : .text, in: skills)
       let request: String
       if let file = scenario.file {
         request = try await readRecording(Microphone.file(URL(fileURLWithPath: file)), using: speech,
-          terms: Array(skills.prefix(12).map(\.name))).transcript.text
+          terms: command.recognitionTerms).transcript.text
       } else {
         request = scenario.request
       }
       let start = now()
-      let file = scenario.finderFile == true || scenario.expectedFormat != nil
       let route: SkillRoute
       do {
-        route = try await writer.command(request, in: skills, context: file ? .file : .text)
+        route = try await writer.command(request, for: command)
       } catch {
         guard let issue = scenario.expectedIssue, error.localizedDescription.contains(issue) else { throw error }
         let evidence: [String: Any] = ["request": request, "issue": error.localizedDescription, "passed": true]
@@ -325,6 +329,7 @@ enum SkillMatchingCheck {
       let actual: [String]
       switch route {
       case .rewrite: actual = ["rewrite"]
+      case .noFileAction: actual = ["ignore"]
       case .missing: actual = ["missing"]
       case .skills(let matches): actual = matches.map(\.name)
       case .inline(let skill, _): actual = file ? ["unexpected-inline"] : [skill.name]
@@ -377,7 +382,7 @@ enum SkillMatchingCheck {
         case .rewrite: output = try await writer.rewrite(source, instruction: request)
         case .skills(let matches): output = try await writer.runSkill(matches[0], on: source)
         case .inline(let skill, let input): output = try await writer.runSkill(skill, on: input)
-        case .missing: throw VoiceError("没有匹配的技能或改写指令。")
+        case .missing, .noFileAction: throw VoiceError("没有匹配的技能或改写指令。")
         }
         row["output"] = output
         passed = (scenario.outputContains ?? []).allSatisfy { output.contains($0) }

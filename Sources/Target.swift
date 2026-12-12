@@ -366,7 +366,10 @@ struct EditTarget {
       repeat {
         let copiedVersion = board.changeCount
         if copiedVersion != version {
-          let text = board.string(forType: .string)
+          // A copied Finder item can also offer its filename as text. Only an actual text
+          // selection should reach rewrite, even if Finder could not resolve a file URL via AX.
+          let finderItem = app.bundleIdentifier == "com.apple.finder" && board.types?.contains(.fileURL) == true
+          let text = finderItem ? nil : board.string(forType: .string)
           guard board.changeCount == copiedVersion else { return nil }
           PasteLease.restore(saved, to: board)
           return text

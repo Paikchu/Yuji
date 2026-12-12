@@ -365,11 +365,25 @@ enum SkillOutput {
   }
 }
 
-enum SkillContext { case speech, text, file }
+/// Freeze the input and its vocabulary together, before speech recognition or name matching.
+struct SkillCommand: Sendable {
+  enum Context: Sendable { case speech, text, file }
+  let context: Context
+  let skills: [VoiceSkill]
+
+  init(_ context: Context, in catalog: [VoiceSkill]) {
+    self.context = context
+    let input: VoiceSkill.Input = context == .file ? .file : .text
+    skills = catalog.filter { $0.input == input }
+  }
+
+  var recognitionTerms: [String] { skills.prefix(12).map(\.name) }
+}
 
 enum SkillRoute: Equatable {
   case rewrite
   case missing
+  case noFileAction
   case skills([VoiceSkill])
   case inline(VoiceSkill, String)
 

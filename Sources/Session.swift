@@ -6,7 +6,7 @@ private let traceControls = ProcessInfo.processInfo.environment["YUJI_TEST_CONTR
 private func traceControl(_ text: String) { if traceControls { fputs(text + "\n", stderr) } }
 private enum CapturePurpose {
   case voice(VoiceMode, Vocabulary)
-  case command([VoiceSkill], files: [SkillFile] = [])
+  case command(SkillCommand, files: [SkillFile] = [])
   case skill(VoiceSkill)
 }
 
@@ -30,8 +30,8 @@ private enum CapturePurpose {
       return Task.detached(priority: .userInitiated) { [app, recognitionContext] in
         vocab.recognitionTerms(app: app, context: recognitionContext)
       }
-    case .command(let skills, _):
-      return Task { skills.prefix(12).map(\.name) }
+    case .command(let command, _):
+      return Task { command.recognitionTerms }
     case .skill:
       return Task { [] }
     }
@@ -407,8 +407,8 @@ private enum CapturePurpose {
         if let shortcut {
           runFiles(files, skill: shortcut, request: "")
         } else {
-          let skills = keys.skills.editorSkills.filter { $0.input == .file }
-          startCapture(.command(skills, files: files), in: origin)
+          let command = SkillCommand(.file, in: keys.skills.editorSkills)
+          startCapture(.command(command, files: files), in: origin)
         }
       case .unavailable(let reason):
         selectionTask = nil
@@ -422,14 +422,19 @@ private enum CapturePurpose {
   }
 
   private func prepareVoiceCommand(in origin: NSRunningApplication?) {
-    let skills = keys.skills.editorSkills
-    prepareInput(in: origin, captureCaret: !skills.isEmpty) { [weak self] selection, caret in
+    let catalog = keys.skills.editorSkills
+    prepareInput(in: origin, captureCaret: catalog.contains { $0.input == .text }) { [weak self] selection, caret in
       guard let self else { return }
-      if skills.isEmpty && selection == nil {
-        self.show(message: "请先选中可读取的文字")
+      guard NSWorkspace.shared.frontmostApplication == origin else {
+        self.show(message: "选区已变化，请重新选择")
         return
       }
-      self.startCapture(.command(skills), in: origin, selection: selection, caret: caret)
+      let command = SkillCommand(selection == nil ? .speech : .text, in: catalog)
+      if command.skills.isEmpty && selection == nil {
+        self.show(message: "请先选中文字或在 Finder 中选中文件")
+        return
+      }
+      self.startCapture(.command(command), in: origin, selection: selection, caret: caret)
     }
   }
 
@@ -475,7 +480,7 @@ private enum CapturePurpose {
     let s = Capture(purpose, origin: origin, selection: selection, caret: caret)
     switch purpose {
     case .voice(let mode, _): overlay.show(.listening(mode))
-    case .command(_, let files) where !files.isEmpty:
+    case .command(let command, _) where command.context == .file:
       overlay.show(.listening(.rewrite, prompt: s.fileLabel))
     case .command:
       let hint = selection == nil ? "说出要做的事和内容" : "说出技能或改写要求"
@@ -535,10 +540,8 @@ private enum CapturePurpose {
     meter?.invalidate()
     overlay.bar.sampleProvider = nil
     switch s.purpose {
-    case .command(_, let files) where !files.isEmpty:
-      filePanel.start(s.id, name: "识别指令", input: s.fileLabel, screen: overlay.panel.screen,
-                      from: overlay.fileHandoff) { [weak self] in self?.cancel() }
-      overlay.hide()
+    case .command(let command, _) where command.context == .file:
+      overlay.show(.fileCommand(s.fileLabel))
     case .command: overlay.show(.rewriting)
     case .voice, .skill: overlay.show(.thinking)
     }
@@ -559,12 +562,8 @@ private enum CapturePurpose {
       self.overlay.bar.reach(.composing)
       let sourceText = raw.text
       switch s.purpose {
-      case .command(let skills, _):
-        let context: SkillContext = !s.files.isEmpty ? .file : (s.selection != nil ? .text : .speech)
-        if !s.files.isEmpty {
-          self.filePanel.beginFile(s.id, name: "匹配指令", input: s.fileLabel, index: 1, total: 1)
-        }
-        let route = try await self.writer.command(raw.text, in: skills, context: context)
+      case .command(let command, _):
+        let route = try await self.writer.command(raw.text, for: command)
         try Task.checkCancellation()
         try await self.apply(route, capture: s, instruction: raw.text, raw: sourceText)
       case .voice(let mode, let vocab):
@@ -617,8 +616,9 @@ private enum CapturePurpose {
     _ route: SkillRoute, capture: Capture, instruction: String, raw: String
   ) async throws {
     switch route {
+    case .noFileAction:
+      throw VoiceError("未执行文件操作，请直接说出处理要求")
     case .rewrite:
-      if !capture.files.isEmpty { throw VoiceError("未执行文件操作，请直接说出处理要求") }
       try await rewrite(capture, instruction: instruction, raw: raw)
     case .missing:
       guard !capture.files.isEmpty else { throw VoiceError("找不到这个技能") }
@@ -641,17 +641,14 @@ private enum CapturePurpose {
         }))
       }
       options.append(("取消", { [weak self] in self?.cancel() }))
-      let screen = capture.files.isEmpty ? nil : filePanel.screen
-      if !capture.files.isEmpty { filePanel.dismissForChoice(capture.id) }
-      overlay.choose(options, on: screen)
+      overlay.choose(options)
     }
   }
 
   private func activate(_ skill: VoiceSkill, capture: Capture, request: String) {
     if let reason = keys.skills.unavailableReason(skill) {
       working = nil
-      if filePanel.running == capture.id { filePanel.finish(capture.id, .failed(reason)) }
-      else { show(message: reason) }
+      show(message: reason)
       scheduleIdle()
       return
     }
@@ -674,13 +671,12 @@ private enum CapturePurpose {
     }
     let name = skill?.name ?? "文件处理"
     let instruction = skill?.instruction ?? request
-    if filePanel.running != id {
-      let screen = overlay.panel.isVisible ? overlay.panel.screen : nil
-      overlay.hide()
-      filePanel.start(id, name: name, input: first.url.lastPathComponent, screen: screen) { [weak self] in
-        self?.cancel()
-      }
+    let screen = overlay.panel.isVisible ? overlay.panel.screen : nil
+    let voice = finishingCapture?.id == id ? overlay.fileHandoff : nil
+    filePanel.start(id, name: name, input: first.url.lastPathComponent, screen: screen, from: voice) { [weak self] in
+      self?.cancel()
     }
+    overlay.hide()
     render(id) {
       let existing: FileProgram?
       if let skill {

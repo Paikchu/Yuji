@@ -5,6 +5,10 @@
     {"name":"转为英文","instruction":"翻译成英语。"}
   ],
   "cases":[
+    {"request":"图片处理","finderFile":false,"expected":["rewrite"]},
+    {"request":"请用转为英文","finderFile":false,"expected":["转为英文"]},
+    {"request":"改写成英文","finderFile":false,"expected":["转为英文"]},
+    {"request":"改写成英文","finderFile":true,"expected":["missing"]},
     {"request":"图片处理","finderFile":true,"expected":["图片处理"]},
     {"request":"图片处理，把这张图压缩到150KB","finderFile":true,"expected":["图片处理"]},
     {"request":"用图片处理，把这张图转为 JPG","finderFile":true,"expected":["图片处理"]},
@@ -17,8 +21,8 @@
     {"request":"把每份文本都转成大写，输出 TXT","finderFile":true,"expected":["missing"]},
     {"request":"把名单转换成 CSV 文件","finderFile":true,"expected":["missing"]},
     {"request":"把所有图片压缩到 80KB 以内，保存成 JPG","finderFile":true,"expected":["missing"]},
-    {"request":"先不要用图片处理","finderFile":true,"expected":["rewrite"]},
-    {"request":"他说要图片处理","finderFile":true,"expected":["rewrite"]},
-    {"request":"明天去看电影","finderFile":true,"expected":["rewrite"]}
+    {"request":"先不要用图片处理","finderFile":true,"expected":["ignore"]},
+    {"request":"他说要图片处理","finderFile":true,"expected":["ignore"]},
+    {"request":"明天去看电影","finderFile":true,"expected":["ignore"]}
   ]
 }

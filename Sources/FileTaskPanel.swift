@@ -32,8 +32,6 @@ import SwiftUI
     panel.setFrameOrigin(NSPoint(x: panel.frame.minX, y: frame.maxY + 6))
   }
 
-  var screen: NSScreen? { panel.screen }
-
   func start(_ id: UUID, name: String, input: String? = nil, screen: NSScreen? = nil,
              from voice: VoiceHandoff? = nil, cancel: @escaping () -> Void) {
     expiry?.cancel()
@@ -71,13 +69,6 @@ import SwiftUI
     }
     panel.contentView?.layoutSubtreeIfNeeded()
     panel.displayIfNeeded()
-  }
-
-  func dismissForChoice(_ id: UUID) {
-    guard running == id else { return }
-    running = nil
-    state.cancel = nil
-    panel.orderOut(nil)
   }
 
   // Temporary presentation only. The underlying file may still advance while the toast is visible.

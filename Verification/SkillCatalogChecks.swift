@@ -55,6 +55,20 @@ import Foundation
     precondition(blocked.readOnly && corrupt.data(forKey: "voiceSkills.v2") == invalid)
     var photo = VoiceSkill(name: "图片处理", instruction: "压缩到 150 KB")
     photo.input = .file
+    let catalog = [photo, translation]
+    for context in [SkillCommand.Context.text, .speech] {
+      let command = SkillCommand(context, in: catalog)
+      precondition(command.skills == [translation] && command.recognitionTerms == ["转为英文"])
+      precondition(SkillRoute.exact("图片处理", in: command.skills) == nil)
+      precondition(SkillRoute.exact("转为英文", in: command.skills) == .skills([translation]))
+    }
+    let files = SkillCommand(.file, in: catalog)
+    precondition(files.skills == [photo] && files.recognitionTerms == ["图片处理"])
+    precondition(SkillRoute.exact("转为英文", in: files.skills) == nil)
+    precondition(SkillRoute.exact("请用图片处理", in: files.skills) == .skills([photo]))
+    precondition(SkillCommand(.text, in: [photo]).skills.isEmpty)
+    precondition(SkillCommand(.file, in: [translation]).skills.isEmpty)
+    print("PASS input type isolates vocabulary and exact skill matching before recognition")
     let code = "# output: jpg\ndef process(data):\n    return data"
     func waitForBuild() async throws {
       for _ in 0..<200 {
