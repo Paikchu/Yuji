@@ -35,7 +35,7 @@ enum DraftDelivery {
       waitForFrames(rate)
       precondition(journey.position == VoiceStage.delivering.stop && journey.position < 1)
       checkProgressRing(rate: rate)
-      print("PASS at \(rate) Hz: stage stops, centered ring, checkmark, yellow clipboard and paste notice")
+      print("PASS at \(rate) Hz: stage stops, centered ring, checkmark, yellow clipboard and warning notice")
     }
   }
 
@@ -97,12 +97,12 @@ enum DraftDelivery {
     checkSuccess(.inserted) // Insertion confirmed before the first progress frame.
     precondition(ring.strokeColor == accent)
 
-    for style: VoiceNotice in [.info, .sent, .unchanged, .clipboard, .warning, .failure] {
+    for style: VoiceNotice in [.info, .unchanged, .clipboard, .warning, .failure] {
       precondition(style.symbol != nil, "Missing notice symbol for \(style)")
     }
-    let message = "已发送粘贴请求"
+    let message = "长稿未完整写入，可在识别历史查看"
     bar.configure(.thinking, animate: false)
-    bar.configure(.notice(message, style: .sent), animate: true)
+    bar.configure(.notice(message, style: .warning), animate: true)
     for _ in 0..<(rate / 2) {
       tick()
       precondition(check.opacity == 0 && clipboard.opacity == 0)

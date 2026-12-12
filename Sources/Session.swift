@@ -14,10 +14,6 @@ private enum CapturePurpose {
 @MainActor private final class Capture {
   let id = UUID(), stream = AudioStream(), app: String
   let purpose: CapturePurpose
-  var fileLabel: String {
-    guard case .files(let files) = purpose else { return "" }
-    return files.count == 1 ? files[0].url.lastPathComponent : "\(files.count) 个文件"
-  }
   let origin: NSRunningApplication?
   var recognitionContext = ""
   lazy var recognitionTerms: Task<[String], Never> = {
@@ -420,7 +416,7 @@ private enum CapturePurpose {
     switch purpose {
     case .voice(let mode, _): overlay.show(.listening(mode))
     case .files:
-      overlay.show(.listening(.rewrite, prompt: "请说处理要求 · " + s.fileLabel))
+      overlay.show(.fileListening)
     case .rewrite:
       overlay.show(.listening(.rewrite, prompt: "请说改写要求"))
     case .compose:
@@ -479,7 +475,7 @@ private enum CapturePurpose {
     meter?.invalidate()
     overlay.bar.sampleProvider = nil
     switch s.purpose {
-    case .files: overlay.show(.fileCommand(s.fileLabel))
+    case .files: overlay.show(.fileCommand)
     case .rewrite: overlay.show(.rewriting)
     case .compose, .voice: overlay.show(.thinking)
     }

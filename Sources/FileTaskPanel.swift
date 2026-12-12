@@ -340,7 +340,7 @@ private struct FileSurface: ViewModifier, Animatable {
       .frame(width: (width - 2 * horizontal) / scale)
       .scaleEffect(scale, anchor: .bottom)
       .frame(width: width)
-      .opacity(min(1, 0.48 + progress))
+      .opacity(min(1, max(0, (progress - 0.35) / 0.5)))
       .background {
         shape.fill(LinearGradient(colors: BottomPanelStyle.surface.map { Color(nsColor: $0) },
                                   startPoint: .bottom, endPoint: .top))

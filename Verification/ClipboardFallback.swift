@@ -262,7 +262,11 @@ let now = { ProcessInfo.processInfo.systemUptime }
       guard case .pasteRequested = result, case .pasteRequested = second else {
         throw VoiceError("Expected two dispatched pastes")
       }
-      try await requireDeliveryReceipt(result, "已发送粘贴请求")
+      let previousLabel = overlay.bar.accessibilityLabel()
+      overlay.finish(result)
+      try require(overlay.bar.accessibilityLabel() == previousLabel, "Unexpected paste receipt")
+      try await Task.sleep(for: .milliseconds(350))
+      try require(!overlay.panel.isVisible, "Unconfirmed paste did not dismiss silently")
       try require(received() == text + "下一句", "Drafts not delivered once in order")
       let restored = systemBoard.pasteboardItems ?? []
       try require(restored.count == 2 && restored[0].string(forType: .string) == "原剪贴板"

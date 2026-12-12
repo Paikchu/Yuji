@@ -25,7 +25,7 @@ enum DraftDelivery {
       voice.show(.listening(.dictate))
       try! await Task.sleep(for: .milliseconds(280))
       if let source = voice.fileHandoff {
-        precondition(source.size == NSSize(width: 134, height: 28))
+        precondition(source.size == NSSize(width: 108, height: 28))
       }
       let label = "3 个文件"
       let screen = voice.panel.screen
@@ -35,29 +35,33 @@ enum DraftDelivery {
       precondition(voice.bar.accessibilityLabel() == "改写中" && file.running == nil)
       voice.hide()
       try! await Task.sleep(for: .milliseconds(150))
-      voice.show(.listening(.rewrite, prompt: "请说处理要求 · " + label), on: screen)
+      voice.show(.fileListening, on: screen)
       try! await Task.sleep(for: .milliseconds(290))
-      voice.show(.fileCommand(label))
+      voice.show(.fileCommand)
       precondition(voice.panel.isVisible && !voice.panel.ignoresMouseEvents && file.running == nil)
       precondition(voice.panel.screen == screen && !voice.panel.isKeyWindow)
       voice.hide()
       try! await Task.sleep(for: .milliseconds(150))
-      voice.show(.listening(.rewrite, prompt: "请说处理要求 · " + label))
+      voice.show(.fileListening)
       try! await Task.sleep(for: .milliseconds(300))
       let frame = voice.panel.frame
       let size = voice.fileHandoff?.size
-      voice.show(.fileCommand(label))
+      if let size { precondition(size == NSSize(width: 108, height: 28)) }
+      voice.show(.fileCommand)
       voice.bar.reach(.recognizing(completed: 1, total: 2))
       voice.bar.reach(.composing)
       try! await Task.sleep(for: .milliseconds(360))
       precondition(voice.panel.isVisible && !voice.panel.ignoresMouseEvents && file.running == nil)
-      precondition(voice.fileHandoff?.size == size && voice.panel.frame == frame)
-      precondition(voice.bar.accessibilityLabel()?.contains(label) == true)
+      precondition(voice.panel.frame == frame)
+      if let source = voice.fileHandoff {
+        precondition(source.size == NSSize(width: 28, height: 28))
+      }
+      precondition(voice.bar.accessibilityLabel() == "正在识别文件操作，点击取消")
       if let size {
         var pendingCancelled = false
         voice.bar.cancel = { pendingCancelled = true }
         voice.bar.finish = { fatalError("Finished the same recording twice") }
-        for x in [frame.width / 2 + size.width / 2 - 14, frame.width / 2 - size.width / 2 + 14] {
+        for x in [frame.width / 2 + size.width / 2 - 14, frame.width / 2] {
           for event in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
             let click = NSEvent.mouseEvent(with: event, location: NSPoint(x: x, y: frame.height / 2),
               modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
@@ -91,7 +95,7 @@ enum DraftDelivery {
       precondition(cancellations == 1)
       file.finish(id, .cancelled)
       precondition(NSWorkspace.shared.frontmostApplication == front)
-      print("PASS text rewrite, stable file controls through recognition, direct handoff and cancellation at both stages")
+      print("PASS text rewrite, centered file recognition ring, direct handoff and cancellation at both stages")
       exit(0)
     }
     app.run()

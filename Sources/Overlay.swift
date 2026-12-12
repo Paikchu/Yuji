@@ -5,17 +5,16 @@ enum BarPhase {
   case listening(VoiceMode, prompt: String? = nil)
   case thinking
   case rewriting
-  case fileCommand(String)
+  case fileListening, fileCommand
   case notice(String, style: VoiceNotice = .info)
 }
 
 enum VoiceNotice {
-  case info, sent, unchanged, clipboard, warning, failure
+  case info, unchanged, clipboard, warning, failure
 
   var symbol: NSImage? {
     let (name, color): (String, NSColor) = switch self {
     case .info: ("info.circle", BottomPanelStyle.blue)
-    case .sent: ("paperplane.circle", BottomPanelStyle.blue)
     case .unchanged: ("equal.circle", .lightGray)
     case .clipboard: ("list.clipboard", BottomPanelStyle.clipboardYellow)
     case .warning: ("exclamationmark.circle", BottomPanelStyle.amber)
@@ -73,17 +72,17 @@ struct VoiceSample {
 }
 
 private extension VoiceMode {
-  var symbol: NSImage? {
+  func symbol(file: Bool) -> NSImage? {
     let name: String
     switch self {
     case .dictate: name = "mic.fill"
     case .translate: name = "translate"
-    case .rewrite: name = "square.and.pencil"
+    case .rewrite: name = file ? "doc" : "square.and.pencil"
     }
     let image = NSImage(systemSymbolName: name, accessibilityDescription: title)
       ?? NSImage(systemSymbolName: "character.bubble", accessibilityDescription: title)
     let config = NSImage.SymbolConfiguration(pointSize: self == .translate ? 11 : 12, weight: .semibold)
-      .applying(.init(paletteColors: [accent]))
+      .applying(.init(paletteColors: [.white]))
     return image?.withSymbolConfiguration(config)
   }
 
@@ -97,11 +96,12 @@ private extension VoiceMode {
 }
 
 private struct BarContent: Equatable {
-  enum Kind { case listening, fileCommand, progress, notice }
+  enum Kind { case listening, progress, notice }
   let kind: Kind
   let mode: VoiceMode
   let title: String
   let showsSymbol: Bool
+  var fileInput = false
   var noticeStyle: VoiceNotice?
 
   init(_ phase: BarPhase, previous: BarContent?) {
@@ -121,11 +121,18 @@ private struct BarContent: Equatable {
       showsSymbol = false
       mode = .rewrite
       title = "改写中"
-    case .fileCommand(let label):
-      kind = .fileCommand
+    case .fileListening:
+      kind = .listening
+      mode = .rewrite
+      showsSymbol = true
+      fileInput = true
+      title = "请说处理要求"
+    case .fileCommand:
+      kind = .progress
+      fileInput = true
       mode = .rewrite
       showsSymbol = false
-      title = label
+      title = "正在识别文件操作"
     case .notice(let message, let style):
       kind = .notice
       noticeStyle = style
@@ -136,7 +143,7 @@ private struct BarContent: Equatable {
   }
 
   var accessibilityLabel: String {
-    if kind == .fileCommand { return "正在识别文件操作，" + title + "，左侧取消" }
+    if fileInput && kind == .progress { return title + "，点击取消" }
     guard kind == .listening else { return title }
     return "正在录音，" + title + "，左侧取消，右侧完成"
   }
@@ -201,6 +208,8 @@ final class VoiceBar: NSView {
 
   private enum Metrics {
     static let height: CGFloat = 28
+    static let recordingWidth: CGFloat = 108
+    static let cancelFill = NSColor(white: 1, alpha: 0.13)
     static let buttonSize: CGFloat = 20
     static let transitionDuration: CGFloat = 0.24
     static let ringFillDuration: CGFloat = 0.14
@@ -234,22 +243,23 @@ final class VoiceBar: NSView {
         titleWidth = 0
         meterX = width / 2
         return
-      case .listening, .fileCommand:
+      case .listening where content.showsSymbol:
+        width = min(maxWidth, Metrics.recordingWidth)
+        titleWidth = Metrics.symbolWidth
+        titleX = (width - titleWidth) / 2
+        meterX = width / 2
+        return
+      case .listening:
         titleX = Metrics.height + 3
         trailing = titleX + 8 + Metrics.meterWidth
       case .notice:
         titleX = 30
         trailing = 12
       }
-      let labelWidth = content.showsSymbol ? Metrics.symbolWidth
-        : (content.title as NSString).size(withAttributes: [.font: Metrics.font]).width + 1
+      let labelWidth = (content.title as NSString).size(withAttributes: [.font: Metrics.font]).width + 1
       width = min(maxWidth, 2 * ceil((titleX + labelWidth + trailing) / 2))
       titleWidth = max(0, width - titleX - trailing)
-      switch content.kind {
-      case .listening where !content.showsSymbol, .fileCommand:
-        meterX = width - titleX - Metrics.meterWidth / 2
-      default: meterX = width / 2
-      }
+      meterX = content.kind == .notice ? width / 2 : width - titleX - Metrics.meterWidth / 2
     }
 
     func interpolated(to end: Layout, progress: CGFloat) -> Layout {
@@ -275,9 +285,6 @@ final class VoiceBar: NSView {
   private let modeIcon = CALayer()
   private let columns = (0..<VoiceMeter.count).map { _ in CALayer() }
   private let noticeIcon = CALayer()
-  private let activityTrack = CAShapeLayer()
-  private let activityArc = CAShapeLayer()
-  private let commandStatus = CATextLayer()
   private let cancelButton = CAShapeLayer()
   private let finishButton = CAShapeLayer()
   private let ringTrack = CAShapeLayer()
@@ -350,7 +357,7 @@ final class VoiceBar: NSView {
     for item in [capsule, surface] + (surface.sublayers ?? []) {
       item.contentsScale = scale
     }
-    if let content, content.showsSymbol { setSymbol(content.mode.symbol, on: modeIcon) }
+    if let content, content.showsSymbol { setSymbol(content.mode.symbol(file: content.fileInput), on: modeIcon) }
     if let style = content?.noticeStyle { setSymbol(style.symbol, on: noticeIcon) }
     let config = NSImage.SymbolConfiguration(pointSize: 9.5, weight: .semibold)
       .applying(.init(paletteColors: [BottomPanelStyle.clipboardYellow]))
@@ -399,25 +406,6 @@ final class VoiceBar: NSView {
       surface.addSublayer(column)
     }
     surface.addSublayer(noticeIcon)
-    commandStatus.string = "识别中"
-    commandStatus.font = Metrics.font
-    commandStatus.fontSize = Metrics.font.pointSize
-    commandStatus.alignmentMode = .right
-    commandStatus.bounds = CGRect(x: 0, y: 0, width: 40, height: 16)
-    surface.addSublayer(commandStatus)
-    let arc = CGMutablePath()
-    arc.addArc(center: CGPoint(x: 8, y: 8), radius: 6.5, startAngle: .pi / 2, endAngle: -.pi * 1.5, clockwise: true)
-    for shape in [activityTrack, activityArc] {
-      shape.bounds = CGRect(x: 0, y: 0, width: 16, height: 16)
-      shape.fillColor = nil
-      shape.lineWidth = 1.8
-      shape.lineCap = .round
-      shape.path = arc
-      surface.addSublayer(shape)
-    }
-    activityTrack.strokeColor = NSColor(white: 1, alpha: 0.18).cgColor
-    activityArc.strokeEnd = 0.32
-
     for button in [cancelButton, finishButton] {
       button.bounds = CGRect(x: 0, y: 0, width: Metrics.buttonSize, height: Metrics.buttonSize)
       button.cornerRadius = Metrics.buttonSize / 2
@@ -454,8 +442,8 @@ final class VoiceBar: NSView {
     cross.move(to: CGPoint(x: 6.5, y: 13.5))
     cross.addLine(to: CGPoint(x: 13.5, y: 6.5))
     cancelButton.path = cross
-    cancelButton.strokeColor = BottomPanelStyle.cancelStroke.cgColor
-    cancelButton.backgroundColor = BottomPanelStyle.cancelFill.cgColor
+    cancelButton.strokeColor = NSColor.white.cgColor
+    cancelButton.backgroundColor = Metrics.cancelFill.cgColor
 
     let check = CGMutablePath()
     check.move(to: CGPoint(x: 5.5, y: 10))
@@ -465,6 +453,9 @@ final class VoiceBar: NSView {
     finishButton.path = CGPath(roundedRect: finishButton.bounds.insetBy(dx: 6.25, dy: 6.25),
                                cornerWidth: 1.6, cornerHeight: 1.6, transform: nil)
     finishButton.borderWidth = 1.4
+    finishButton.fillColor = NSColor.white.cgColor
+    finishButton.borderColor = NSColor.white.cgColor
+    finishButton.backgroundColor = NSColor(white: 1, alpha: 0.09).cgColor
     updateBackingScale()
   }
 
@@ -515,14 +506,9 @@ final class VoiceBar: NSView {
     CATransaction.setDisableActions(true)
     defer { CATransaction.commit() }
 
-    let compact = next.kind == .listening || next.kind == .fileCommand
+    let compact = next.kind == .listening
     let maxWidth = compact ? min(BottomPanelStyle.fileWidth, bounds.width - 24) : bounds.width - 24
-    var layout = Layout(content: next, maxWidth: maxWidth)
-    if next.kind == .fileCommand, previous?.kind == .listening, let recording = endLayout {
-      // Keep the cancel target in place when the spoken prompt gives way to the file name.
-      layout.width = recording.width
-      layout.titleWidth = recording.titleWidth
-    }
+    let layout = Layout(content: next, maxWidth: maxWidth)
     let changed = previous != nil && previous != next
     if changed || previous == nil || !animated {
       startLayout = changed ? currentLayout : layout
@@ -534,16 +520,11 @@ final class VoiceBar: NSView {
         outgoingTitle.bounds = title.bounds
       }
       outgoingOpacity = max(title.opacity, outgoingTitle.opacity)
-      if next.showsSymbol { setSymbol(next.mode.symbol, on: modeIcon) }
+      if next.showsSymbol { setSymbol(next.mode.symbol(file: next.fileInput), on: modeIcon) }
       if let style = next.noticeStyle { setSymbol(style.symbol, on: noticeIcon) }
       title.string = next.showsSymbol || next.kind == .progress ? nil : next.title
       title.bounds = CGRect(x: 0, y: 0, width: layout.titleWidth, height: 16)
       let accent = next.mode.accent.cgColor
-      finishButton.fillColor = accent
-      finishButton.borderColor = accent
-      finishButton.backgroundColor = next.mode.accent.withAlphaComponent(0.09).cgColor
-      activityArc.strokeColor = accent
-      commandStatus.foregroundColor = accent
       if next.kind == .progress {
         ringProgress.strokeColor = accent
         completionCheck.strokeColor = accent
@@ -561,7 +542,7 @@ final class VoiceBar: NSView {
     }
     content = next
     setAccessibilityLabel(next.accessibilityLabel)
-    toolTip = compact ? next.title : nil
+    toolTip = compact ? next.title : (next.fileInput ? "取消文件操作" : nil)
     render(reduceMotion: reduceMotion)
     setActive(true)
   }
@@ -572,7 +553,7 @@ final class VoiceBar: NSView {
     switch stage {
     case .recognizing(let done, let total):
       setAccessibilityLabel("正在识别语音，已完成\(done)段，共\(total)段")
-    case .composing: setAccessibilityLabel(content?.title)
+    case .composing: setAccessibilityLabel(content?.accessibilityLabel)
     case .delivering: setAccessibilityLabel("正在写入")
     }
   }
@@ -634,10 +615,6 @@ final class VoiceBar: NSView {
       clipboardIcon.opacity = 0
     }
     if !settled || layout.listening > 0 { renderMeter(layout) }
-    if content?.kind == .fileCommand {
-      let angle = reduceMotion ? 0 : -processingTime * 5
-      activityArc.setAffineTransform(CGAffineTransform(rotationAngle: angle))
-    }
     if settled { return }
 
     let y = Metrics.height / 2
@@ -658,18 +635,9 @@ final class VoiceBar: NSView {
     for text in [title, outgoingTitle] {
       text.position = CGPoint(x: layout.titleX + text.bounds.width / 2, y: y)
     }
-    // Keep the filename and cancel control still while recognition starts.
-    let fileCommand = content?.kind == .fileCommand
-    let activityOpacity = fileCommand ? Float(max(0, 1 - 1.5 * layout.listening - layout.ring)) : 0
-    for shape in [activityArc, activityTrack] {
-      shape.position = CGPoint(x: width - 16, y: y)
-      shape.opacity = activityOpacity
-    }
-    commandStatus.position = CGPoint(x: width - 49, y: y)
-    commandStatus.opacity = fileCommand ? activityOpacity : 0
-    outgoingTitle.opacity = fileCommand ? 0 : outgoingOpacity * Float(max(0, 1 - transition * 3))
+    outgoingTitle.opacity = outgoingOpacity * Float(max(0, 1 - transition * 3))
     let room = min(1, max(0, (layout.titleWidth - title.bounds.width + 10) / 8))
-    title.opacity = fileCommand ? 1 : Float(room * max(0, min(1, (transition - 0.36) * 2)))
+    title.opacity = Float(room * max(0, min(1, (transition - 0.36) * 2)))
     let pixels = modeIcon.contentsScale
     let icon = modeIcon.bounds.size
     let iconX = (width - icon.width) / 2
@@ -683,7 +651,7 @@ final class VoiceBar: NSView {
     let buttons = max(0, layout.listening * 4 - 3)
     cancelButton.position = CGPoint(x: y, y: y)
     finishButton.position = CGPoint(x: width - y, y: y)
-    cancelButton.opacity = fileCommand ? 1 : Float(buttons)
+    cancelButton.opacity = Float(buttons)
     finishButton.opacity = Float(buttons)
   }
 
@@ -742,7 +710,7 @@ final class VoiceBar: NSView {
     CATransaction.setAnimationTimingFunction(CAMediaTimingFunction(name: .easeOut))
     cancelButton.backgroundColor = hovered == .cancel
       ? BottomPanelStyle.cancelHover.cgColor
-      : BottomPanelStyle.cancelFill.cgColor
+      : Metrics.cancelFill.cgColor
     for (button, control) in [(cancelButton, Control.cancel), (finishButton, .finish)] {
       let scale: CGFloat = reduceMotion || hovered != control ? 1 : (pressed == control ? 0.90 : 1.06)
       button.transform = CATransform3DMakeScale(scale, scale, 1)
@@ -753,30 +721,36 @@ final class VoiceBar: NSView {
   private func renderMeter(_ layout: Layout) {
     // Split the waveform around the mode symbol. Prompts keep one continuous meter.
     let live = max(0, layout.listening * 3 - 2)
-    let gap = (Metrics.symbolWidth / 2 + 1.5) * layout.symbol
+    let gap = Metrics.symbolWidth / 2 * layout.symbol
+    let step = Metrics.step - 0.5 * layout.symbol
     for (index, column) in columns.enumerated() {
       let distance = index - columns.count / 2
       let offset = CGFloat(distance)
       let level = meterState.levels[index]
       let opacity = min(1, 0.74 + level - 0.045 * abs(offset))
-      column.opacity = Float(live * opacity * (offset == 0 ? 1 - layout.symbol : 1))
+      // Leave five bars on each side and keep the controls clear.
+      let promptOnly = distance == 0 || abs(distance) > 5
+      column.opacity = Float(live * opacity * (promptOnly ? 1 - layout.symbol : 1))
       guard column.opacity > 0 else { continue }
       let height = Metrics.columnWidth + level * 16 * live
-      let x = layout.meterX + offset * Metrics.step + CGFloat(distance.signum()) * gap
+      let x = layout.meterX + offset * step + CGFloat(distance.signum()) * gap
       column.frame = CGRect(x: x - Metrics.columnWidth / 2, y: (Metrics.height - height) / 2,
                             width: Metrics.columnWidth, height: height)
     }
   }
 
   private func control(at event: NSEvent) -> Control? {
-    guard activeRunning, content?.kind == .listening || content?.kind == .fileCommand,
-      cancelButton.opacity > 0.1 else { return nil }
+    guard activeRunning, let content else { return nil }
     let point = convert(event.locationInWindow, from: nil)
     let local = surface.convert(point, from: layer)
     let radius = BottomPanelStyle.hitSize / 2
     guard abs(local.y - Metrics.height / 2) <= radius else { return nil }
+    if content.fileInput && content.kind == .progress {
+      return abs(local.x - surface.bounds.midX) <= radius ? .cancel : nil
+    }
+    guard content.kind == .listening, cancelButton.opacity > 0.1 else { return nil }
     if abs(local.x - cancelButton.position.x) <= radius { return .cancel }
-    if content?.kind == .listening, abs(local.x - finishButton.position.x) <= radius { return .finish }
+    if abs(local.x - finishButton.position.x) <= radius { return .finish }
     return nil
   }
 
@@ -844,7 +818,10 @@ final class VoiceBar: NSView {
 
   func show(_ p: BarPhase, on screen: NSScreen? = nil) {
     generation += 1
-    let listening = if case .listening = p { true } else { false }
+    let listening: Bool = switch p {
+    case .listening, .fileListening: true
+    default: false
+    }
     let fileCommand = if case .fileCommand = p { true } else { false }
     panel.ignoresMouseEvents = !listening && !fileCommand
     // Follow the pointer for a new recording, then stay on that display until delivery.
@@ -862,7 +839,7 @@ final class VoiceBar: NSView {
   func finish(_ delivery: DraftDelivery) {
     switch delivery {
     case .inserted: complete(.inserted)
-    case .pasteRequested: showNotice("已发送粘贴请求", style: .sent)
+    case .pasteRequested: hide()
     case .unchanged: showNotice("原文未改动", style: .unchanged)
     case .unverifiedCompositionPaste: showNotice("未确认写入，可在识别历史查看", style: .warning)
     case .unverifiedRewriteCopied, .copied: complete(.clipboard)
