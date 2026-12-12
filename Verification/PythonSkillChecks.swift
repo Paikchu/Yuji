@@ -269,7 +269,7 @@ struct VoiceError: LocalizedError {
     let sleeping = try PythonScript("# output: txt\nimport time\ndef process(data):\n    time.sleep(60)\n    return data", instruction: "")
     let start = ContinuousClock.now
     do { _ = try await file.process(sleeping); fatalError("Timed out script exported a file") }
-    catch let error as VoiceError {
+    catch let error as ScriptResourceLimit {
       precondition(error.message.contains("超时") && start.duration(to: .now) < .seconds(20))
     }
     let after = try fm.contentsOfDirectory(atPath: dir.path).sorted()

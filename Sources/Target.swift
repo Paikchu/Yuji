@@ -121,31 +121,59 @@ private func rect(_ e: AXUIElement) -> CGRect? {
   }
 }
 
-enum FinderSelection {
-  case file(path: String)
+enum FinderSelection: Sendable {
+  case files(paths: [String])
   case unavailable(String)
 
   // Query only the focused Finder view. A search field or a rename editor is still a text input.
-  @MainActor static func capture(in app: NSRunningApplication?) -> Self? {
-    guard let app, app.bundleIdentifier == "com.apple.finder", AXIsProcessTrusted(),
+  @MainActor static func capture(in app: NSRunningApplication?) async -> Self? {
+    guard !Task.isCancelled, let app, app.bundleIdentifier == "com.apple.finder", AXIsProcessTrusted(),
       !IsSecureEventInputEnabled(), NSWorkspace.shared.frontmostApplication == app
     else { return nil }
     let root = AXUIElementCreateApplication(app.processIdentifier)
     AXUIElementSetMessagingTimeout(root, 0.15)
     guard let focus = elementAttr(root, kAXFocusedUIElementAttribute),
-      let items = attr(focus, kAXSelectedRowsAttribute) as? [AXUIElement]
-        ?? attr(focus, kAXSelectedChildrenAttribute) as? [AXUIElement]
+      !["AXTextField", "AXTextArea", "AXComboBox"].contains(attr(focus, kAXRoleAttribute) as? String ?? ""),
+      let items = selectedItems(in: focus)
     else { return nil }
-    guard !items.isEmpty else { return .unavailable("请先在 Finder 中选中一个文件") }
-    guard items.count == 1 else { return .unavailable("请只选中一个文件") }
-    guard let url = fileURL(in: items[0]), NSWorkspace.shared.frontmostApplication == app
-    else { return .unavailable("无法获取文件路径，请重新选择") }
-    guard !url.hasDirectoryPath else { return .unavailable("请选择文件，不能选择文件夹") }
-    return .file(path: url.path)
+    guard !items.isEmpty else { return .unavailable("请先在 Finder 中选中文件") }
+    let snapshot = await resolve(items)
+    guard !Task.isCancelled else { return nil }
+    guard NSWorkspace.shared.frontmostApplication == app, !IsSecureEventInputEnabled(),
+      let current = elementAttr(root, kAXFocusedUIElementAttribute), CFEqual(current, focus),
+      let selected = selectedItems(in: current), selected.elementsEqual(items, by: { CFEqual($0, $1) })
+    else { return .unavailable("Finder 选区已变化，请重新选择文件") }
+    return snapshot
+  }
+
+  private static func selectedItems(in focus: AXUIElement) -> [AXUIElement]? {
+    attr(focus, kAXSelectedRowsAttribute) as? [AXUIElement]
+      ?? attr(focus, kAXSelectedChildrenAttribute) as? [AXUIElement]
+  }
+
+  // Finder may need several cross-process calls for each row. Resolve the entire snapshot off-main.
+  @concurrent private static func resolve(_ items: [AXUIElement]) async -> Self? {
+    var paths: [String] = []
+    paths.reserveCapacity(items.count)
+    for item in items {
+      guard !Task.isCancelled else { return nil }
+      guard let path = autoreleasepool(invoking: { fileURL(in: item)?.path }) else {
+        return .unavailable("无法获取所有文件路径，请重新选择")
+      }
+      var info = stat()
+      guard lstat(path, &info) == 0 else { return .unavailable("无法读取所选文件，请重新选择") }
+      switch info.st_mode & S_IFMT {
+      case S_IFREG: paths.append(path)
+      case S_IFDIR: return .unavailable("请选择文件，不能选择文件夹")
+      default: return .unavailable("请选择普通文件，不支持链接或特殊文件")
+      }
+    }
+    return .files(paths: paths)
   }
 
   // List rows expose the URL under a cell. The other views use a group with an image or text field.
   private static func fileURL(in element: AXUIElement, depth: Int = 0) -> URL? {
+    guard !Task.isCancelled else { return nil }
     if let reference = attr(element, kAXURLAttribute) as? NSURL, reference.isFileURL {
       // Resolve Finder's file ID now, before a later selection or rename can change the input.
       return reference.filePathURL

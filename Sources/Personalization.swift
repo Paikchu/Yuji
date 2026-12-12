@@ -14,6 +14,20 @@ struct Term: Identifiable {
   var count: Int
   var manual: Bool
 }
+struct RecordedFileTask: Codable, Equatable {
+  let instruction: String
+  let script: String?
+  let isPython: Bool
+  let summary: String
+  let canSave: Bool
+
+  var reusableScript: String? {
+    guard canSave, let script, !script.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+      !instruction.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
+    return script
+  }
+}
+
 struct RecognitionEntry: Identifiable {
   let id: Int64
   let date: Date
@@ -23,8 +37,12 @@ struct RecognitionEntry: Identifiable {
   let raw: String
   let draft: String?
   let corrected: String?
+  let fileTask: RecordedFileTask?
 
-  var latest: String { corrected ?? draft ?? raw }
+  var latest: String {
+    if let fileTask { return raw.isEmpty ? skill ?? fileTask.instruction : raw }
+    return corrected ?? draft ?? raw
+  }
 }
 
 struct Vocabulary {
@@ -109,13 +127,14 @@ final class Lexicon: ObservableObject {
         """
         CREATE TABLE IF NOT EXISTS recognition(
           id INTEGER PRIMARY KEY AUTOINCREMENT, created REAL NOT NULL, app TEXT NOT NULL,
-          mode TEXT NOT NULL, raw TEXT NOT NULL, draft TEXT, corrected TEXT, skill TEXT)
+          mode TEXT NOT NULL, raw TEXT NOT NULL, draft TEXT, corrected TEXT, skill TEXT, fileTask TEXT)
         """)
-      var hasSkill = false
+      var columns = Set<String>()
       try query("PRAGMA table_info(recognition)") { row in
-        if String(cString: sqlite3_column_text(row, 1)) == "skill" { hasSkill = true }
+        columns.insert(String(cString: sqlite3_column_text(row, 1)))
       }
-      if !hasSkill { try execute("ALTER TABLE recognition ADD COLUMN skill TEXT") }
+      if !columns.contains("skill") { try execute("ALTER TABLE recognition ADD COLUMN skill TEXT") }
+      if !columns.contains("fileTask") { try execute("ALTER TABLE recognition ADD COLUMN fileTask TEXT") }
       reload()
     } catch { storageError = error.localizedDescription }
   }
@@ -151,9 +170,27 @@ final class Lexicon: ObservableObject {
       return nil
     }
   }
+  // One history row per batch. Store the executed program and its outcome, never the file payload.
+  func recordFileTask(
+    request: String, instruction: String, skill: String?, script: String?,
+    isPython: Bool, summary: String, canSave: Bool
+  ) {
+    do {
+      let task = RecordedFileTask(instruction: instruction, script: script, isPython: isPython,
+        summary: summary, canSave: canSave)
+      let json = String(decoding: try JSONEncoder().encode(task), as: UTF8.self)
+      try execute(
+        """
+        INSERT INTO recognition(created,app,mode,raw,skill,fileTask)
+        VALUES(?, 'com.apple.finder', 'file', ?, NULLIF(?,''), ?)
+        """, [String(Date().timeIntervalSince1970), request, skill ?? "", json])
+      historyRevision += 1
+    } catch { storageError = error.localizedDescription }
+  }
+
   func saveDraft(_ text: String, id: Int64) {
     do {
-      try execute("UPDATE recognition SET draft=? WHERE id=?", [text, String(id)])
+      try execute("UPDATE recognition SET draft=? WHERE id=? AND mode <> 'file'", [text, String(id)])
       historyRevision += 1
     } catch { storageError = error.localizedDescription }
   }
@@ -161,16 +198,17 @@ final class Lexicon: ObservableObject {
     var rows: [RecognitionEntry] = []
     do {
       try query(
-        "SELECT id,created,app,mode,raw,draft,corrected,skill FROM recognition WHERE id<? ORDER BY id DESC LIMIT 51",
+        "SELECT id,created,app,mode,raw,draft,corrected,skill,fileTask FROM recognition WHERE id<? ORDER BY id DESC LIMIT 51",
         [String(before)]
       ) { s in
         func value(_ i: Int32) -> String? { sqlite3_column_text(s, i).map { String(cString: $0) } }
+        let task = value(8).flatMap { try? JSONDecoder().decode(RecordedFileTask.self, from: Data($0.utf8)) }
         rows.append(
           RecognitionEntry(
             id: sqlite3_column_int64(s, 0),
             date: Date(timeIntervalSince1970: sqlite3_column_double(s, 1)), app: value(2)!,
             mode: value(3)!, skill: value(7),
-            raw: value(4)!, draft: value(5), corrected: value(6)))
+            raw: value(4)!, draft: value(5), corrected: value(6), fileTask: task))
       }
     } catch { storageError = error.localizedDescription }
     return rows
@@ -181,7 +219,7 @@ final class Lexicon: ObservableObject {
   ) {
     do {
       try execute(
-        "UPDATE recognition SET corrected=NULLIF(?,COALESCE(draft,raw)) WHERE id=? AND COALESCE(corrected,draft,raw)=?",
+        "UPDATE recognition SET corrected=NULLIF(?,COALESCE(draft,raw)) WHERE id=? AND mode <> 'file' AND COALESCE(corrected,draft,raw)=?",
         [corrected, String(id), original])
       guard sqlite3_changes(db) == 1 else { return }
       onCorrection?(id, corrected)

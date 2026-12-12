@@ -8,7 +8,24 @@ struct VoiceError: Error {
 }
 
 @main struct FileTaskPanelChecks {
+  static func checkFractions() {
+    var first = FileProgress(index: 1, total: 10)
+    precondition(first.fraction == nil && !first.advance(.saving))
+    var fourth = FileProgress(index: 4, total: 10)
+    precondition(fourth.fraction == 0.3)
+    precondition(fourth.advance(.reported(0.6)) && fourth.fraction == 0.36)
+    for value in [0.6, 0.5, .nan, .infinity, 1.1] {
+      precondition(!fourth.advance(.reported(value)) && fourth.fraction == 0.36)
+    }
+    precondition(fourth.advance(.saving) && fourth.fraction == 0.4)
+    var last = FileProgress(index: 10000, total: 10000)
+    precondition(last.advance(.reported(1)) && last.fraction == 0.99)
+    precondition(last.advance(.saving) && last.fraction == 0.99)
+    print("PASS batch fractions, unmeasurable scripts, and no 100% before successful save")
+  }
+
   @MainActor static func main() {
+    checkFractions()
     let app = NSApplication.shared
     app.setActivationPolicy(.accessory)
     let panel = FileTaskPanel()
@@ -36,11 +53,17 @@ struct VoiceError: Error {
       panel.update(id, stage: .reported(.nan))
       panel.update(UUID(), stage: .reported(0.95))
       try! await Task.sleep(for: .milliseconds(200))
-      if CommandLine.arguments.count == 2, let view = hud.contentView,
-         let bitmap = view.bitmapImageRepForCachingDisplay(in: view.bounds) {
+      @MainActor func snapshot(_ suffix: String = "") {
+        guard CommandLine.arguments.count == 2, let view = hud.contentView,
+          let bitmap = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { return }
+        var destination = URL(fileURLWithPath: CommandLine.arguments[1])
+        if !suffix.isEmpty {
+          destination = destination.deletingPathExtension().appendingPathExtension(suffix + ".png")
+        }
         view.cacheDisplay(in: view.bounds, to: bitmap)
-        try! bitmap.representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: CommandLine.arguments[1]))
+        try! bitmap.representation(using: .png, properties: [:])!.write(to: destination)
       }
+      snapshot()
       panel.update(id, stage: .saving)
       panel.finish(id, .saved(file: "示例 - 处理后.jpg", size: "141 KB"))
       precondition(hud.ignoresMouseEvents)
@@ -53,8 +76,23 @@ struct VoiceError: Error {
       panel.start(next, name: "名单去重", screen: screen) { cancellations += 1 }
       precondition(abs(visible.minY - hud.frame.minY) <= 1)
       panel.finish(id, .failed("旧任务"))
-      try! await Task.sleep(for: .milliseconds(3200))
+      panel.preparing(next, attempt: 1, limit: 3, count: 10)
+      try! await Task.sleep(for: .milliseconds(220))
+      snapshot("prepare")
+      panel.preparing(next, attempt: 2, limit: 3, count: 10)
+      panel.update(next, stage: .reported(0.9))
+      try! await Task.sleep(for: .milliseconds(220))
+      snapshot("retry")
+      panel.beginFile(next, name: "名单去重", input: "报名名单 04.txt", index: 4, total: 10)
+      panel.update(next, stage: .reported(0.6))
+      panel.preparing(id, attempt: 1, limit: 3, count: 10)
+      panel.beginFile(id, name: "旧任务", input: "旧文件", index: 1, total: 2)
+      try! await Task.sleep(for: .milliseconds(220))
+      snapshot("batch")
+      panel.beginFile(next, name: "名单去重", input: "报名名单 05.txt", index: 5, total: 10)
+      try! await Task.sleep(for: .milliseconds(2600))
       precondition(panel.running == next && hud.isVisible)
+      snapshot("legacy")
       let center = BottomPanelPlacement.gap + 26
       for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
         let click = NSEvent.mouseEvent(with: type, location: NSPoint(x: center, y: center),
@@ -70,6 +108,16 @@ struct VoiceError: Error {
       try! await Task.sleep(for: .milliseconds(3200))
       precondition(!hud.isVisible && panel.running == nil)
       print("PASS second screen bounds, stale completion ignored and automatic dismissal")
+      for partial in [true, false] {
+        let batch = UUID()
+        panel.start(batch, name: "名单去重", screen: screen) {}
+        panel.beginFile(batch, name: "名单去重", input: "报名名单 10.txt", index: 10, total: 10)
+        panel.finish(batch, .batch(partial ? "成功 9 个，失败 1 个" : "已另存 10 个文件", hasFailures: partial))
+        try! await Task.sleep(for: .milliseconds(220))
+        precondition(hud.ignoresMouseEvents && panel.running == nil)
+        snapshot(partial ? "partial" : "complete")
+      }
+      print("PASS preparation, retry, batch processing, partial and complete summaries")
       exit(0)
     }
     app.run()

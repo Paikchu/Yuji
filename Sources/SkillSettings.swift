@@ -60,7 +60,7 @@ struct SkillSettings: View {
               if skill.input == .file {
                 Text(skill.needsGeneration
                   ? "请点「编辑」生成功能，原有名称和指令已保留。"
-                  : "在 Finder 中选中一个文件，再按快捷键或用 \(voiceShortcut) 说出技能名称。结果另存到原文件夹。")
+                  : "在 Finder 中选中一个或多个文件，再按快捷键或用 \(voiceShortcut) 说出技能名称。结果另存到原文件夹。")
                   .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
               }
             }
@@ -146,11 +146,7 @@ private struct SkillEditor: View {
   }
 
   private var name: String { skill.name.trimmingCharacters(in: .whitespacesAndNewlines) }
-  private var duplicate: Bool {
-    (store.skills + store.editorSkills).contains {
-      $0.id != skill.id && SkillRoute.normalized($0.name) == SkillRoute.normalized(name)
-    }
-  }
+  private var duplicate: Bool { store.nameInUse(name, excluding: skill.id) }
 
   var body: some View {
     SettingsSheet(store[skill.id] == nil ? "新建技能" : "编辑技能") {

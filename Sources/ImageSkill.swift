@@ -95,8 +95,41 @@ struct SkillFile: Sendable {
   }
 
   func export(suffix: String, progress: Progress, transform: (Data) async throws -> Data) async throws -> Result {
+    try await exportCopy(progress: progress) { copy in (suffix, try await transform(copy)) }
+  }
+
+  func exportCopy(progress: Progress, transform: (Data) async throws -> (String, Data)) async throws -> Result {
     try Task.checkCancellation()
     await progress(.copying)
+    let (directory, stamp) = try openSource()
+    defer { close(directory) }
+    let copy = try readCopy(in: directory, expected: stamp)
+    try Task.checkCancellation()
+    await progress(.processing)
+    let (suffix, result) = try await transform(copy)
+    try Task.checkCancellation()
+    await progress(.saving)
+    try Task.checkCancellation()
+    let output = try saveNewFile(result, suffix: suffix, in: directory, expected: stamp)
+    return Result(url: output, bytes: result.count)
+  }
+
+  func additionalCopy(remaining: Int) throws -> Data {
+    let (directory, stamp) = try openSource()
+    defer { close(directory) }
+    guard stamp.size <= remaining else { throw VoiceError("合并的文件合计不能超过 100 MB") }
+    return try readCopy(in: directory, expected: stamp)
+  }
+
+  func verifyUnchanged() throws {
+    var info = stat()
+    guard let stamp, lstat(url.path, &info) == 0, Stamp(info) == stamp else {
+      throw VoiceError("原文件已变化，已停止导出")
+    }
+  }
+
+  private func openSource() throws -> (Int32, Stamp) {
+    try Task.checkCancellation()
     guard let stamp else { throw VoiceError("请选择普通文件，不支持链接或文件夹") }
     guard stamp.size > 0, stamp.size <= 100_000_000 else { throw VoiceError("请选择 100 MB 以内的非空文件") }
     if let cloud = try? url.resourceValues(forKeys: [.ubiquitousItemDownloadingStatusKey]),
@@ -106,16 +139,7 @@ struct SkillFile: Sendable {
     let folder = url.deletingLastPathComponent()
     let directory = open(folder.path, O_RDONLY | O_DIRECTORY | O_CLOEXEC | O_NOFOLLOW)
     guard directory >= 0 else { throw VoiceError("无法打开原文件夹，请检查访问权限") }
-    defer { close(directory) }
-    let copy = try readCopy(in: directory, expected: stamp)
-    try Task.checkCancellation()
-    await progress(.processing)
-    let result = try await transform(copy)
-    try Task.checkCancellation()
-    await progress(.saving)
-    try Task.checkCancellation()
-    let output = try saveNewFile(result, suffix: suffix, in: directory, expected: stamp)
-    return Result(url: output, bytes: result.count)
+    return (directory, stamp)
   }
 
   // read(upToCount:) creates independent bytes, never a mapping of the source file.

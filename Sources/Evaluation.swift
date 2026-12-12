@@ -274,6 +274,8 @@ enum SkillMatchingCheck {
       let outputOmits: [String]?
       let expectedFormat: String?
       let finderFile: Bool?
+      let selectedTextFiles: [String]?
+      let expectedFiles: [String]?
       let expectedIssue: String?
     }
     let skills: [Skill]
@@ -324,7 +326,26 @@ enum SkillMatchingCheck {
         "request": scenario.request, "transcript": request, "actual": actual,
         "expected": scenario.expected, "routing_ms": routingTime,
       ]
-      if passed, let expectedFormat = scenario.expectedFormat {
+      if passed, let inputs = scenario.selectedTextFiles, let expected = scenario.expectedFiles {
+        guard case .missing = route else { throw VoiceError("临时文件任务应进入脚本生成流程") }
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let files = try inputs.enumerated().map { index, text in
+          let url = folder.appendingPathComponent("sample-\(index).txt")
+          try Data(text.utf8).write(to: url)
+          return SkillFile(path: url.path)
+        }
+        let many = files.count > 1 && FileScriptLoop.combines(request)
+        let result = await FileBatch.run(files: files, instruction: request, existing: nil) { feedback in
+          try await writer.pythonSource(request, many: many, inputTypes: FileBatch.inputTypes(files), feedback: feedback)
+        }
+        let outputs = try result.outputs.map { try String(contentsOf: $0.url, encoding: .utf8) }
+        row["output"] = outputs
+        row["summary"] = result.historySummary
+        row["script"] = result.program?.code
+        passed = result.successful && outputs == expected
+      } else if passed, let expectedFormat = scenario.expectedFormat {
         guard case .skills(let matches) = route, matches.count == 1, matches[0].input == .file
         else { throw VoiceError("测试需要一个文件技能") }
         let script = try await writer.makePythonScript(matches[0].instruction)

@@ -19,6 +19,8 @@ struct PythonScript: Sendable {
   let code: String
   let format: Format
   let requirements: FileRequirements
+  let combinesFiles: Bool
+  private let checkOrderedText: Bool
 
   init(_ source: String, instruction: String) throws {
     var lines = source.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -29,11 +31,16 @@ struct PythonScript: Sendable {
       lines.removeLast()
     }
     let header = "# output: "
+    let single = lines.contains { $0.hasPrefix("def process(") }
+    let many = lines.contains { $0.hasPrefix("def process_many(") }
     guard let first = lines.first?.lowercased(), first.hasPrefix(header),
       let format = Format(rawValue: String(first.dropFirst(header.count))),
-      source.utf8.count <= 24_000, !source.contains("\0"),
-      lines.contains(where: { $0.hasPrefix("def process(") })
+      source.utf8.count <= 24_000, !source.contains("\0"), single != many
     else { throw VoiceError("未能生成功能，请说明需要的输出格式") }
+    combinesFiles = many
+    checkOrderedText = many && (format == .txt || format == .md)
+      && instruction.range(of: #"(?i)按(?:原|文件)?顺序|依次|in order"#, options: .regularExpression) != nil
+      && instruction.range(of: #"(?i)筛选|提取|过滤|翻译|摘要|总结|extract|filter|translate|summari"#, options: .regularExpression) == nil
     self.format = format
     code = lines.joined(separator: "\n")
     requirements = try FileRequirements(instruction)
@@ -47,7 +54,7 @@ struct PythonScript: Sendable {
       // An explicit fixed size may legitimately be impossible on a large noisy input.
       let dimensions = requirements.keepDimensions || requirements.width != nil || requirements.height != nil
       for width in dimensions || requirements.byteLimit == nil ? [48] : [48, 1800] {
-        _ = try await execute(on: Self.testPNG(width: width), requireProgress: requireProgress)
+        try await test(Self.testPNG(width: width), requireProgress: requireProgress)
       }
     } else if requirements.inputFormat == nil || requirements.textInput {
       let fixture: String
@@ -56,12 +63,27 @@ struct PythonScript: Sendable {
       case "csv": fixture = "name,value\nAlice,12\n"
       default: fixture = "Alpha\n张三\nalpha\n\n张三\n"
       }
-      do { _ = try await execute(on: Data(fixture.utf8), requireProgress: requireProgress) }
+      do { try await test(Data(fixture.utf8), requireProgress: requireProgress) }
       catch is EmptyFileResult { /* A filter can correctly match no lines. */ }
       catch is UnmatchedSample where ["csv", "json"].contains(requirements.inputFormat ?? "") {
         // A synthetic row can lack the user's actual columns.
       }
     }
+  }
+
+  private func test(_ sample: Data, requireProgress: Bool) async throws {
+    if checkOrderedText, requirements.inputFormat == nil || requirements.inputFormat == "txt" || requirements.inputFormat == "md" {
+      let output = try await execute(on: Data("YujiAlpha71".utf8), requireProgress: requireProgress,
+        additionalCount: 1, load: { _, _ in Data("YujiBeta92".utf8) })
+      let text = String(decoding: output, as: UTF8.self).lowercased()
+      guard let first = text.range(of: "yujialpha71"), let second = text.range(of: "yujibeta92"),
+        first.upperBound <= second.lowerBound else {
+        throw VoiceError("试运行没有按顺序保留两份文本，请处理所有输入文件")
+      }
+      return
+    }
+    _ = try await execute(on: sample, requireProgress: requireProgress, additionalCount: combinesFiles ? 1 : 0,
+                          load: { _, _ in sample })
   }
 
   // Test both branches of size-sensitive generated code without exposing any personal image.
@@ -86,20 +108,42 @@ struct PythonScript: Sendable {
   }
 
   func checkSyntax(requireProgress: Bool = false) async throws {
-    _ = try await PythonSandbox.run(code, input: nil, requireProgress: requireProgress)
+    _ = try await PythonSandbox.run(code, input: nil, requireProgress: requireProgress, many: combinesFiles)
   }
 
-  func execute(on copy: Data, requireProgress: Bool = false, progress: SkillFile.Progress = { _ in }) async throws -> Data {
+  func execute(on copy: Data, requireProgress: Bool = false, additionalCount: Int = 0,
+    load: (Int, Int) throws -> Data = { _, _ in throw VoiceError("缺少合并文件") },
+    progress: SkillFile.Progress = { _ in }
+  ) async throws -> Data {
     let source = try ImageInfo(copy)
-    if requirements.textInput && source != nil { throw VoiceError("这个技能需要文字文件，请重新选择") }
-    let flatten = source?.alpha == true && format == .jpg && requirements.whiteBackground
-    let payload: Data
-    if let source, flatten || [UTType.heic.identifier, UTType.heif.identifier].contains(source.type) {
-      payload = try source.normalizedPNG(flatten: flatten)
-    } else { payload = copy }
+    func normalized(_ bytes: Data, _ image: ImageInfo?) throws -> Data {
+      if requirements.textInput && image != nil { throw VoiceError("这个技能需要文字文件，请重新选择") }
+      let flatten = image?.alpha == true && format == .jpg && requirements.whiteBackground
+      if let image, flatten || [UTType.heic.identifier, UTType.heif.identifier].contains(image.type) {
+        return try image.normalizedPNG(flatten: flatten)
+      }
+      return bytes
+    }
+    var payload = Data()
+    if combinesFiles {
+      guard additionalCount > 0 else { throw VoiceError("合并操作需要选择至少两个文件") }
+      // Pass only length-prefixed bytes. Never send Finder paths or allow the script to open files.
+      let limit = 100_000_000
+      for index in 0...additionalCount {
+        try Task.checkCancellation()
+        let bytes = index == 0 ? copy : try load(index - 1, limit - payload.count)
+        let part = try normalized(bytes, index == 0 ? source : ImageInfo(bytes))
+        guard part.count <= limit - payload.count - 4 else { throw VoiceError("合并的文件合计不能超过 100 MB") }
+        var size = UInt32(part.count).bigEndian
+        withUnsafeBytes(of: &size) { payload.append(contentsOf: $0) }
+        payload.append(part)
+      }
+    } else {
+      payload = try normalized(copy, source)
+    }
     try Task.checkCancellation()
     let data = try await PythonSandbox.run(code, input: payload, csv: format == .csv,
-      requireProgress: requireProgress, progress: progress)
+      requireProgress: requireProgress, many: combinesFiles, progress: progress)
     try Task.checkCancellation()
     if data.isEmpty {
       if [.txt, .md, .csv].contains(format) { throw EmptyFileResult() }
@@ -131,6 +175,12 @@ struct PythonScript: Sendable {
 
 private struct UnmatchedSample: LocalizedError {
   var errorDescription: String? { "文件内容与要求不匹配，请检查格式、列名和数据" }
+}
+
+struct ScriptResourceLimit: LocalizedError {
+  let message: String
+  init(_ message: String) { self.message = message }
+  var errorDescription: String? { message }
 }
 
 enum PythonSandbox {
@@ -187,8 +237,9 @@ enum PythonSandbox {
     source = stream.read(size).decode('utf-8')
     try:
         tree = ast.parse(source)
-        functions = [node for node in tree.body if isinstance(node, ast.FunctionDef) and node.name == 'process']
-        if len(functions) != 1 or len(functions[0].args.args) != 1 or functions[0].args.kwonlyargs:
+        entry = sys.argv[3]
+        functions = [node for node in tree.body if isinstance(node, ast.FunctionDef) and node.name in ('process','process_many')]
+        if len(functions) != 1 or functions[0].name != entry or len(functions[0].args.args) != 1 or functions[0].args.kwonlyargs:
             sys.exit(71)
         compiled = compile(tree, '<skill>', 'exec')
     except (SyntaxError, ValueError):
@@ -217,11 +268,22 @@ enum PythonSandbox {
                         sys.exit(73)
             sys.stdout.buffer.write(b'OK')
             sys.exit(0)
-        payload = stream.read()
+        if entry == 'process_many':
+            payload = []
+            while header := stream.read(4):
+                length = int.from_bytes(header, 'big')
+                if len(header) != 4 or length > 100000000:
+                    sys.exit(71)
+                chunk = stream.read(length)
+                if len(chunk) != length:
+                    sys.exit(71)
+                payload.append(chunk)
+        else:
+            payload = stream.read()
         namespace = {'__name__': 'yuji_skill'}
         with contextlib.redirect_stdout(sys.stderr):
             exec(compiled, namespace)
-            result = namespace['process'](payload)
+            result = namespace[entry](payload)
         if type(result) is str:
             result = result.encode('utf-8')
     except ImportError:
@@ -262,7 +324,7 @@ enum PythonSandbox {
     return FileHandle(fileDescriptor: fd, closeOnDealloc: true)
   }
 
-  static func run(_ code: String, input: Data?, csv: Bool = false, requireProgress: Bool = false,
+  static func run(_ code: String, input: Data?, csv: Bool = false, requireProgress: Bool = false, many: Bool = false,
     progress: SkillFile.Progress = { _ in }
   ) async throws -> Data {
     try Task.checkCancellation()
@@ -284,7 +346,7 @@ enum PythonSandbox {
     child.executableURL = URL(fileURLWithPath: launcher)
     child.arguments = ["-D", "ROOT=" + runtime.path, "-D", "PY=" + interpreter, "-p", profile,
       interpreter, "-BsSP", "-c", bootstrap, input == nil ? "check" : (csv ? "csv" : "run"),
-      requireProgress ? "required" : "optional"]
+      requireProgress ? "required" : "optional", many ? "process_many" : "process"]
     // Set only the sealed helper's library root. Disable site, user packages, cwd and bytecode writes.
     child.environment = ["PYTHONHOME": resources]
     child.currentDirectoryURL = URL(fileURLWithPath: "/", isDirectory: true)
@@ -310,12 +372,12 @@ enum PythonSandbox {
     }
     while child.isRunning {
       try Task.checkCancellation()
-      guard ContinuousClock.now < deadline else { throw VoiceError("处理超时，已停止") }
+      guard ContinuousClock.now < deadline else { throw ScriptResourceLimit("处理超时，已停止") }
       var usage = proc_taskinfo()
       let count = Int32(MemoryLayout<proc_taskinfo>.size)
       if proc_pidinfo(child.processIdentifier, PROC_PIDTASKINFO, 0, &usage, count) == count,
         usage.pti_resident_size > 768_000_000 {
-        throw VoiceError("处理时内存占用过高，已停止")
+        throw ScriptResourceLimit("处理时内存占用过高，已停止")
       }
       await readProgress()
       try await Task.sleep(for: .milliseconds(25))
@@ -324,7 +386,7 @@ enum PythonSandbox {
     guard child.terminationReason == .exit, child.terminationStatus == 0 else {
       if child.terminationReason == .uncaughtSignal {
         switch child.terminationStatus {
-        case SIGXCPU: throw VoiceError("处理超时，请缩小文件或简化要求")
+        case SIGXCPU, SIGKILL: throw ScriptResourceLimit("处理超时，请缩小文件或简化要求")
         case SIGXFSZ: throw VoiceError("结果超过 32 MB，未保存文件")
         default: throw VoiceError("处理异常中断，原文件未更改")
         }
@@ -338,7 +400,7 @@ enum PythonSandbox {
       case 75: throw VoiceError("无法识别图片，请检查格式、尺寸或文件是否损坏")
       case 76: throw VoiceError("操作超出了文件副本的范围，已停止")
       case 77: throw UnmatchedSample()
-      case 78: throw VoiceError("处理时内存不足，请缩小文件")
+      case 78: throw ScriptResourceLimit("处理时内存不足，请缩小文件")
       case 79: throw VoiceError("生成的 CSV 引号或列数有误，未保存")
       case 80: throw VoiceError("文件数据或限制条件无法满足要求，请检查格式和目标值")
       case 81: throw VoiceError("脚本需要 from yuji_progress import progress 并调用 progress(done, total)")

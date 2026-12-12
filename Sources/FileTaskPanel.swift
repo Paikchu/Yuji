@@ -36,7 +36,7 @@ import SwiftUI
     running = id
     state.name = name
     state.input = input
-    state.phase = .working(nil)
+    state.phase = .working(FileProgress())
     state.cancel = { [weak self] in
       guard self?.running == id else { return }
       cancel()
@@ -48,19 +48,28 @@ import SwiftUI
     panel.displayIfNeeded()
   }
 
-  func update(_ id: UUID, stage: SkillFile.Stage) {
-    guard running == id, case .working(let previous) = state.phase else { return }
-    // Only a successful save can complete the ring. Older scripts have no measurable total.
-    switch stage {
-    case .reported(let fraction) where fraction.isFinite && fraction > (previous ?? 0) && fraction <= 1:
-      state.phase = .working(min(fraction, 0.99))
-    case .saving where previous != nil:
-      state.phase = .working(0.99)
-    default: break
-    }
+  func preparing(_ id: UUID, attempt: Int, limit: Int, count: Int) {
+    guard running == id, attempt > 0, attempt <= limit, count > 0 else { return }
+    state.phase = .preparing(attempt: attempt, limit: limit, count: count)
   }
 
-  enum Outcome { case saved(file: String, size: String), empty(String), failed(String), cancelled }
+  func beginFile(_ id: UUID, name: String, input: String, index: Int, total: Int) {
+    guard running == id, index > 0, index <= total else { return }
+    state.name = name
+    state.input = input
+    state.phase = .working(FileProgress(index: index, total: total))
+  }
+
+  func update(_ id: UUID, stage: SkillFile.Stage) {
+    guard running == id, case .working(var current) = state.phase else { return }
+    guard current.advance(stage) else { return }
+    state.phase = .working(current)
+  }
+
+  enum Outcome {
+    case saved(file: String, size: String), batch(String, hasFailures: Bool)
+    case empty(String), failed(String), cancelled
+  }
 
   func finish(_ id: UUID, _ outcome: Outcome) {
     guard running == id else { return }
@@ -71,7 +80,10 @@ import SwiftUI
     NSAccessibility.post(element: panel, notification: .announcementRequested, userInfo: [
       .announcement: state.announcement, .priority: NSAccessibilityPriorityLevel.medium.rawValue,
     ])
-    let duration: Duration = if case .failed = outcome { .seconds(7) } else { .seconds(3) }
+    let duration: Duration = switch outcome {
+    case .failed, .batch(_, true): .seconds(7)
+    default: .seconds(3)
+    }
     expiry = Task { [weak self] in
       try? await Task.sleep(for: duration)
       guard !Task.isCancelled else { return }
@@ -80,17 +92,63 @@ import SwiftUI
   }
 }
 
+struct FileProgress {
+  let index: Int
+  let total: Int
+  private var reported: Double?
+
+  init(index: Int = 1, total: Int = 1) {
+    self.index = index
+    self.total = total
+  }
+
+  var fraction: Double? {
+    // Until the first measurable report, only previous files have known progress.
+    guard index > 1 || reported != nil else { return nil }
+    // Only the task's successful result should show 100%.
+    return min(0.99, (Double(index - 1) + (reported ?? 0)) / Double(total))
+  }
+
+  mutating func advance(_ stage: SkillFile.Stage) -> Bool {
+    switch stage {
+    case .reported(let fraction) where fraction.isFinite && fraction > (reported ?? 0) && fraction <= 1:
+      reported = fraction
+    case .saving where reported != nil:
+      reported = 1
+    default: return false
+    }
+    return true
+  }
+}
+
 @MainActor private final class FileTaskState: ObservableObject {
-  enum Phase { case working(Double?), finished(FileTaskPanel.Outcome) }
+  enum Phase {
+    case preparing(attempt: Int, limit: Int, count: Int)
+    case working(FileProgress)
+    case finished(FileTaskPanel.Outcome)
+  }
   @Published var name = ""
   @Published var input: String?
-  @Published var phase = Phase.working(nil)
+  @Published var phase = Phase.working(FileProgress())
   var cancel: (() -> Void)?
+  var title: String {
+    if case .preparing(let attempt, _, _) = phase { return attempt == 1 ? "生成脚本" : "修正脚本" }
+    return name
+  }
+  var counter: String? {
+    switch phase {
+    case .preparing(let attempt, let limit, _): "\(attempt)/\(limit)"
+    case .working(let file) where file.total > 1: "\(file.index)/\(file.total)"
+    case .finished(.saved(_, let size)): size
+    default: nil
+    }
+  }
   var detail: String {
     switch phase {
+    case .preparing(_, _, let count): "\(count) 个文件"
     case .working: input ?? ""
     case .finished(.saved(let file, _)): file
-    case .finished(.empty(let message)), .finished(.failed(let message)): message
+    case .finished(.batch(let message, _)), .finished(.empty(let message)), .finished(.failed(let message)): message
     case .finished(.cancelled): "已取消"
     }
   }
@@ -115,11 +173,14 @@ private struct FileTaskView: View {
       leadingIcon
       VStack(alignment: .leading, spacing: 2) {
         HStack(spacing: 6) {
-          Text(verbatim: state.name)
+          Text(verbatim: state.title)
             .font(Font(BottomPanelStyle.font))
             .lineLimit(1)
-          if case .finished(.saved(_, let size)) = state.phase {
-            Text(verbatim: size).font(.system(size: 11)).foregroundStyle(.white.opacity(0.7)).fixedSize()
+          if let counter = state.counter {
+            Text(verbatim: counter)
+              .font(.system(size: 11).monospacedDigit())
+              .foregroundStyle(.white.opacity(0.7))
+              .lineLimit(1).minimumScaleFactor(0.75).layoutPriority(1)
           }
         }
         if !state.detail.isEmpty {
@@ -131,8 +192,9 @@ private struct FileTaskView: View {
       .frame(maxWidth: .infinity, alignment: .leading)
       .padding(.vertical, 9)
       switch state.phase {
-      case .working(let fraction): FileProgressRing(fraction: fraction)
-      case .finished(.saved): FileProgressRing(fraction: 1)
+      case .preparing: FileProgressRing(fraction: nil)
+      case .working(let file): FileProgressRing(fraction: file.fraction)
+      case .finished(.saved), .finished(.batch(_, false)): FileProgressRing(fraction: 1)
       case .finished: Color.clear.frame(width: 10, height: 1)
       }
     }
@@ -151,7 +213,7 @@ private struct FileTaskView: View {
             radius: BottomPanelStyle.shadowRadius, y: BottomPanelStyle.shadowDrop)
     .frame(maxHeight: .infinity, alignment: .bottom)
     .padding(BottomPanelPlacement.gap)
-    .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: state.detail)
+    .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: state.hasFilename)
   }
 
   @ViewBuilder private var detail: some View {
@@ -167,15 +229,15 @@ private struct FileTaskView: View {
   @ViewBuilder private var leadingIcon: some View {
     Group {
       switch state.phase {
-      case .working:
+      case .preparing, .working:
         Button { state.cancel?() } label: {
           Image(systemName: "xmark").font(.system(size: 11, weight: .semibold))
         }
         .buttonStyle(FileCancelStyle())
         .accessibilityLabel("取消任务").help("取消任务")
-      case .finished(.saved): badge("checkmark", color: BottomPanelStyle.mint)
+      case .finished(.saved), .finished(.batch(_, false)): badge("checkmark", color: BottomPanelStyle.mint)
       case .finished(.empty): badge("info", color: BottomPanelStyle.blue)
-      case .finished(.failed): badge("exclamationmark", color: BottomPanelStyle.amber)
+      case .finished(.failed), .finished(.batch(_, true)): badge("exclamationmark", color: BottomPanelStyle.amber)
       case .finished(.cancelled): badge("minus", color: .lightGray)
       }
     }

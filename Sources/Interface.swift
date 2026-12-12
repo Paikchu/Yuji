@@ -177,7 +177,7 @@ private struct SettingsView: View {
     case .clipboard:
       ClipboardSettingsView(manager: owner.clipboard)
     case .history:
-      HistoryView(store: owner.lexicon)
+      HistoryView(store: owner.lexicon, skills: owner.keys.skills)
     }
   }
 }
@@ -229,23 +229,29 @@ struct HelpView: View {
 
 struct HistoryView: View {
   @ObservedObject var store: Lexicon
+  @ObservedObject var skills: SkillStore
   @State private var rows: [RecognitionEntry] = []
   @State private var pages = [Int64.max]
   @State private var selected: Int64?
   @State private var editing: RecognitionEntry?
   @State private var deleting: RecognitionEntry?
+  @State private var adding: RecognitionEntry?
 
   var body: some View {
     SettingsPage(.history) {
       if let error = store.storageError { Text(error).foregroundStyle(.red) }
       if rows.isEmpty {
-        SettingsEmptyState(title: "还没有识别记录", hint: "完成一次听写后，可以在这里查看和纠正文字。")
+        SettingsEmptyState(title: "还没有识别记录", hint: "听写、改写和文件任务会显示在这里。")
       } else {
         SettingsSplit {
           VStack(spacing: 0) {
             List(rows.prefix(50), selection: $selected) { entry in
               VStack(alignment: .leading, spacing: 4) {
-                Text(entry.latest).lineLimit(2)
+                if entry.mode == "file" {
+                  Label(entry.latest, systemImage: "doc.badge.gearshape").lineLimit(2)
+                } else {
+                  Text(entry.latest).lineLimit(2)
+                }
                 Text(entry.date.formatted(date: .abbreviated, time: .shortened)).settingsNote()
               }
               .padding(.vertical, 5)
@@ -268,7 +274,11 @@ struct HistoryView: View {
           }
         } detail: {
           if let entry = rows.first(where: { $0.id == selected }) {
-            historyDetail(entry)
+            if entry.mode == "file" {
+              fileDetail(entry).id(entry.id)
+            } else {
+              historyDetail(entry)
+            }
           } else {
             Text("选择一条记录查看内容").foregroundStyle(.secondary)
           }
@@ -277,6 +287,11 @@ struct HistoryView: View {
     }
     .onAppear { reload() }.onChange(of: store.historyRevision) { reload() }
     .sheet(item: $editing) { entry in CorrectionView(store: store, entry: entry) }
+    .sheet(item: $adding) { entry in
+      if let task = entry.fileTask, let script = task.reusableScript {
+        AddRecordedSkillSheet(store: skills, task: task, script: script)
+      }
+    }
     .alert(
       "删除这条识别记录？",
       isPresented: Binding(
@@ -285,6 +300,65 @@ struct HistoryView: View {
     ) { entry in
       Button("删除", role: .destructive) { store.deleteRecord(entry.id) }
       Button("取消", role: .cancel) {}
+    }
+  }
+
+  private func fileDetail(_ entry: RecognitionEntry) -> some View {
+    let existing = entry.fileTask.flatMap { task in
+      task.script.flatMap { skills.savedFileSkill(instruction: task.instruction, script: $0, isPython: task.isPython) }
+    }
+    return VStack(alignment: .leading, spacing: SettingsStyle.sectionGap) {
+      Label(entry.skill ?? "文件任务", systemImage: "doc.badge.gearshape").font(.headline).lineLimit(1)
+      ScrollView {
+        VStack(alignment: .leading, spacing: SettingsStyle.sectionGap) {
+          if !entry.raw.isEmpty { passage("语音指令", entry.raw) }
+          if let task = entry.fileTask {
+            if !task.instruction.isEmpty && task.instruction != entry.raw {
+              passage("执行要求", task.instruction)
+            }
+            let lines = task.summary.split(separator: "\n", maxSplits: 2, omittingEmptySubsequences: false)
+            passage("处理结果", lines.prefix(2).joined(separator: "\n"))
+            if lines.count == 3 {
+              DisclosureGroup("文件明细") {
+                Text(verbatim: String(lines[2])).textSelection(.enabled)
+                  .frame(maxWidth: .infinity, alignment: .leading)
+              }
+            }
+            if let script = task.script, !script.isEmpty {
+              DisclosureGroup(task.isPython ? "Python 脚本" : "图片处理指令") {
+                Text(verbatim: script)
+                  .font(.system(.callout, design: .monospaced))
+                  .textSelection(.enabled)
+                  .fixedSize(horizontal: false, vertical: true)
+                  .frame(maxWidth: .infinity, alignment: .leading)
+                  .padding(SettingsStyle.controlGap)
+                  .settingsSurface()
+              }
+            }
+          } else {
+            Text("无法读取这条文件任务记录。").foregroundStyle(.secondary)
+          }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+      }
+      if let existing {
+        Label("已保存为「\(existing.name)」", systemImage: "checkmark.circle").settingsNote().lineLimit(2)
+      } else if skills.readOnly, let issue = skills.storageNotice {
+        Text(issue).settingsNote()
+      }
+      HStack(spacing: SettingsStyle.controlGap) {
+        if existing == nil, entry.fileTask?.reusableScript != nil {
+          Button("添加为技能…") { adding = entry }.disabled(skills.readOnly)
+        }
+        if let script = entry.fileTask?.script, !script.isEmpty {
+          Button("复制脚本") {
+            NSPasteboard.general.clearContents()
+            NSPasteboard.general.setString(script, forType: .string)
+          }
+        }
+        Spacer()
+        Button("删除…", role: .destructive) { deleting = entry }
+      }
     }
   }
 
@@ -324,6 +398,41 @@ struct HistoryView: View {
     VStack(alignment: .leading, spacing: 5) {
       Text(title).settingsNote()
       Text(value).lineSpacing(3).textSelection(.enabled)
+    }
+  }
+}
+
+private struct AddRecordedSkillSheet: View {
+  @ObservedObject var store: SkillStore
+  let task: RecordedFileTask
+  let script: String
+  @Environment(\.dismiss) private var dismiss
+  @State private var name = ""
+  @State private var error: String?
+
+  var body: some View {
+    SettingsSheet("添加为技能") {
+      TextField("技能名称", text: $name, prompt: Text("输入技能名称"))
+      Text("直接保存本次执行的脚本，之后可在「我的技能」中设置快捷键。").settingsNote()
+      Text(task.instruction).lineLimit(4).textSelection(.enabled)
+      if store.nameInUse(name) {
+        Text("已有同名技能").foregroundStyle(.red)
+      } else if let error {
+        Text(error).foregroundStyle(.red)
+      }
+      HStack {
+        Spacer()
+        Button("取消") { dismiss() }.keyboardShortcut(.cancelAction)
+        Button("添加") {
+          if store.addRecordedSkill(name: name, instruction: task.instruction, script: script, isPython: task.isPython) {
+            dismiss()
+          } else {
+            error = store.storageNotice ?? "未能添加，请检查技能名称和技能库。"
+          }
+        }
+        .keyboardShortcut(.defaultAction)
+        .disabled(store.readOnly || SkillRoute.normalized(name).isEmpty || store.nameInUse(name))
+      }
     }
   }
 }
