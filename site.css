@@ -57,11 +57,75 @@ footer .brand img { color-scheme: dark; }
 .hero-copy p { color: var(--muted); font-size: clamp(16px, 1.28vw, 20px); line-height: 1.8; margin-top: 20px; }
 .voice-landscape { position: relative; display: grid; place-items: center; height: clamp(182px, 17vw, 304px); }
 .ribbons { position: absolute; left: 0; width: 100%; height: 165%; pointer-events: none; }
-.player { display: flex; align-items: center; position: relative; border-radius: 50px; padding: 7px 7px 7px 23px; background: linear-gradient(165deg,#244c42,#0c2821 88%); box-shadow: inset 0 0 0 1px #18362e, inset 0 2px 2px #ffffff33, 0 3px 6px #0a2e231c, 0 14px 26px -8px #143c383b; }
-.meter { display: flex; gap: 3px; height: 38px; width: 107px; margin-right: 16px; align-items: center; }
-.meter i { width: 3px; background: #b1f3c8; height: 100%; border-radius: 6px; }
-.play-control { width: 46px; height: 46px; display: grid; place-items: center; border-radius: 50%; background: #d4f9dc; color: #154636; font-size: 21px; transition: background .2s, transform .25s var(--ease); }
-.play-control:hover { background: white; }
+/* VoiceBar in Sources/Overlay.swift uses a 102 × 26 pt capsule and 18 pt controls. */
+.player {
+  --pt: 2px;
+  position: relative;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  width: calc(102 * var(--pt));
+  height: calc(26 * var(--pt));
+  padding-inline: calc(4 * var(--pt));
+  border-radius: 99px;
+  background: linear-gradient(#1b231ff2, #0f1412f5);
+  box-shadow: 0 6px 22px -3px #0004, 0 0 24px -4px var(--glow);
+}
+.player::after, .mode-badge::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: calc(.85 * var(--pt));
+  background: linear-gradient(#f7f2e83d, #f7f2e80d);
+  mask: linear-gradient(black,black) content-box, linear-gradient(black,black);
+  mask-composite: exclude;
+  pointer-events: none;
+}
+.meter { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.player button {
+  position: relative;
+  width: calc(18 * var(--pt));
+  aspect-ratio: 1;
+  border-radius: 50%;
+  transition: background-color .18s, transform .2s var(--ease);
+}
+.player button::before { content: ""; position: absolute; inset: min(-4px, (100% - 44px) / 2); }
+.player button .icon { display: block; width: 100%; height: 100%; }
+.cancel-input { background: #f4efe317; color: #f6f2e8eb; }
+.cancel-input .icon { stroke-width: 1.3; }
+.finish-input { background: #f3eee2; color: #141b18; }
+.finish-input .icon { stroke-width: 1.45; }
+.cancel-input:hover { background-color: #eb70664d; }
+.finish-input:hover { background-color: #fffdf8; }
+.mode-badge {
+  position: absolute;
+  bottom: calc(100% + 5 * var(--pt));
+  left: 50%;
+  translate: -50% 0;
+  display: flex;
+  align-items: center;
+  gap: calc(3.6 * var(--pt));
+  min-width: calc(54 * var(--pt));
+  height: calc(18 * var(--pt));
+  padding-inline: calc(7 * var(--pt)) calc(9 * var(--pt));
+  color: #f6f2e8;
+  font-size: calc(10 * var(--pt));
+  font-weight: 500;
+  white-space: nowrap;
+  border-radius: 99px;
+  background: linear-gradient(#1d2521f2, #121815f5);
+  box-shadow: 0 4px 14px #0003;
+  pointer-events: none;
+  transition: opacity .16s, transform .32s var(--ease);
+}
+.mode-badge::before { content: ""; width: calc(4.4 * var(--pt)); aspect-ratio: 1; border-radius: 50%; background: var(--accent); }
+.mode-badge:empty { opacity: 0; }
+.demo-toolbar { display: flex; align-items: center; justify-content: center; gap: 10px; margin-top: 27px; }
+.play-control { width: 45px; height: 45px; display: grid; place-items: center; border-radius: 50%; background: #e9eee8; color: var(--pine); font-size: 18px; transition: background .2s, transform .25s var(--ease); }
+.play-control:hover { background: #dce6de; }
+.cancelled { grid-area: 1/1; align-self: end; color: var(--muted); line-height: 2; }
+.examples:has(.cancelled:not([hidden])) .written { visibility: hidden; }
 .examples { position: relative; display: grid; width: 94%; margin: clamp(-32px, -2.5vw, -12px) auto 0; }
 .example { grid-area: 1/1; }
 .spoken { color: #566c60; font-size: clamp(16px, 1.35vw, 20px); line-height: 1.65; }
@@ -69,7 +133,7 @@ footer .brand img { color-scheme: dark; }
 .written .part { display: inline-block; white-space: pre; }
 .written:lang(en) { font-weight: 500; font-family: Georgia, serif; font-style: italic; }
 .written .caret { background: var(--pine); margin-inline: .09em -.13em; }
-.modes { display: inline-grid; position: relative; grid-template-columns: repeat(3, 1fr); margin-top: 27px; padding: 4px; border-radius: 30px; background: #e9eee8; }
+.modes { display: inline-grid; position: relative; grid-template-columns: repeat(3, 1fr); padding: 4px; border-radius: 30px; background: #e9eee8; }
 .modes::before { content: ""; position: absolute; inset: 4px auto 4px 4px; width: calc((100% - 8px) / 3); background: #fff; box-shadow: 0 1px 4px #1322191f, 0 0 0 1px #17362405; border-radius: inherit; transform: translateX(calc(100% * var(--mode, 0))); }
 .modes button { position: relative; width: 88px; min-height: 37px; display: grid; place-items: center; color: #4c6155; font-size: 15px; border-radius: inherit; }
 .modes button[aria-pressed="true"] { color: var(--pine); font-weight: 650; }
@@ -274,6 +338,10 @@ body:not(.enhanced) .voice-show { padding-bottom: 72px; }
   .hero-copy h1 { animation: enter .65s var(--ease) both; }
   .hero-copy > p { animation: enter .65s .08s var(--ease) both; }
   .player { animation: arrive .8s .07s var(--ease) both; }
+  .player button:hover { transform: scale(1.06); }
+  .player .cancel-input:active { transform: scale(.90); }
+  .player .finish-input:active { transform: scale(.92); }
+  .mode-badge:empty { transform: translateY(5px); }
   .ribbons { animation: unfold 1s var(--ease) both; }
   .modes::before { transition: transform .44s var(--ease); }
   .modes button { transition: color .2s, transform .18s var(--ease); }
@@ -309,6 +377,9 @@ body:not(.enhanced) .voice-show { padding-bottom: 72px; }
   @keyframes cursor-reveal { from { visibility: hidden; } to { visibility: visible; } }
   .voice-show:not([data-running]) .example * { animation-play-state: paused; }
   .voice-show:not([data-running]) .caret { visibility: hidden; }
+  .voice-show[data-complete] :is(.part, .caret),
+  .voice-show[data-complete] .part::after,
+  .voice-show[data-complete] .modes button::after { animation: none; }
   .play-control:active, .download:active { transform: scale(.96); }
   .topbar nav svg, .download .icon, .footer-inner a svg, .shortcuts summary::after, .demo-control .icon { transition: transform .35s var(--ease); }
   .topbar nav a:hover svg, .footer-inner > div a:hover svg { transform: translate(2px, -2px); }
@@ -419,15 +490,14 @@ body:not(.enhanced) .voice-show { padding-bottom: 72px; }
   .hero-copy p { max-width: 16em; margin: 16px auto 0; font-size: 16px; line-height: 1.75; }
   .voice-landscape { height: clamp(162px, 32vw, 210px); }
   .ribbons { height: 130%; }
-  .meter { width: 77px; height: 32px; gap: 2px; margin-right: 10px; }
-  .player { padding: 5px 5px 5px 15px; }
-  .play-control { width: 42px; height: 42px; }
+  .player { --pt: 1.5px; }
+  .play-control { width: 44px; height: 44px; }
   .examples { margin-top: 0; }
   .spoken { font-size: clamp(13px, 3.7vw, 16px); }
   .written { font-size: clamp(18px, 5.05vw, 27px); }
   .written:lang(en) { font-size: clamp(16px, 4.65vw, 26px); }
-  .modes button { min-height: 39px; width: 78px; font-size: 14px; }
-  .modes { margin-top: 25px; }
+  .modes button { min-height: 39px; width: min(22vw, 78px); font-size: 14px; }
+  .demo-toolbar { margin-top: 25px; }
   .index { position: static; }
   .index-links { display: grid; grid-template-columns: repeat(4,1fr); gap: 0; text-align: center; padding: 7px 0; }
   .index a { min-height: 43px; font-size: 13px; }
@@ -471,7 +541,6 @@ body:not(.enhanced) .voice-show { padding-bottom: 72px; }
   .step-list { display: none; }
   .demo-description { position: static; width: auto; height: auto; clip-path: none; white-space: normal; color: var(--muted); font-size: 14px; line-height: 1.7; }
   .download, .index a::after { transition: background .15s, opacity .15s; }
-  .player { padding-right: 7px; }
   .index a::after { transform: none; opacity: 0; }
   .index a[aria-current]::after { opacity: 1; }
 }

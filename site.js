@@ -35,7 +35,7 @@ function createRibbons(canvas) {
     now = time;
     const half = width / 2;
     const lift = height * (width < 950 ? .265 : .32);
-    const inset = Math.min(half * .25, 85);
+    const inset = Math.min(half * .25, 70);
     const span = half - inset;
     const count = width < 680 ? 36 : 62;
     context.clearRect(-half, -height / 2, width, height);
@@ -78,15 +78,105 @@ function createRibbons(canvas) {
   return draw;
 }
 
+// Use VoiceBar's point coordinates, mode colors and three tapered acoustic curves.
+// The landing page supplies a simulated speech envelope.
+const voiceModes = [
+  { label: "", primary: "#f6f2e8", counter: "#7ac9aa", echo: "#3e8b70", glow: "#52a88a" },
+  { label: "自动翻译", primary: "#e6f5ee", counter: "#74aef7", echo: "#4b82d4", glow: "#64a2ec" },
+  { label: "改写", primary: "#faf3e2", counter: "#eeb86b", echo: "#c7863d", glow: "#dfa558" }
+];
+
+function createVoiceMeter(canvas) {
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return () => {};
+  const { sin, cos, PI, tanh } = Math;
+  const steps = 48;
+  const halfWidths = new Float32Array(steps + 1);
+  const paths = Array.from({ length: 3 }, () => new Float32Array(steps + 1));
+  const x = i => 25 + 52 * i / steps;
+  ctx.setTransform(4, 0, 0, -4, 0, canvas.height);
+  ctx.lineJoin = "round";
+  ctx.lineCap = "round";
+
+  function ribbon(points, color, thickness, opacity, bloom, highlight = false) {
+    const line = new Path2D();
+    const body = new Path2D();
+    for (let i = 0; i <= steps; i++) {
+      line.lineTo(x(i), points[i]);
+      const taper = sin(PI * i / steps) ** .72;
+      halfWidths[i] = thickness * taper * (.76 + Math.abs(points[i] - 13) * .055);
+      body.lineTo(x(i), points[i] + halfWidths[i]);
+    }
+    for (let i = steps; i >= 0; i--) {
+      body.lineTo(x(i), points[i] - halfWidths[i]);
+    }
+    const gradient = ctx.createLinearGradient(25, 0, 77, 0);
+    gradient.addColorStop(0, color + "47");
+    gradient.addColorStop(.5, color);
+    gradient.addColorStop(1, color + "47");
+    ctx.strokeStyle = color;
+    ctx.globalAlpha = bloom;
+    ctx.lineWidth = 2.6;
+    ctx.stroke(line);
+    ctx.globalAlpha = opacity;
+    ctx.fillStyle = gradient;
+    ctx.fill(body);
+    if (highlight) {
+      ctx.strokeStyle = "#fffdf5";
+      ctx.globalAlpha = .52;
+      ctx.lineWidth = .58;
+      ctx.stroke(line);
+    }
+  }
+
+  return (time, colors) => {
+    const level = .7 + .16 * sin(5 * time) + .1 * cos(8.8 * time);
+    const phaseA = time * 6.6 + .45;
+    const phaseB = time * 8.3 + 1.15;
+    const [echo, counter, primary] = paths;
+    for (let i = 0; i <= steps; i++) {
+      const u = i / steps;
+      const angle = 2 * PI * u;
+      const envelope = sin(PI * u) ** 1.18 * level;
+      const a = .72 * sin(1.35 * angle - phaseA) + .34 * sin(2.45 * angle + .62 * phaseA);
+      const b = -.7 * sin(1.65 * angle + phaseB) + .36 * cos(2.85 * angle - .68 * phaseB);
+      const c = .78 * sin(1.15 * angle - .78 * phaseA + .95) + .25 * cos(2 * angle + .4 * phaseB);
+      primary[i] = 13 + 9.4 * tanh(envelope * 7.6 * (.65 + .55 * level) * a / 9.4);
+      counter[i] = 13 + 9.4 * tanh(envelope * 7.2 * 1.1 * b / 9.4);
+      echo[i] = 13 + 9.4 * tanh(envelope * 6.5 * c / 9.4);
+    }
+    ctx.clearRect(0, 0, 102, 26);
+    ctx.globalCompositeOperation = "lighter";
+    const glow = ctx.createRadialGradient(51, 13, 1, 51, 13, 30);
+    glow.addColorStop(0, colors.glow);
+    glow.addColorStop(1, colors.glow + "00");
+    ctx.globalAlpha = .08 + .22 * level;
+    ctx.fillStyle = glow;
+    ctx.fillRect(0, 0, 102, 26);
+    ctx.globalAlpha = .38;
+    ctx.fillStyle = colors.primary;
+    for (const anchor of [25, 77]) {
+      ctx.beginPath();
+      ctx.arc(anchor, 13, .75, 0, 2 * PI);
+      ctx.fill();
+    }
+    ribbon(echo, colors.echo, .72 + .28 * level, .44 + .18 * level, .1 * level);
+    ribbon(counter, colors.counter, .78 + .36 * level, .86 + .12 * level, .14 + .18 * level);
+    ribbon(primary, colors.primary, .85 + .38 * level, .90, .13 + .20 * level, true);
+  };
+}
+
 function createVoiceDemo(motion) {
   const show = document.querySelector(".voice-show");
   const player = show.querySelector(".play-control");
   const choices = show.querySelector(".modes");
   const modes = [...choices.querySelectorAll("button")];
   const examples = [...show.querySelectorAll(".example")];
-  const draw = createRibbons(show.querySelector("canvas"));
-  const meter = show.querySelector(".meter");
-  const bars = Array.from({ length: 18 }, () => meter.appendChild(document.createElement("i")));
+  const draw = createRibbons(show.querySelector(".ribbons"));
+  const drawMeter = createVoiceMeter(show.querySelector(".meter"));
+  const recorder = show.querySelector(".player");
+  const badge = recorder.querySelector(".mode-badge");
+  const cancelled = show.querySelector(".cancelled");
   let mode = 0;
   let waveTime = 0;
   let last;
@@ -99,23 +189,16 @@ function createVoiceDemo(motion) {
   function paint() {
     const time = waveTime / 1000;
     draw(time);
-    bars.forEach((bar, i) => {
-      const amplitude = .26 + .67 * Math.sin(Math.PI * i / (bars.length - 1));
-      const pulse = Math.sin(i * 1.17 + time * 6) * Math.cos(i * .32 - time * 4.8);
-      bar.style.transform = "scaleY(" + (.14 + Math.abs(pulse) * amplitude) + ")";
-    });
+    drawMeter(time, voiceModes[mode]);
   }
 
   function select(index) {
-    if (index === mode && completed) {
-      // Replay the current example without replacing focused controls.
-      for (const element of [examples[index], modes[index]]) {
-        for (const effect of element.getAnimations({ subtree: true })) {
-          if (effect.animationName) effect.currentTime = 0;
-        }
-      }
-    }
     mode = index;
+    cancelled.hidden = true;
+    const colors = voiceModes[mode];
+    badge.textContent = colors.label;
+    recorder.style.setProperty("--accent", colors.counter);
+    recorder.style.setProperty("--glow", colors.glow + "35");
     choices.style.setProperty("--mode", mode);
     modes.forEach((choice, i) => {
       choice.setAttribute("aria-pressed", String(i === mode));
@@ -138,6 +221,7 @@ function createVoiceDemo(motion) {
     player.hidden = motion.matches;
     const running = !paused && !completed && !motion.matches && inView && !document.hidden;
     show.toggleAttribute("data-running", running);
+    show.toggleAttribute("data-complete", completed);
     player.setAttribute("aria-label", completed ? "重播演示" : paused ? "继续演示" : "暂停演示");
     player.querySelector("use").setAttribute("href", completed ? "#i-replay" : paused ? "#i-play" : "#i-pause");
     paint();
@@ -181,6 +265,16 @@ function createVoiceDemo(motion) {
       sync();
     });
   });
+  function endInput(cancel) {
+    automatic = false;
+    paused = false;
+    completed = true;
+    cancelled.hidden = !cancel;
+    sync();
+  }
+
+  recorder.querySelector(".cancel-input").addEventListener("click", () => endInput(true));
+  recorder.querySelector(".finish-input").addEventListener("click", () => endInput(false));
   player.addEventListener("click", () => {
     if (completed) {
       select(automatic ? 0 : mode);
@@ -197,6 +291,7 @@ function createVoiceDemo(motion) {
   }).observe(show);
   motion.addEventListener("change", () => {
     // Restoring motion recreates the CSS timelines at the beginning of the example.
+    cancelled.hidden = true;
     paused = false;
     completed = false;
     sync();
