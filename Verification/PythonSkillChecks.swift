@@ -27,13 +27,73 @@ struct VoiceError: LocalizedError {
     try await script.checkSyntax()
     var stages: [SkillFile.Stage] = []
     let result = try await file.process(script) { stage in stages.append(stage) }
-    precondition(stages == [.copying, .processing, .saving])
+    precondition(stages == [.copying, .processing, .auditing, .saving])
     print("PASS file task progress tracks copy, processing and save")
     let text = try String(contentsOf: result.url, encoding: .utf8)
     precondition(text == "ALICE\nBOB" && result.url.lastPathComponent == "姓名 #1 - 处理后.txt")
     let again = try await file.process(script)
     precondition(again.url != result.url)
     print("PASS ordinary Python, file copy and duplicate output")
+
+    try await script.preflight()
+    let library = "from yuji_progress import progress"
+    let shadowed = "def progress(done, total): pass\n    progress(1, 1)\n    return data"
+    for (imports, body) in [
+      ("", "return data"),
+      ("", "progress(1, 1)\n    return data"),
+      ("", shadowed),
+      ("", "\(library)\n    progress(1, 1)\n    return data"),
+      (library, shadowed),
+      (library, "return data\n    progress(1, 1)"),
+      (library, "progress(0, 1)\n    return data"),
+    ] {
+      let invalid = try PythonScript("# output: txt\n\(imports)\ndef process(data):\n    " + body, instruction: "")
+      do { try await invalid.preflight(requireProgress: true); fatalError("Invalid progress accepted: \(invalid.code)") }
+      catch is VoiceError {}
+    }
+    let fast = try PythonScript("# output: txt\n\(library)\ndef process(data):\n    progress(1, 1)\n    return data", instruction: "")
+    try await fast.preflight(requireProgress: true)
+    stages.removeAll()
+    _ = try await file.process(fast) { stages.append($0) }
+    precondition(stages == [.copying, .processing, .reported(1), .auditing, .saving])
+    let reporting = try PythonScript("""
+      # output: txt
+      import time
+      from yuji_progress import progress
+      def process(data):
+          progress(1, 4)
+          time.sleep(0.15)
+          for done, total in [(1, 4), (1, 8), (-1, 3), (1, 0), (5, 4), ('3', 4), (3.0, 4), (True, 1)]:
+              progress(done, total)
+          time.sleep(0.1)
+          progress(5, 8)
+          time.sleep(0.15)
+          progress(1, 1)
+          return data
+      """, instruction: "")
+    stages.removeAll()
+    let unchangedOutput = try await file.process(reporting) { stages.append($0) }
+    precondition(stages == [.copying, .processing, .reported(0.25), .reported(0.625), .reported(1), .auditing, .saving])
+    let returned = try Data(contentsOf: unchangedOutput.url)
+    precondition(returned == bytes)
+    let filtered = try PythonScript("""
+      # output: txt
+      from yuji_progress import track
+      def process(data):
+          names = []
+          for row in track(data.decode().splitlines()):
+              if row in names:
+                  continue
+              names.append(row)
+          return ",".join(names)
+      """, instruction: "去重")
+    try await filtered.preflight(requireProgress: true)
+    stages.removeAll()
+    let names = try await file.process(filtered) { stages.append($0) }
+    let unique = try String(contentsOf: names.url, encoding: .utf8)
+    precondition(unique == "alice,Bob" && stages.suffix(3) == [.reported(1), .auditing, .saving])
+    print("PASS yuji_progress import, legacy compatibility, monotonic live reports and fast final report")
+
     // Deliberately provide the path of a disposable fixture. Actual skills never receive it.
     let marker = dir.appendingPathComponent("escape")
     let isolation = try PythonScript("""
@@ -41,6 +101,7 @@ struct VoiceError: LocalizedError {
       def process(data):
           import os, socket, subprocess, errno
           assert not os.environ
+          assert 'progress' not in globals()
           for test in [lambda: open(\(String(reflecting: input.path)), 'rb'),
                        lambda: open(\(String(reflecting: marker.path)), 'wb'),
                        lambda: os.listdir('/Users'),
@@ -69,7 +130,20 @@ struct VoiceError: LocalizedError {
       precondition(parsed.byteLimit == 150000 && (parsed.format == nil || parsed.format == .jpg), instruction)
     }
     precondition((try? PythonScript(code, instruction: mixed)) == nil)
-    for unsupported in ["导出 PDF", "输出 JPG 或 PNG", "小于 0 KB", "输出 100KB 或 200KB"] {
+    let extraction = try FileRequirements("提取这份 PDF 的文字")
+    precondition(extraction.inputFormat == "pdf" && extraction.format == .txt)
+    let pdf = try PythonScript("# output: pdf\ndef process(data):\n    return data", instruction: "导出 PDF")
+    let validPDF = try PythonScript.testPDF()
+    let roundTrip = try await pdf.execute(on: validPDF)
+    precondition(roundTrip == validPDF)
+    let missingPages = try PythonScript("# output: pdf\ndef process_many(files):\n    return files[0]", instruction: "合并 PDF")
+    do {
+      _ = try await missingPages.execute(on: validPDF, additionalCount: 1, load: { _, _ in validPDF })
+      fatalError("Accepted missing PDF pages")
+    } catch let error as FileAuditFailure { precondition(error.reason.contains("页数")) }
+    do { _ = try await pdf.execute(on: Data("%PDF-invalid".utf8)); fatalError("Invalid PDF published") }
+    catch is FileAuditFailure {}
+    for unsupported in ["导出 XLS", "输出 JPG 或 PNG", "小于 0 KB", "输出 100KB 或 200KB"] {
       precondition((try? FileRequirements(unsupported)) == nil, unsupported)
     }
     let filter = try FileRequirements("从 CSV 中提取大于 2 MB 的记录，输出 JSON")
@@ -92,12 +166,12 @@ struct VoiceError: LocalizedError {
     precondition(big.count > 150_000 && big.count < 2_000_000)
     let budget = try PythonScript(jpgCode, instruction: mixed)
     do { _ = try await budget.execute(on: big); fatalError("Accepted oversized result") }
-    catch let error as VoiceError { precondition(error.message.contains("150000")) }
+    catch let error as FileAuditFailure { precondition(error.reason.contains("150000")) }
     print("PASS rejected \(big.count) bytes against 150 KB even when input mentions 2 MB")
     for instruction in ["输出 PNG，长边最多 80 像素", "长边缩小到80像素，输出PNG", "输出 PNG，尺寸为 120 × 80", "宽度 120px，高度 80px，转 PNG"] {
       let guardSize = try PythonScript(imgCode, instruction: instruction)
       do { _ = try await guardSize.execute(on: png); fatalError("Wrong dimensions accepted: \(instruction)") }
-      catch is VoiceError {}
+      catch is FileAuditFailure {}
     }
     let shrink = """
       # output: png
@@ -113,10 +187,10 @@ struct VoiceError: LocalizedError {
     let noEnlarge = try PythonScript(shrink, instruction: "长边缩小到 80 像素以内，导出 PNG")
     let tiny = try PythonScript.testPNG(width: 6)
     do { _ = try await noEnlarge.execute(on: tiny); fatalError("Enlargement accepted") }
-    catch let error as VoiceError { precondition(error.message.contains("放大")) }
+    catch let error as FileAuditFailure { precondition(error.reason.contains("放大")) }
     let frozen = try PythonScript(shrink, instruction: "保持原始像素宽高，不允许缩放，输出 PNG")
     do { _ = try await frozen.execute(on: png); fatalError("Resize accepted") }
-    catch let error as VoiceError { precondition(error.message.contains("原图尺寸")) }
+    catch let error as FileAuditFailure { precondition(error.reason.contains("原图尺寸")) }
     let jpeg = try PythonScript("""
       # output: jpg
       import io
@@ -149,6 +223,7 @@ struct VoiceError: LocalizedError {
     ] {
       do { try await PythonScript(source, instruction: "").preflight(); fatalError("Invalid operation passed preflight") }
       catch is VoiceError {}
+      catch is ScriptDiagnostic {}
     }
     let empty = try PythonScript("# output: txt\ndef process(data):\n    return ''", instruction: "提取报错行")
     try await empty.preflight()
@@ -169,6 +244,27 @@ struct VoiceError: LocalizedError {
     for ext in ["../file", "command", "py", "app", "sh"] {
       precondition((try? PythonScript(code.replacingOccurrences(of: "txt", with: ext), instruction: "")) == nil)
     }
+    let falseCompletion = try PythonScript("""
+      # output: json
+      from yuji_progress import progress
+      def process(data):
+          progress(1, 1)
+          return 'not json'
+      """, instruction: "")
+    stages.removeAll()
+    do { _ = try await file.process(falseCompletion) { stages.append($0) }; fatalError("Published invalid JSON") }
+    catch is FileAuditFailure {}
+    precondition(stages == [.copying, .processing, .reported(1), .auditing])
+    let badCSV = try PythonScript("""
+      # output: csv
+      import csv
+      def process(data):
+          csv.reader = lambda *args, **kwargs: []
+          return 'a,b\\n1,2,3'
+      """, instruction: "输出 CSV")
+    do { _ = try await file.process(badCSV); fatalError("CSV validation relied on the generating process") }
+    catch let failure as FileAuditFailure { precondition(failure.reason.contains("CSV")) }
+    print("PASS audit rejects missing PDF pages and independently reparses CSV")
     for (kind, body, instruction) in [
       ("jpg", "return b'not a jpeg'", ""), ("json", "return 'not json'", ""),
       ("txt", "return b'x' * 1000", "小于1KB"), ("txt", "return b'x' * 32000001", ""),
@@ -176,16 +272,30 @@ struct VoiceError: LocalizedError {
       let invalid = try PythonScript("# output: \(kind)\ndef process(data):\n    " + body, instruction: instruction)
       do { _ = try await file.process(invalid); fatalError("Invalid result exported: \(body)") }
       catch is VoiceError {}
+      catch is ScriptDiagnostic {}
+      catch is FileAuditFailure {}
     }
-    let long = try PythonScript("# output: txt\ndef process(data):\n    while True: pass", instruction: "")
-    let task = Task { try await file.process(long) }
-    try await Task.sleep(for: .milliseconds(250))
+    let long = try PythonScript("""
+      # output: txt
+      from yuji_progress import progress
+      def process(data):
+          progress(1, 2)
+          while True: pass
+      """, instruction: "")
+    stages.removeAll()
+    let task = Task { try await file.process(long) { stages.append($0) } }
+    // The child never exits on its own. A report here proves delivery before completion.
+    for _ in 0..<100 {
+      if stages.last == .reported(0.5) { break }
+      try await Task.sleep(for: .milliseconds(25))
+    }
     task.cancel()
     do { _ = try await task.value; fatalError("Cancelled export") } catch is CancellationError {}
+    precondition(stages == [.copying, .processing, .reported(0.5)])
     let sleeping = try PythonScript("# output: txt\nimport time\ndef process(data):\n    time.sleep(60)\n    return data", instruction: "")
     let start = ContinuousClock.now
     do { _ = try await file.process(sleeping); fatalError("Timed out script exported a file") }
-    catch let error as VoiceError {
+    catch let error as ScriptResourceLimit {
       precondition(error.message.contains("超时") && start.duration(to: .now) < .seconds(20))
     }
     let after = try fm.contentsOfDirectory(atPath: dir.path).sorted()

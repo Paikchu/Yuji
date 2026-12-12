@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Build the private arm64 interpreter from hash-checked upstream distributions."""
 import hashlib
+import json
 import plistlib
 import shutil
 import subprocess
@@ -9,6 +10,7 @@ import tempfile
 import zipfile
 from pathlib import Path
 
+SUPPORT = Path(__file__).resolve().parents[1] / "Support"
 PYTHON = (
     "https://releases.astral.sh/github/python-build-standalone/releases/download/20261021/"
     "cpython-3.13.17%2B20261021-aarch64-apple-darwin-pgo%2Blto-full.tar.zst",
@@ -33,6 +35,85 @@ def download(cache, url, sha):
             raise SystemExit(f"Incorrect SHA-256: {dest.name}")
         tmp.replace(dest)
     return dest
+
+
+def office_source(path, data):
+    # Office templates need real resource paths. Native lxml modules live alongside
+    # Pillow in the signed Frameworks directory, never beside writable user data.
+    if path in ("lxml/__init__.py", "lxml/html/__init__.py"):
+        data += (b"\nimport os as _os, sys as _sys\n"
+                 b"__path__.append(_os.path.dirname(_os.path.dirname(_sys.executable)) + '/Frameworks')\n")
+    # Openpyxl normally spills worksheet XML to disk even when saving to BytesIO.
+    # Use its memory-backed worksheet writer instead. Fail closed if upstream changes.
+    substitutions = {
+        "openpyxl/worksheet/_writer.py": [
+            (b"out = create_temporary_file()", b"out = BytesIO()"),
+            (b"os.remove(self.out)", b"if isinstance(self.out, BytesIO):\n            self.out.close()\n            return\n        os.remove(self.out)"),
+        ],
+        "openpyxl/writer/excel.py": [
+            (b"self._archive.write(writer.out, ws.path[1:])",
+             b"self._archive.writestr(ws.path[1:], writer.read())"),
+        ],
+        "xlsxwriter/workbook.py": [
+            (b'self.in_memory = options.get("in_memory", False)', b"self.in_memory = True"),
+        ],
+    }
+    for old, new in substitutions.get(path, ()):
+        if data.count(old) != 1:
+            raise SystemExit(f"Review in-memory writer support in {path}")
+        data = data.replace(old, new)
+    return data
+
+
+def bundle_office(cache, resources, frameworks):
+    catalog = SUPPORT / "OfficePackages.json"
+    office = resources / "lib/office"
+    shutil.copy(catalog, resources)
+    for package in json.loads(catalog.read_text()):
+        url = package["url"]
+        if not url.startswith("https://files.pythonhosted.org/packages/") or not url.endswith(".whl"):
+            raise SystemExit(f"Unsupported office package source: {url}")
+        wheel = download(cache, url, package["sha256"])
+        root = package["module"]
+        notices = False
+        with zipfile.ZipFile(wheel) as bundle:
+            for name in sorted(bundle.namelist()):
+                rel = Path(name)
+                if name.endswith("/") or rel.is_absolute() or ".." in rel.parts:
+                    continue
+                # Skip Windows timezone shims: they probe ctypes before importing winreg.
+                if name in ("dateutil/tzwin.py", "dateutil/tz/win.py"):
+                    continue
+                if rel.parts[0].endswith(".dist-info"):
+                    if rel.name.upper().startswith(("LICENSE", "LICENCE", "COPYING", "NOTICE")):
+                        notices = True
+                    elif rel.name not in ("METADATA", "entry_points.txt", "AUTHORS", "AUTHORS.txt", "AUTHORS.md"):
+                        continue
+                elif rel.parts[0] not in (root, root + ".py") or set(rel.parts) & {"tests", "__pycache__", "includes"}:
+                    continue
+                elif rel.suffix == ".so":
+                    if root != "lxml" or not name.endswith(".cpython-313-darwin.so"):
+                        raise SystemExit(f"Unexpected native extension: {name}")
+                    dest = frameworks / rel.name
+                    if dest.exists():
+                        raise SystemExit(f"Duplicate native module: {name}")
+                    with tempfile.NamedTemporaryFile(dir=cache) as universal:
+                        universal.write(bundle.read(name))
+                        universal.flush()
+                        subprocess.run(["/usr/bin/lipo", universal.name, "-thin", "arm64",
+                                        "-output", str(dest)], check=True)
+                    dest.chmod(0o755)
+                    continue
+                elif rel.suffix in (".pyx", ".pxi", ".pxd", ".h", ".typed"):
+                    continue
+                elif rel.suffix in (".pth", ".pyc", ".dylib", ".pyd"):
+                    raise SystemExit(f"Unexpected office package member: {name}")
+                dest = office / rel
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                with dest.open("xb") as out:
+                    out.write(office_source(name, bundle.read(name)))
+        if not notices:
+            raise SystemExit(f"Missing wheel license for {package['name']}")
 
 
 def build(app, cache):
@@ -72,6 +153,8 @@ def build(app, cache):
         with zipfile.ZipFile(wheel) as pil, zipfile.ZipFile(
             resources / "lib/python313.zip", "w", zipfile.ZIP_DEFLATED, compresslevel=9
         ) as library:
+            for name in ("yuji_progress.py", "yuji_packages.py", "yuji_repair.py"):
+                library.write(SUPPORT / name, name)
             for src in sorted(stdlib.rglob("*.py")):
                 rel = src.relative_to(stdlib)
                 if not skip.intersection(rel.parts) and rel.name != "turtle.py":
@@ -85,6 +168,7 @@ def build(app, cache):
                     dest.chmod(0o755)
             (resources / "Pillow-LICENSE.txt").write_bytes(pil.read("pillow-13.0.0.dist-info/licenses/LICENSE"))
         shutil.copytree(temp / "python/licenses", resources / "Python-Licenses")
+        bundle_office(cache, resources, frameworks)
         # Pillow wheels nest libs in .dylibs. Flatten them before signing, preserve relative loads.
         for binary in [exe, *sorted(frameworks.iterdir())]:
             # Xcode 26 treats every argument after -verify_arch as an architecture.

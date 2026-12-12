@@ -1,0 +1,13 @@
+{
+  "skills": [],
+  "cases": [
+    {"request": "把这三个文件给合并，成为一个长图。", "finderFile": true, "expected": ["missing"], "testLongImage": true},
+    {"request": "把每份文本中的英文字母转成大写，保留其他字符，输出 TXT。", "finderFile": true, "expected": ["missing"],
+     "selectedTextFiles": ["first 123", "第二份 Hello"], "expectedFiles": ["FIRST 123", "第二份 HELLO"], "expectedAudit": "全文转大写"},
+    {"request": "将选中的多个 TXT 文件按顺序合并成一个 TXT 文件，每份之间用一个换行符分隔，末尾不加换行。", "finderFile": true, "expected": ["missing"],
+     "selectedTextFiles": ["第一份", "B", "第三份"], "expectedFiles": ["第一份\nB\n第三份"], "expectedAudit": "合并内容和顺序"},
+    {"request": "取消这次操作", "finderFile": true, "expected": ["ignore"]},
+    {"request": "他说要压缩图片", "finderFile": true, "expected": ["ignore"]},
+    {"request": "明天去看电影", "finderFile": true, "expected": ["ignore"]}
+  ]
+}

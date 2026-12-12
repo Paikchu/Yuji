@@ -367,7 +367,8 @@ private struct DictateDemo: View {
     .overlay(alignment: .bottom) {
       if listening {
         VoicePill()
-          .padding(.bottom, 18)
+          .frame(width: 210, height: 70)
+          .allowsHitTesting(false)
           .transition(.scale(scale: 0.9).combined(with: .opacity))
       }
     }
@@ -867,47 +868,20 @@ private struct MockEditor<Content: View>: View {
   }
 }
 
-private struct VoicePill: View {
-  private static let ivory = Color(red: 0.965, green: 0.949, blue: 0.910)
-  private static let jade = Color(red: 0.478, green: 0.788, blue: 0.667)
-  private static let pineTop = Color(red: 0.106, green: 0.137, blue: 0.122)
-  private static let pineBottom = Color(red: 0.059, green: 0.078, blue: 0.071)
-
-  var body: some View {
-    HStack(spacing: 6) {
-      Circle()
-        .fill(Self.ivory.opacity(0.11))
-        .frame(width: 18, height: 18)
-        .overlay(
-          Image(systemName: "xmark")
-            .font(.system(size: 7.5, weight: .bold))
-            .foregroundStyle(Self.ivory.opacity(0.92)))
-      TwinSilkRibbonPreview(primary: Self.ivory, counter: Self.jade, width: 58, height: 22)
-      Circle()
-        .fill(Self.ivory)
-        .frame(width: 18, height: 18)
-        .overlay(
-          Image(systemName: "checkmark")
-            .font(.system(size: 8, weight: .bold))
-            .foregroundStyle(Self.pineBottom))
+private struct VoicePill: NSViewRepresentable {
+  func makeNSView(context: Context) -> VoiceBar {
+    let bar = VoiceBar(frame: NSRect(x: 0, y: 0, width: 210, height: 70))
+    bar.sampleProvider = {
+      let t = CACurrentMediaTime()
+      let level = Float(0.42 + 0.28 * sin(t * 9) + 0.18 * sin(t * 19))
+      return VoiceSample(level: level, low: level * 0.95, mid: level * 0.7, high: level * 0.6)
     }
-    .padding(.horizontal, 5)
-    .frame(height: 28)
-    .background(
-      Capsule(style: .continuous)
-        .fill(LinearGradient(colors: [Self.pineTop, Self.pineBottom], startPoint: .top, endPoint: .bottom))
-    )
-    .overlay(
-      Capsule(style: .continuous)
-        .strokeBorder(
-          LinearGradient(colors: [Self.ivory.opacity(0.24), Self.ivory.opacity(0.05)], startPoint: .top, endPoint: .bottom),
-          lineWidth: 0.8
-        )
-    )
-    .shadow(color: Self.jade.opacity(0.22), radius: 10, y: 2)
-    .shadow(color: Color.black.opacity(0.26), radius: 14, y: 5)
-    .accessibilityLabel("正在录音")
+    bar.configure(.listening(.dictate), animate: false)
+    return bar
   }
+
+  func updateNSView(_ bar: VoiceBar, context: Context) {}
+  static func dismantleNSView(_ bar: VoiceBar, coordinator: ()) { bar.setActive(false) }
 }
 
 private struct TwinSilkRibbonPreview: View {

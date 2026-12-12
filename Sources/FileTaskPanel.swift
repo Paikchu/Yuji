@@ -3,19 +3,22 @@ import SwiftUI
 
 @MainActor final class FileTaskPanel {
   private let panel: NSPanel
+  private static let inset = BottomPanelPlacement.gap
   private let state = FileTaskState()
   private var expiry: Task<Void, Never>?
+  private var auditHint: Task<Void, Never>?
   private(set) var running: UUID?
 
   init() {
     panel = NSPanel(
-      contentRect: NSRect(x: 0, y: 0, width: 254, height: 84),
+      contentRect: NSRect(x: 0, y: 0, width: BottomPanelStyle.fileWidth + 2 * Self.inset, height: 68 + 2 * Self.inset),
       styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
     panel.isReleasedWhenClosed = false
     panel.hidesOnDeactivate = false
     panel.isOpaque = false
     panel.backgroundColor = .clear
-    panel.hasShadow = true
+    panel.hasShadow = false
+    panel.acceptsMouseMovedEvents = true
     panel.level = .statusBar
     panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle, .stationary]
     let view = NSHostingView(rootView: FileTaskView(state: state))
@@ -23,52 +26,126 @@ import SwiftUI
     panel.contentView = view
   }
 
-  // AppKit's screen coordinates start at the lower left, including on secondary displays.
-  static func frame(size: NSSize, anchor: NSRect?, visible: NSRect) -> NSRect {
-    let center = anchor?.midX ?? (visible.maxX - size.width / 2 - 12)
-    let x = min(max(visible.minX + 8, center - size.width / 2), visible.maxX - size.width - 8)
-    let top = min(anchor?.minY ?? visible.maxY, visible.maxY)
-    return NSRect(x: round(x), y: round(top - size.height - 6), width: size.width, height: size.height)
+  // A finished task stays visible briefly. Keep the new recording controls in their usual spot.
+  func avoidOverlap(with frame: NSRect) {
+    guard panel.isVisible, panel.frame.intersects(frame) else { return }
+    panel.setFrameOrigin(NSPoint(x: panel.frame.minX, y: frame.maxY + 6))
   }
 
-  func start(_ id: UUID, name: String, input: String? = nil, button: NSStatusBarButton?, cancel: @escaping () -> Void) {
+  func start(_ id: UUID, name: String, input: String? = nil, screen: NSScreen? = nil,
+             from voice: VoiceHandoff? = nil, cancel: @escaping () -> Void) {
     expiry?.cancel()
+    auditHint?.cancel()
     running = id
+    state.download = nil
+    state.sourceSize = voice?.size
+    state.expanded = voice == nil
     state.name = name
     state.input = input
-    state.phase = .working(.copying)
+    state.phase = .working(FileProgress())
     state.cancel = { [weak self] in
       guard self?.running == id else { return }
       cancel()
     }
-    let window = button?.window
-    let screen = window?.screen ?? NSScreen.main ?? NSScreen.screens.first
-    guard let screen else { return }
-    let rect = button.flatMap { window?.convertToScreen($0.convert($0.bounds, to: nil)) }
-    let anchor = rect.flatMap { screen.frame.intersects($0) ? $0 : nil }
-    panel.setFrame(Self.frame(size: panel.frame.size, anchor: anchor, visible: screen.visibleFrame), display: true)
-    panel.ignoresMouseEvents = false
-    panel.orderFrontRegardless()
+    show(on: screen, below: voice?.window)
+    if voice != nil {
+      // Lay out the source-sized frame before expanding. The task can already
+      // change its title, progress or outcome while the surface is opening.
+      DispatchQueue.main.async { [weak self] in
+        guard let self, self.state.sourceSize != nil, !self.state.expanded else { return }
+        withAnimation(.easeOut(duration: 0.23)) { self.state.expanded = true }
+      }
+    }
+  }
+
+  private func show(on screen: NSScreen?, below source: NSWindow? = nil) {
+    guard let placement = BottomPanelPlacement(screen: screen) else { return }
+    panel.setFrame(placement.frame(size: panel.frame.size, bottomInset: Self.inset), display: true)
+    panel.ignoresMouseEvents = running == nil
+    if let source, source.isVisible {
+      panel.order(.below, relativeTo: source.windowNumber)
+    } else {
+      panel.orderFrontRegardless()
+    }
+    panel.contentView?.layoutSubtreeIfNeeded()
     panel.displayIfNeeded()
   }
 
-  func update(_ id: UUID, stage: SkillFile.Stage) {
-    guard running == id else { return }
-    state.phase = .working(stage)
+  // Temporary presentation only. The underlying file may still advance while the toast is visible.
+  func packageDownload(name: String, fraction: Double?) {
+    let first = state.download == nil
+    let changed = state.download?.name != name
+    let value = fraction.flatMap { $0.isFinite && (0...1).contains($0) ? $0 : nil }
+    state.download = (name, value)
+    if first && running == nil {
+      expiry?.cancel()
+      show(on: nil)
+    }
+    if changed {
+      NSAccessibility.post(element: panel, notification: .announcementRequested, userInfo: [
+        .announcement: state.announcement, .priority: NSAccessibilityPriorityLevel.medium.rawValue,
+      ])
+    }
   }
 
-  enum Outcome { case saved(String), empty(String), failed(String), cancelled }
+  func packageDownloadEnded() {
+    guard state.download != nil else { return }
+    if running == nil { panel.orderOut(nil) }
+    state.download = nil
+  }
+
+  func preparing(_ id: UUID, attempt: Int, limit: Int, count: Int) {
+    guard running == id, attempt > 0, attempt <= limit, count > 0 else { return }
+    auditHint?.cancel()
+    state.phase = .preparing(attempt: attempt, limit: limit, count: count)
+  }
+
+  func beginFile(_ id: UUID, name: String, input: String, index: Int, total: Int) {
+    guard running == id, index > 0, index <= total else { return }
+    auditHint?.cancel()
+    state.name = name
+    state.input = input
+    state.phase = .working(FileProgress(index: index, total: total))
+  }
+
+  func update(_ id: UUID, stage: SkillFile.Stage) {
+    guard running == id, case .working(var current) = state.phase else { return }
+    if stage == .auditing {
+      // Most checks finish within a frame. Only change the label for a noticeable wait.
+      auditHint?.cancel()
+      auditHint = Task { [weak self] in
+        do { try await Task.sleep(for: .milliseconds(180)) } catch { return }
+        guard let self, self.running == id, case .working(var file) = self.state.phase else { return }
+        file.auditing = true
+        self.state.phase = .working(file)
+      }
+      return
+    }
+    if stage == .saving { auditHint?.cancel() }
+    guard current.advance(stage) else { return }
+    state.phase = .working(current)
+  }
+
+  enum Outcome {
+    case saved(file: String, size: String), batch(String, hasFailures: Bool)
+    case empty(String), failed(String), cancelled
+  }
 
   func finish(_ id: UUID, _ outcome: Outcome) {
     guard running == id else { return }
+    auditHint?.cancel()
     running = nil
     state.cancel = nil
+    state.download = nil
     state.phase = .finished(outcome)
     panel.ignoresMouseEvents = true
     NSAccessibility.post(element: panel, notification: .announcementRequested, userInfo: [
-      .announcement: state.name + "，" + state.detail, .priority: NSAccessibilityPriorityLevel.medium.rawValue,
+      .announcement: state.announcement, .priority: NSAccessibilityPriorityLevel.medium.rawValue,
     ])
-    let duration: Duration = if case .failed = outcome { .seconds(7) } else { .seconds(3) }
+    let duration: Duration = switch outcome {
+    case .failed, .batch(_, true): .seconds(7)
+    default: .seconds(3)
+    }
     expiry = Task { [weak self] in
       try? await Task.sleep(for: duration)
       guard !Task.isCancelled else { return }
@@ -77,65 +154,266 @@ import SwiftUI
   }
 }
 
+struct FileProgress {
+  let index: Int
+  let total: Int
+  var auditing = false
+  private var reported: Double?
+
+  init(index: Int = 1, total: Int = 1) {
+    self.index = index
+    self.total = total
+  }
+
+  var fraction: Double? {
+    // Until the first measurable report, only previous files have known progress.
+    guard index > 1 || reported != nil else { return nil }
+    // Only the task's successful result should show 100%.
+    return min(0.99, (Double(index - 1) + (reported ?? 0)) / Double(total))
+  }
+
+  mutating func advance(_ stage: SkillFile.Stage) -> Bool {
+    switch stage {
+    case .reported(let fraction) where fraction.isFinite && fraction > (reported ?? 0) && fraction <= 1:
+      reported = fraction
+    case .saving where reported != nil:
+      reported = 1
+    default: return false
+    }
+    return true
+  }
+}
+
 @MainActor private final class FileTaskState: ObservableObject {
-  enum Phase { case working(SkillFile.Stage), finished(FileTaskPanel.Outcome) }
+  enum Phase {
+    case preparing(attempt: Int, limit: Int, count: Int)
+    case working(FileProgress)
+    case finished(FileTaskPanel.Outcome)
+  }
   @Published var name = ""
   @Published var input: String?
-  @Published var phase = Phase.working(.copying)
+  @Published var phase = Phase.working(FileProgress())
+  @Published var download: (name: String, fraction: Double?)?
+  @Published var sourceSize: CGSize?
+  @Published var expanded = true
   var cancel: (() -> Void)?
+  var title: String {
+    if let download { return download.fraction == 1 ? "正在校验扩展" : "正在下载扩展" }
+    if case .preparing(let attempt, _, _) = phase { return attempt == 1 ? "生成脚本" : "修正脚本" }
+    if case .working(let file) = phase, file.auditing { return "核对结果" }
+    return name
+  }
+  var counter: String? {
+    if download != nil { return nil }
+    return switch phase {
+    case .preparing(let attempt, let limit, _): "\(attempt)/\(limit) 轮"
+    case .working(let file) where file.total > 1: "\(file.index)/\(file.total) 份"
+    case .finished(.saved(_, let size)): size
+    default: nil
+    }
+  }
   var detail: String {
-    switch phase {
-    case .working(.copying): "正在复制文件"
-    case .working(.processing): "正在处理副本"
-    case .working(.saving): "正在保存结果"
-    case .finished(.saved(let message)), .finished(.empty(let message)), .finished(.failed(let message)): message
+    if let download { return download.name }
+    return switch phase {
+    case .preparing(_, _, let count): "\(count) 个文件"
+    case .working: input ?? ""
+    case .finished(.saved(let file, _)): file
+    case .finished(.batch(let message, _)), .finished(.empty(let message)), .finished(.failed(let message)): message
     case .finished(.cancelled): "已取消"
+    }
+  }
+  var announcement: String {
+    if let download { return title + "，" + download.name }
+    if case .finished(.saved(let file, let size)) = phase { return name + "，已另存 " + size + "，" + file }
+    return name + "，" + detail
+  }
+  var hasFilename: Bool {
+    if download != nil { return false }
+    return switch phase {
+    case .working, .finished(.saved): true
+    default: false
     }
   }
 }
 
 private struct FileTaskView: View {
   @ObservedObject var state: FileTaskState
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 7) {
-      HStack(spacing: 8) {
-        switch state.phase {
-        case .working: ProgressView().controlSize(.small)
-        case .finished(.saved): Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
-        case .finished(.empty): Image(systemName: "info.circle").foregroundStyle(.secondary)
-        case .finished(.failed): Image(systemName: "exclamationmark.circle.fill").foregroundStyle(.orange)
-        case .finished(.cancelled): Image(systemName: "minus.circle").foregroundStyle(.secondary)
+    HStack(spacing: 6) {
+      leadingIcon
+      VStack(alignment: .leading, spacing: 2) {
+        HStack(spacing: 6) {
+          Text(verbatim: state.title)
+            .font(Font(BottomPanelStyle.font))
+            .lineLimit(1)
+          if let counter = state.counter {
+            Text(verbatim: counter)
+              .font(.system(size: 11).monospacedDigit())
+              .foregroundStyle(.white.opacity(0.7))
+              .lineLimit(1).minimumScaleFactor(0.75).layoutPriority(1)
+          }
         }
-        Text(verbatim: state.name).font(.headline).lineLimit(1)
-        Spacer(minLength: 4)
-        if case .working = state.phase {
-          Button { state.cancel?() } label: {
-            Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
-              .frame(width: 18, height: 18).contentShape(Rectangle())
-          }.buttonStyle(.plain).accessibilityLabel("取消任务").help("取消任务")
+        if !state.detail.isEmpty {
+          detail
+            .font(.system(size: 11.5))
+            .foregroundStyle(.white.opacity(0.76))
         }
       }
-      if case .working(let stage) = state.phase {
-        HStack {
-          Text(state.detail).fixedSize()
-          if let input = state.input { Text(verbatim: input).lineLimit(1).truncationMode(.middle) }
-          Spacer(minLength: 0)
-          Text("\(stage.rawValue) / \(SkillFile.Stage.allCases.count)").monospacedDigit()
-        }.font(.caption).foregroundStyle(.secondary)
-        HStack(spacing: 3) {
-          ForEach(SkillFile.Stage.allCases, id: \.rawValue) { part in
-            Capsule().fill(part.rawValue <= stage.rawValue ? Color.accentColor : Color.secondary.opacity(0.2))
-          }
-        }.frame(height: 4).accessibilityHidden(true)
+      .frame(maxWidth: .infinity, alignment: .leading)
+      .padding(.vertical, 9)
+      if let download = state.download {
+        FileProgressRing(fraction: download.fraction == 1 ? nil : download.fraction)
+          .accessibilityLabel(state.title)
       } else {
-        Text(verbatim: state.detail).font(.callout).foregroundStyle(.secondary)
-          .lineLimit(2).truncationMode(.middle).fixedSize(horizontal: false, vertical: true)
+        switch state.phase {
+        case .preparing: FileProgressRing(fraction: nil)
+        case .working(let file): FileProgressRing(fraction: file.fraction)
+        case .finished(.saved), .finished(.batch(_, false)): FileProgressRing(fraction: 1)
+        case .finished: Color.clear.frame(width: 10, height: 1)
+        }
       }
     }
-    .padding(.horizontal, 14)
-    .frame(maxWidth: .infinity, maxHeight: .infinity)
-    .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 15, style: .continuous))
-    .overlay(RoundedRectangle(cornerRadius: 15, style: .continuous).strokeBorder(.quaternary))
+    .padding(.leading, 9)
+    .padding(.trailing, 4)
+    .frame(maxWidth: .infinity, minHeight: BottomPanelStyle.fileHeight)
+    .foregroundStyle(Color(nsColor: BottomPanelStyle.foreground))
+    .modifier(FileSurface(source: state.sourceSize, progress: state.expanded ? 1 : 0))
+    .frame(maxHeight: .infinity, alignment: .bottom)
+    .padding(BottomPanelPlacement.gap)
+    .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: state.hasFilename)
+  }
+
+  @ViewBuilder private var detail: some View {
+    if state.hasFilename {
+      Text(verbatim: state.detail)
+        .lineLimit(1).truncationMode(.middle).help(state.detail)
+    } else {
+      Text(verbatim: state.detail)
+        .lineLimit(2).truncationMode(.middle).fixedSize(horizontal: false, vertical: true)
+    }
+  }
+
+  @ViewBuilder private var leadingIcon: some View {
+    Group {
+      if state.download != nil && state.cancel == nil {
+        badge("arrow.down", color: BottomPanelStyle.mint)
+      } else if state.cancel != nil {
+        Button { state.cancel?() } label: {
+          Image(systemName: "xmark").font(.system(size: 11, weight: .semibold))
+        }
+        .buttonStyle(FileCancelStyle())
+        .accessibilityLabel("取消任务").help("取消任务")
+      } else if case .finished(let outcome) = state.phase {
+        switch outcome {
+        case .saved, .batch(_, false): badge("checkmark", color: BottomPanelStyle.mint)
+        case .empty: badge("info", color: BottomPanelStyle.blue)
+        case .failed, .batch(_, true): badge("exclamationmark", color: BottomPanelStyle.amber)
+        case .cancelled: badge("minus", color: .lightGray)
+        }
+      }
+    }
+    .frame(width: BottomPanelStyle.hitSize, height: BottomPanelStyle.hitSize)
+  }
+
+  private func badge(_ symbol: String, color: NSColor) -> some View {
+    Image(systemName: symbol)
+      .font(.system(size: 12, weight: .bold))
+      .foregroundStyle(Color(nsColor: BottomPanelStyle.ink))
+      .frame(width: BottomPanelStyle.buttonSize, height: BottomPanelStyle.buttonSize)
+      .background(Color(nsColor: color), in: Circle())
+      .accessibilityHidden(true)
+  }
+}
+
+private struct FileSurface: ViewModifier, Animatable {
+  let source: CGSize?
+  var progress: CGFloat
+  var animatableData: CGFloat {
+    get { progress }
+    set { progress = newValue }
+  }
+
+  func body(content: Content) -> some View {
+    let remaining = 1 - progress
+    let width = BottomPanelStyle.fileWidth
+    let height = BottomPanelStyle.fileHeight
+    let shape = Capsule()
+    let horizontal = max(0, width - (source?.width ?? width)) * remaining / 2
+    let vertical = max(0, height - (source?.height ?? height)) * remaining
+    let scale = max(0.1, 1 - vertical / height)
+    content
+      .frame(width: (width - 2 * horizontal) / scale)
+      .scaleEffect(scale, anchor: .bottom)
+      .frame(width: width)
+      .opacity(min(1, 0.48 + progress))
+      .background {
+        shape.fill(LinearGradient(colors: BottomPanelStyle.surface.map { Color(nsColor: $0) },
+                                  startPoint: .bottom, endPoint: .top))
+          .overlay(shape.strokeBorder(Color(nsColor: BottomPanelStyle.border),
+                                      lineWidth: BottomPanelStyle.borderWidth))
+          .clipShape(shape)
+          .shadow(color: .black.opacity(BottomPanelStyle.shadowOpacity),
+                  radius: BottomPanelStyle.shadowRadius, y: BottomPanelStyle.shadowDrop)
+          .padding(.horizontal, horizontal)
+          .padding(.top, vertical)
+      }
+  }
+}
+
+private struct FileCancelStyle: ButtonStyle {
+  @State private var hovered = false
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+  func makeBody(configuration: Configuration) -> some View {
+    configuration.label
+      .foregroundStyle(Color(nsColor: BottomPanelStyle.cancelStroke))
+      .frame(width: BottomPanelStyle.buttonSize, height: BottomPanelStyle.buttonSize)
+      .background(Color(nsColor: hovered ? BottomPanelStyle.cancelHover : BottomPanelStyle.cancelFill), in: Circle())
+      .scaleEffect(reduceMotion ? 1 : (configuration.isPressed ? 0.90 : (hovered ? 1.06 : 1)))
+      .frame(width: BottomPanelStyle.hitSize, height: BottomPanelStyle.hitSize)
+      .contentShape(Rectangle())
+      .onHover { hovered = $0 }
+      .animation(reduceMotion ? nil : .easeOut(duration: 0.09), value: hovered)
+      .animation(reduceMotion ? nil : .easeOut(duration: 0.09), value: configuration.isPressed)
+  }
+}
+
+private struct FileProgressRing: View {
+  let fraction: Double?
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  private let stroke: CGFloat = 3.5
+
+  private var label: String {
+    guard let fraction else { return "正在执行" }
+    return fraction < 0.01 ? "<1%" : "\(Int((fraction * 100).rounded()))%"
+  }
+
+  var body: some View {
+    ZStack {
+      Circle().strokeBorder(.white.opacity(0.15), lineWidth: stroke)
+      if let fraction {
+        // Reports can arrive every 25 ms. Draw the arc and the number from the same sample.
+        arc(fraction).rotationEffect(.degrees(-90))
+        Text(verbatim: label)
+          .font(.system(size: 11, weight: .semibold).monospacedDigit())
+      } else {
+        TimelineView(.animation(minimumInterval: 1 / 30, paused: reduceMotion)) { tick in
+          let seconds = tick.date.timeIntervalSinceReferenceDate
+          arc(0.28).rotationEffect(.degrees(reduceMotion ? -90 : seconds * 300))
+        }
+      }
+    }
+    .frame(width: 44, height: 44)
+    .accessibilityElement(children: .ignore)
+    .accessibilityLabel("执行进度")
+    .accessibilityValue(label)
+  }
+
+  private func arc(_ value: Double) -> some View {
+    Circle().inset(by: stroke / 2)
+      .trim(from: 0, to: value)
+      .stroke(Color(nsColor: BottomPanelStyle.mint), style: StrokeStyle(lineWidth: stroke, lineCap: .round))
   }
 }

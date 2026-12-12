@@ -9,5 +9,19 @@ test -x "$helper/Contents/MacOS/YujiPython"
 contents="$work/Check.app/Contents"
 mkdir -p "$contents/MacOS" "$contents/Helpers"
 ln -s "$helper" "$contents/Helpers/YujiPython.app"
-swiftc -parse-as-library Sources/{ImageSkill,FileRequirements,PythonSkill}.swift Verification/PythonSkillChecks.swift -o "$contents/MacOS/check"
-"$contents/MacOS/check"
+sources=(Sources/{ImageSkill,FileRequirements,OfficeDocument,ScriptPackage,ScriptPackageManager,PythonSkill,FileResultAudit,ImageResultAudit,TextResultAudit}.swift)
+check() {
+  local suite=$1
+  shift
+  swiftc -parse-as-library "$@" "Verification/$suite.swift" -o "$contents/MacOS/$suite"
+  "$contents/MacOS/$suite"
+}
+
+check PythonSkillChecks "${sources[@]}"
+check FileAutomationChecks "${sources[@]}" Sources/FileAutomation.swift
+check ScriptRepairChecks "${sources[@]}" Sources/FileAutomation.swift
+check ScriptPackageChecks Sources/ScriptPackage.swift
+check ScriptPackageRuntimeChecks "${sources[@]}"
+check OfficeDocumentChecks "${sources[@]}"
+check ImageResultAuditChecks "${sources[@]}"
+check TextResultAuditChecks "${sources[@]}"

@@ -142,6 +142,34 @@ struct VoiceSkill: Codable, Equatable, Identifiable {
         .sorted { $0.name < $1.name }
   }
 
+  func nameInUse(_ name: String, excluding id: UUID? = nil) -> Bool {
+    let key = SkillRoute.normalized(name)
+    // A pending rename reserves both the current name and the draft name.
+    return (skills + preparations.values.map(\.draft)).contains {
+      $0.id != id && SkillRoute.normalized($0.name) == key
+    }
+  }
+
+  func savedFileSkill(instruction: String, script: String, isPython: Bool) -> VoiceSkill? {
+    skills.first {
+      $0.input == .file && $0.instruction == instruction
+        && (isPython ? $0.pythonScript : $0.imageScript) == script
+    }
+  }
+
+  // Reuse the tested program verbatim. An edited instruction needs its own generation run.
+  func addRecordedSkill(name: String, instruction: String, script: String, isPython: Bool) -> Bool {
+    let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard !readOnly, !nameInUse(name), !script.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+      savedFileSkill(instruction: instruction, script: script, isPython: isPython) == nil else { return false }
+    var skill = VoiceSkill(name: name, instruction: instruction)
+    if isPython { skill.pythonScript = script } else { skill.imageScript = script }
+    skill.input = .file
+    guard skill.validEntry else { return false }
+    save(skill)
+    return !readOnly && self[skill.id] == skill
+  }
+
   // The editor can show a pending replacement. Block every invocation until it is resolved.
   func unavailableReason(_ skill: VoiceSkill) -> String? {
     if let item = preparations[skill.id] {
@@ -154,7 +182,8 @@ struct VoiceSkill: Codable, Equatable, Identifiable {
     return current.needsGeneration ? "请在「我的技能」里编辑此技能并生成功能" : nil
   }
 
-  func prepare(_ draft: VoiceSkill, timeout: Duration = .seconds(180),
+  // Leave 30 seconds beyond the script loop's 250-second deadline for the editor job.
+  func prepare(_ draft: VoiceSkill, timeout: Duration = .seconds(280),
     using generate: @escaping (String) async throws -> String
   ) {
     guard !readOnly else { return }
@@ -336,11 +365,25 @@ enum SkillOutput {
   }
 }
 
-enum SkillContext { case speech, text, file }
+/// Freeze the input and its vocabulary together, before speech recognition or name matching.
+struct SkillCommand: Sendable {
+  enum Context: Sendable { case speech, text, file }
+  let context: Context
+  let skills: [VoiceSkill]
+
+  init(_ context: Context, in catalog: [VoiceSkill]) {
+    self.context = context
+    let input: VoiceSkill.Input = context == .file ? .file : .text
+    skills = catalog.filter { $0.input == input }
+  }
+
+  var recognitionTerms: [String] { skills.prefix(12).map(\.name) }
+}
 
 enum SkillRoute: Equatable {
   case rewrite
   case missing
+  case noFileAction
   case skills([VoiceSkill])
   case inline(VoiceSkill, String)
 

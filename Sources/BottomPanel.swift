@@ -1,5 +1,12 @@
 import AppKit
 
+/// The recording and file windows have different transparent margins. Only the
+/// visible capsule participates in the transition, anchored at its bottom edge.
+struct VoiceHandoff {
+  let window: NSWindow
+  let size: CGSize
+}
+
 /// Align the visible content of both panels, excluding the voice bar's transparent shadow margin.
 struct BottomPanelPlacement {
   static let gap: CGFloat = 18
@@ -25,6 +32,8 @@ struct BottomPanelPlacement {
 
 /// Shared by the Core Animation voice bar and the SwiftUI file task bar.
 enum BottomPanelStyle {
+  static let fileWidth: CGFloat = 268
+  static let fileHeight: CGFloat = 52
   static let mint = NSColor(srgbRed: 0.46, green: 0.93, blue: 0.77, alpha: 1)
   static let blue = NSColor(srgbRed: 0.54, green: 0.78, blue: 1, alpha: 1)
   static let amber = NSColor(srgbRed: 1, green: 0.77, blue: 0.49, alpha: 1)

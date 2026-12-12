@@ -21,7 +21,8 @@ struct Evaluation {
       if row.mode == .rewrite {
         let skills = (row.skills ?? []).map { VoiceSkill(name: $0.name, instruction: $0.instruction) }
         let selection = row.selection.flatMap { $0.isEmpty ? nil : $0 }
-        let route = try await writer.command(row.raw, in: skills, context: selection == nil ? .speech : .text)
+        let command = SkillCommand(selection == nil ? .speech : .text, in: skills)
+        let route = try await writer.command(row.raw, for: command)
         switch route {
         case .inline(let skill, let material):
           record["skill"] = skill.name
@@ -42,6 +43,8 @@ struct Evaluation {
           record["candidates"] = matches.map(\.name)
         case .missing:
           record["dictation_route"] = "missing"
+        case .noFileAction:
+          throw VoiceError("文字请求进入了文件处理")
         case .rewrite:
           if let selection {
             record["dictation_route"] = "rewrite"
@@ -144,6 +147,31 @@ private func readRecording(
 }
 
 @MainActor final class OverlayReplay: NSObject, NSApplicationDelegate {
+  private enum Step {
+    case show(BarPhase), save(String), hide, finish
+  }
+
+  private let timeline: [(time: Double, action: Step)] = [
+    (0.7, .save("idle")),
+    (2.6, .save("speaking")),
+    (3.0, .show(.thinking)),
+    (3.4, .save("processing")),
+    (3.6, .show(.listening(.translate))),
+    (4.1, .save("translate")),
+    (4.2, .show(.thinking)),
+    (4.55, .save("translating")),
+    (4.7, .show(.listening(.rewrite))),
+    (5.1, .save("rewrite")),
+    (5.2, .show(.listening(.rewrite, hint: "说出技能或改写要求"))),
+    (5.6, .save("rewrite-command")),
+    (5.7, .show(.rewriting)),
+    (6.1, .save("rewriting")),
+    (6.4, .show(.notice("成稿已复制到剪贴板"))),
+    (6.9, .save("notice")),
+    (7.1, .hide),
+    (7.4, .finish),
+  ]
+  private let stream = AudioStream()
   let overlay = VoiceOverlay()
   var timer: Timer?
   let audio: [Float]
@@ -163,7 +191,6 @@ private func readRecording(
       try? rep.representation(using: .png, properties: [:])?.write(
         to: directory.appendingPathComponent(name + ".png"))
     }
-    let stream = AudioStream()
     var displayFrames: [Double] = []
     overlay.bar.onFrame = { ts in
       displayFrames.append(ts)
@@ -191,47 +218,19 @@ private func readRecording(
         } else {
           overlay.bar.meter(.silent)
         }
-        switch phase {
-        case 0 where elapsed > 0.7:
-          save("idle")
-          phase += 1
-        case 1 where elapsed > 2.6:
-          save("speaking")
-          phase += 1
-        case 2 where elapsed > 3.6:
-          overlay.show(.listening(.translate))
-          phase += 1
-        case 3 where elapsed > 4.2:
-          save("translate")
-          phase += 1
-        case 4 where elapsed > 4.6:
-          overlay.show(.listening(.rewrite))
-          phase += 1
-        case 5 where elapsed > 5.2:
-          save("rewrite")
-          phase += 1
-        case 6 where elapsed > 5.6:
-          overlay.show(.thinking)
-          phase += 1
-        case 7 where elapsed > 6.1:
-          save("processing")
-          phase += 1
-        case 8 where elapsed > 6.4:
-          overlay.show(.notice("成稿已复制到剪贴板"))
-          phase += 1
-        case 9 where elapsed > 6.9:
-          save("notice")
-          phase += 1
-        case 10 where elapsed > 7.1:
-          overlay.hide()
-          phase += 1
-        case 11 where elapsed > 7.4:
+        guard phase < timeline.count, elapsed >= timeline[phase].time else { return }
+        let action = timeline[phase].action
+        phase += 1
+        switch action {
+        case .show(let state): overlay.show(state)
+        case .save(let name): save(name)
+        case .hide: overlay.hide()
+        case .finish:
           timer.invalidate()
           overlay.bar.onFrame = nil
           try? JSONSerialization.data(withJSONObject: displayFrames).write(
             to: directory.appendingPathComponent("callbacks.json"))
           NSApp.terminate(nil)
-        default: break
         }
       }
     }
@@ -243,6 +242,7 @@ enum PythonRuntimeCheck {
   static func run() async throws {
     let script = try PythonScript("""
       # output: jpg
+      from yuji_progress import progress
       import csv, io, json, os, sys, PIL
       from PIL import Image, ImageOps, features
       def process(data):
@@ -251,12 +251,21 @@ enum PythonRuntimeCheck {
           assert features.check('jpg') and features.check('webp')
           root = os.path.dirname(os.path.dirname(sys.executable)) + '/'
           assert all(path.startswith(root) for path in sys.path + [PIL.__file__, Image.core.__file__])
+          import importlib.metadata
+          with open(root + 'Resources/OfficePackages.json', encoding='utf-8') as catalog:
+              packages = json.load(catalog)
+          assert packages
+          for package in packages:
+              module = importlib.import_module(package['module'])
+              assert module.__file__.startswith(root + 'Resources/lib/office/')
+              assert importlib.metadata.version(package['name']) == package['version']
           out = io.BytesIO()
           ImageOps.exif_transpose(Image.open(io.BytesIO(data))).convert('RGB').save(out, 'JPEG')
+          progress(1, 1)
           return out.getvalue()
       """, instruction: "")
-    let jpeg = try await script.execute(on: PythonScript.testPNG(width: 48))
-    print("PASS bundled Python 3.13.17 + Pillow 13.0.0, sandbox PNG -> JPEG (\(jpeg.count) bytes)")
+    let jpeg = try await script.execute(on: PythonScript.testPNG(width: 48), requireProgress: true)
+    print("PASS bundled Python 3.13.17 + Pillow 13.0.0 + yuji_progress + offline Office catalog, sandbox PNG -> JPEG (\(jpeg.count) bytes)")
   }
 }
 
@@ -276,6 +285,10 @@ enum SkillMatchingCheck {
       let outputOmits: [String]?
       let expectedFormat: String?
       let finderFile: Bool?
+      let selectedTextFiles: [String]?
+      let expectedFiles: [String]?
+      let expectedAudit: String?
+      let testLongImage: Bool?
       let expectedIssue: String?
     }
     let skills: [Skill]
@@ -295,18 +308,19 @@ enum SkillMatchingCheck {
     _ = try await writer.container()
     var failures = 0
     for scenario in fixture.cases {
+      let file = scenario.finderFile == true || scenario.expectedFormat != nil
+      let command = SkillCommand(file ? .file : .text, in: skills)
       let request: String
       if let file = scenario.file {
         request = try await readRecording(Microphone.file(URL(fileURLWithPath: file)), using: speech,
-          terms: Array(skills.prefix(12).map(\.name))).transcript.text
+          terms: command.recognitionTerms).transcript.text
       } else {
         request = scenario.request
       }
       let start = now()
-      let file = scenario.finderFile == true || scenario.expectedFormat != nil
       let route: SkillRoute
       do {
-        route = try await writer.command(request, in: skills, context: file ? .file : .text)
+        route = try await writer.command(request, for: command)
       } catch {
         guard let issue = scenario.expectedIssue, error.localizedDescription.contains(issue) else { throw error }
         let evidence: [String: Any] = ["request": request, "issue": error.localizedDescription, "passed": true]
@@ -316,6 +330,7 @@ enum SkillMatchingCheck {
       let actual: [String]
       switch route {
       case .rewrite: actual = ["rewrite"]
+      case .noFileAction: actual = ["ignore"]
       case .missing: actual = ["missing"]
       case .skills(let matches): actual = matches.map(\.name)
       case .inline(let skill, _): actual = file ? ["unexpected-inline"] : [skill.name]
@@ -326,7 +341,56 @@ enum SkillMatchingCheck {
         "request": scenario.request, "transcript": request, "actual": actual,
         "expected": scenario.expected, "routing_ms": routingTime,
       ]
-      if passed, let expectedFormat = scenario.expectedFormat {
+      if passed, scenario.testLongImage == true {
+        guard case .missing = route else { throw VoiceError("临时长图任务应进入脚本生成流程") }
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let colors: [UInt32] = [0xff0000ff, 0xff00ff00, 0xffff0000]
+        let files = try [240, 360, 180].enumerated().map { index, width in
+          let png = try PythonScript.testPNG(width: width, color: colors[index])
+          let data = index == 1 ? png : try ImageScript("jpeg()", instruction: "").execute(on: png)
+          let url = folder.appendingPathComponent("input-\(index)." + (index == 1 ? "png" : "jpg"))
+          try data.write(to: url)
+          return SkillFile(path: url.path)
+        }
+        let result = await FileBatch.run(files: files, instruction: request, existing: nil) { feedback in
+          try await writer.pythonSource(request, many: FileScriptLoop.combines(request),
+                                        inputTypes: FileBatch.inputTypes(files), feedback: feedback)
+        }
+        row["summary"] = result.historySummary
+        row["audit"] = result.auditSummary
+        row["script"] = result.program?.code
+        passed = result.successful && result.combined && result.outputs.count == 1 &&
+          result.auditChecks["分段画面和顺序"] == 1
+        if let url = result.outputs.first?.url, let image = try ImageInfo(Data(contentsOf: url)) {
+          row["size"] = [image.width, image.height]
+          passed = passed && image.width == 360 && image.height == 520
+        } else { passed = false }
+      } else if passed, let inputs = scenario.selectedTextFiles, let expected = scenario.expectedFiles {
+        guard case .missing = route else { throw VoiceError("临时文件任务应进入脚本生成流程") }
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let files = try inputs.enumerated().map { index, text in
+          let url = folder.appendingPathComponent("sample-\(index).txt")
+          try Data(text.utf8).write(to: url)
+          return SkillFile(path: url.path)
+        }
+        let many = files.count > 1 && FileScriptLoop.combines(request)
+        let result = await FileBatch.run(files: files, instruction: request, existing: nil) { feedback in
+          try await writer.pythonSource(request, many: many, inputTypes: FileBatch.inputTypes(files), feedback: feedback)
+        }
+        let outputs = try result.outputs.map { try String(contentsOf: $0.url, encoding: .utf8) }
+        row["output"] = outputs
+        row["summary"] = result.historySummary
+        row["audit"] = result.auditSummary
+        row["script"] = result.program?.code
+        passed = result.successful && outputs == expected
+        if let check = scenario.expectedAudit {
+          passed = passed && result.auditChecks[check] == expected.count
+        }
+      } else if passed, let expectedFormat = scenario.expectedFormat {
         guard case .skills(let matches) = route, matches.count == 1, matches[0].input == .file
         else { throw VoiceError("测试需要一个文件技能") }
         let script = try await writer.makePythonScript(matches[0].instruction)
@@ -345,7 +409,7 @@ enum SkillMatchingCheck {
         case .rewrite: output = try await writer.rewrite(source, instruction: request)
         case .skills(let matches): output = try await writer.runSkill(matches[0], on: source)
         case .inline(let skill, let input): output = try await writer.runSkill(skill, on: input)
-        case .missing: throw VoiceError("没有匹配的技能或改写指令。")
+        case .missing, .noFileAction: throw VoiceError("没有匹配的技能或改写指令。")
         }
         row["output"] = output
         passed = (scenario.outputContains ?? []).allSatisfy { output.contains($0) }

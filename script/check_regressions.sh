@@ -17,6 +17,7 @@ check number-format Sources/ArabicNumerals.swift Verification/ArabicNumeralsChec
 check dictation-router -O script/dictation-router/DictationRouter.swift Verification/DictationRouterChecks.swift
 check voice-journey Sources/{Shortcut,BottomPanel,Overlay}.swift Verification/VoiceJourneyChecks.swift
 check skill-catalog Sources/{Shortcut,VoiceSkills}.swift Verification/SkillCatalogChecks.swift
+check file-history Sources/{Personalization,VoiceSkills,Language,Shortcut}.swift Verification/FileTaskHistoryChecks.swift
 check image-skill Sources/ImageSkill.swift Verification/ImageSkillChecks.swift
 check model-download Sources/{ModelDownload,NetworkRecovery}.swift Verification/ModelDownloadChecks.swift
 check legacy-update-models Sources/ModelInventory.swift Verification/{LegacyUpdater,UpdateChecks}.swift
