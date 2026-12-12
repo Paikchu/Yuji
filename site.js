@@ -1,93 +1,76 @@
-// Each ribbon is a fan of Bézier curves sharing a narrow waist at the voice meter.
-function createRibbons(canvas) {
-  const context = canvas.getContext("2d");
-  if (!context) return () => {};
-  const { sin, cos } = Math;
-  const layers = [
-    { color: "#6ec399", alpha: .23, offset: -.63 },
-    { color: "#147d61", alpha: .42, offset: .20 },
-    { color: "#195947", alpha: .32, offset: .68 }
-  ];
-  let width;
-  let height;
-  let now = 0;
-  let gradients;
+// Each column is one sample of the same signal. The dot grid marks the quieter tail.
+function createSignal(canvas, bar) {
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return () => {};
+  let width, height, start, gradient;
+  let time = 0;
 
   function resize() {
     width = canvas.clientWidth;
     height = canvas.clientHeight;
-    const density = Math.min(window.devicePixelRatio, 2);
-    canvas.width = Math.round(width * density);
-    canvas.height = Math.round(height * density);
-    context.setTransform(density, 0, 0, density, canvas.width / 2, canvas.height / 2);
-    gradients = layers.map(({ color }) => {
-      const gradient = context.createLinearGradient(0, 0, width / 2, 0);
-      gradient.addColorStop(0, "#9ddac0");
-      gradient.addColorStop(.48, color);
-      gradient.addColorStop(.86, "#399c7b");
-      gradient.addColorStop(1, color);
-      return gradient;
-    });
-    draw(now);
+    start = bar.offsetWidth / 2 + 13;
+    const ratio = Math.min(window.devicePixelRatio, 2);
+    canvas.width = Math.round(width * ratio);
+    canvas.height = Math.round(height * ratio);
+    ctx.setTransform(ratio, 0, 0, ratio, canvas.width / 2, canvas.height / 2);
+    ctx.lineCap = "round";
+    gradient = ctx.createLinearGradient(start, 0, width / 2, 0);
+    gradient.addColorStop(0, "#4bb591");
+    gradient.addColorStop(.32, "#118465");
+    gradient.addColorStop(.65, "#53be99");
+    gradient.addColorStop(1, "#98c9ae88");
+    paint(time);
   }
 
-  function draw(time) {
-    now = time;
+  function paint(seconds) {
+    time = seconds;
     const half = width / 2;
-    const lift = height * (width < 950 ? .265 : .32);
-    const inset = Math.min(half * .25, 70);
-    const span = half - inset;
-    const count = width < 680 ? 36 : 62;
-    context.clearRect(-half, -height / 2, width, height);
+    const span = half - start;
+    const spacing = width > 800 ? 6 : 4;
+    const max = Math.min(height * .44, 105, span * .42);
+    ctx.clearRect(-half, -height / 2, width, height);
     for (const side of [-1, 1]) {
-      context.save();
-      context.scale(side, 1);
-      context.translate(inset, 0);
-      const phase = time * 1.16 + side * .95;
-      const bend = sin(phase);
-      const drift = cos(phase * .71);
-      const peak = .56 + .043 * drift + .045 * side;
-      const turn = -side;
-      for (const [layer, { offset, alpha }] of layers.entries()) {
-        context.strokeStyle = gradients[layer];
-        context.globalAlpha = alpha;
-        context.lineWidth = layer === 2 ? .9 : 1;
-        for (let i = 0; i < count; i++) {
-          const f = i / (count - 1);
-          const z = f * 2 - 1;
-          const twist = sin(f * Math.PI + .3 * bend);
-          const crest = lift * turn * (offset + z * (.52 + bend * .086) + twist * .19 * drift);
-          const trough = lift * turn * (-offset * .84 - z * .58 + twist * bend * .13);
-          const x = span * (peak + z * .103 + .027 * layer);
-          const waist = span * (.265 + offset * .048 + z * .037 + .014 * bend);
-          const y = lift * (z * .125 + .097 * bend + offset * .19 * turn);
-          const slope = lift * (.12 * z + .10 * offset * turn + .018 * drift);
-          context.beginPath();
-          context.moveTo(0, z * 3);
-          context.bezierCurveTo(waist * .6, -slope * 1.9, waist - span * .08, y - slope, waist, y);
-          context.bezierCurveTo(waist + span * .08, y + slope, x - span * .11, crest, x, crest);
-          context.bezierCurveTo(x + span * .17, crest, span * .90, trough, span * 1.14, trough);
-          context.stroke();
+      ctx.save();
+      ctx.scale(side, 1);
+      ctx.strokeStyle = gradient;
+      ctx.fillStyle = gradient;
+      ctx.lineWidth = spacing * .45;
+      for (let i = 0; i < span / spacing; i++) {
+        const distance = i * spacing;
+        const x = start + distance;
+        const position = distance / span;
+        const beat = seconds * 3.4 + side + position * 13;
+        const pulse = .52 + .33 * Math.sin(beat) + .15 * Math.sin(beat * 2.7);
+        const voice = Math.sin(i * .91 + seconds * 4.3) * Math.sin(i * 3.22 + seconds * 2.5);
+        const envelope = Math.sin(Math.PI * position ** .77);
+        const volume = (.2 + .8 * pulse) * (.31 + .69 * Math.abs(voice)) * envelope;
+        const amplitude = 1 + max * volume;
+        ctx.globalAlpha = .53 + volume * .45;
+        ctx.beginPath();
+        ctx.moveTo(x, -amplitude);
+        ctx.lineTo(x, amplitude);
+        ctx.stroke();
+        for (let y = Math.ceil((amplitude + 4) / spacing) * spacing; y < max; y += spacing) {
+          ctx.globalAlpha = .32 * (1 - y / max) * envelope;
+          ctx.fillRect(x - .8, y - .8, 1.6, 1.6);
+          ctx.fillRect(x - .8, -y - .8, 1.6, 1.6);
         }
       }
-      context.restore();
+      ctx.restore();
     }
   }
+
   resize();
-  new ResizeObserver(resize).observe(canvas);
-  return draw;
+  const observer = new ResizeObserver(resize);
+  observer.observe(canvas);
+  observer.observe(bar);
+  return paint;
 }
 
-// Use VoiceBar's point coordinates, mode colors and three tapered acoustic curves.
-// The landing page supplies a simulated speech envelope.
-const voiceModes = [
-  { label: "", primary: "#f6f2e8", counter: "#7ac9aa", echo: "#3e8b70", glow: "#52a88a" },
-  { label: "自动翻译", primary: "#e6f5ee", counter: "#74aef7", echo: "#4b82d4", glow: "#64a2ec" },
-  { label: "改写", primary: "#faf3e2", counter: "#eeb86b", echo: "#c7863d", glow: "#dfa558" }
-];
-
+// Match the Mac app's listening overlay with a simulated speech envelope.
 function createVoiceMeter(canvas) {
   const ctx = canvas.getContext("2d");
+  const colors = { primary: "#f6f2e8", counter: "#7ac9aa", echo: "#3e8b70", glow: "#52a88a" };
   if (!ctx) return () => {};
   const { sin, cos, PI, tanh } = Math;
   const steps = 48;
@@ -129,7 +112,7 @@ function createVoiceMeter(canvas) {
     }
   }
 
-  return (time, colors) => {
+  return time => {
     const level = .7 + .16 * sin(5 * time) + .1 * cos(8.8 * time);
     const phaseA = time * 6.6 + .45;
     const phaseB = time * 8.3 + 1.15;
@@ -168,135 +151,102 @@ function createVoiceMeter(canvas) {
 
 function createVoiceDemo(motion) {
   const show = document.querySelector(".voice-show");
-  const player = show.querySelector(".play-control");
-  const choices = show.querySelector(".modes");
-  const modes = [...choices.querySelectorAll("button")];
-  const examples = [...show.querySelectorAll(".example")];
-  const draw = createRibbons(show.querySelector(".ribbons"));
+  const control = show.querySelector(".play-control");
+  const drawSignal = createSignal(show.querySelector(".signal"), show.querySelector(".player"));
   const drawMeter = createVoiceMeter(show.querySelector(".meter"));
-  const recorder = show.querySelector(".player");
-  const badge = recorder.querySelector(".mode-badge");
   const cancelled = show.querySelector(".cancelled");
-  let mode = 0;
-  let waveTime = 0;
-  let last;
+  const output = show.querySelector(".written");
+  const sentence = output.textContent;
+  const characters = [...sentence];
+  const typingStart = 640;
+  const interval = 155;
+  const duration = typingStart + characters.length * interval + 1350;
+
+  output.setAttribute("aria-label", sentence);
+  output.replaceChildren(...characters.map(letter => {
+    const span = document.createElement("span");
+    span.textContent = letter;
+    span.setAttribute("aria-hidden", "true");
+    return span;
+  }));
+
+  let elapsed = 0;
+  let lastTime;
   let frame;
-  let inView = false;
-  let paused = false;
-  let completed = false;
-  let automatic = true;
+  let visible = false;
+  let typed = -1;
 
   function paint() {
-    const time = waveTime / 1000;
-    draw(time);
-    drawMeter(time, voiceModes[mode]);
-  }
-
-  function select(index) {
-    mode = index;
-    cancelled.hidden = true;
-    const colors = voiceModes[mode];
-    badge.textContent = colors.label;
-    recorder.style.setProperty("--accent", colors.counter);
-    recorder.style.setProperty("--glow", colors.glow + "35");
-    choices.style.setProperty("--mode", mode);
-    modes.forEach((choice, i) => {
-      choice.setAttribute("aria-pressed", String(i === mode));
-      examples[i].toggleAttribute("data-active", i === mode);
-      examples[i].setAttribute("aria-hidden", String(i !== mode));
-    });
+    drawMeter(elapsed / 1000);
+    drawSignal(elapsed / 1000);
+    const count = Math.min(characters.length, Math.max(0, Math.floor((elapsed - typingStart) / interval) + 1));
+    if (count === typed) return;
+    typed = count;
+    for (let i = 0; i < characters.length; i++) {
+      output.children[i].classList.toggle("typed", i < count);
+      output.children[i].classList.toggle("current", i === count - 1);
+    }
   }
 
   function tick(timestamp) {
-    const delta = last === undefined ? 0 : Math.min(timestamp - last, 80);
-    waveTime += delta;
-    last = timestamp;
+    if (lastTime !== undefined) elapsed += timestamp - lastTime;
+    lastTime = timestamp;
+    if (elapsed >= duration) {
+      setState("done");
+      return;
+    }
     paint();
     frame = requestAnimationFrame(tick);
   }
 
+  const actions = {
+    playing: ["暂停听写演示", "#i-pause"],
+    paused: ["继续听写演示", "#i-play"],
+    done: ["重播听写演示", "#i-replay"],
+    cancelled: ["重播听写演示", "#i-replay"]
+  };
+
   function sync() {
     cancelAnimationFrame(frame);
-    last = undefined;
-    player.hidden = motion.matches;
-    const running = !paused && !completed && !motion.matches && inView && !document.hidden;
-    show.toggleAttribute("data-running", running);
-    show.toggleAttribute("data-complete", completed);
-    player.setAttribute("aria-label", completed ? "重播演示" : paused ? "继续演示" : "暂停演示");
-    player.querySelector("use").setAttribute("href", completed ? "#i-replay" : paused ? "#i-play" : "#i-pause");
+    lastTime = undefined;
+    const playing = show.dataset.state === "playing" && visible && !document.hidden;
+    show.toggleAttribute("data-running", playing);
+    if (playing) frame = requestAnimationFrame(tick);
+  }
+
+  function setState(state) {
+    show.dataset.state = state;
+    output.hidden = state === "cancelled";
+    cancelled.hidden = !output.hidden;
+    if (state === "done") elapsed = duration;
+    const [label, icon] = actions[state];
+    control.title = label;
+    control.setAttribute("aria-label", label);
+    control.querySelector("use").setAttribute("href", icon);
+    control.hidden = motion.matches && state !== "cancelled";
     paint();
-    if (running) frame = requestAnimationFrame(tick);
-  }
-
-  // The visible progress line is also the playback clock, including pause and slow motion.
-  choices.addEventListener("animationend", event => {
-    if (event.animationName !== "sample-progress" || event.target !== modes[mode]) return;
-    if (automatic && mode < modes.length - 1) {
-      select(mode + 1);
-    } else {
-      completed = true;
-      sync();
-    }
-  });
-
-  modes.forEach((button, index) => {
-    const example = examples[index];
-    example.hidden = false;
-    const output = example.querySelector(".written");
-    const phrase = output.firstChild.textContent;
-    const chunks = output.lang === "en" ? phrase.match(/\S+\s*/g) : [...phrase];
-    const interval = output.lang === "en" ? 175 : 105;
-    output.style.setProperty("--interval", interval + "ms");
-    const words = chunks.map((text, order) => {
-      const span = document.createElement("span");
-      span.className = "part";
-      span.textContent = text;
-      span.style.setProperty("--delay", (460 + order * interval) + "ms");
-      return span;
-    });
-    output.firstChild.replaceWith(...words);
-    output.style.setProperty("--written", (460 + chunks.length * interval) + "ms");
-    button.addEventListener("click", () => {
-      if (index === mode && !completed) return;
-      automatic = false;
-      select(index);
-      completed = false;
-      paused = false;
-      sync();
-    });
-  });
-  function endInput(cancel) {
-    automatic = false;
-    paused = false;
-    completed = true;
-    cancelled.hidden = !cancel;
     sync();
   }
 
-  recorder.querySelector(".cancel-input").addEventListener("click", () => endInput(true));
-  recorder.querySelector(".finish-input").addEventListener("click", () => endInput(false));
-  player.addEventListener("click", () => {
-    if (completed) {
-      select(automatic ? 0 : mode);
-      completed = false;
-    } else paused = !paused;
-    sync();
+  function reset() {
+    elapsed = 0;
+    setState(motion.matches ? "done" : "playing");
+  }
+
+  control.addEventListener("click", () => {
+    if (show.dataset.state === "playing") setState("paused");
+    else if (show.dataset.state === "paused") setState("playing");
+    else reset();
   });
-  choices.hidden = false;
-  select(0);
-  sync();
+  show.querySelector(".cancel-input").addEventListener("click", () => setState("cancelled"));
+  show.querySelector(".finish-input").addEventListener("click", () => setState("done"));
   new IntersectionObserver(([entry]) => {
-    inView = entry.isIntersecting;
+    visible = entry.isIntersecting;
     sync();
   }).observe(show);
-  motion.addEventListener("change", () => {
-    // Restoring motion recreates the CSS timelines at the beginning of the example.
-    cancelled.hidden = true;
-    paused = false;
-    completed = false;
-    sync();
-  });
+  motion.addEventListener("change", reset);
   document.addEventListener("visibilitychange", sync);
+  reset();
 }
 
 (() => {
