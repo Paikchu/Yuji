@@ -427,6 +427,8 @@ enum PipelineCheck {
       revision: "50d427756c6b1b2fe0c0a10f67fbda1fc8e82c1b")
     let custom = LibraryModel(name: "Custom-ASR", role: .speech, folder: "/tmp/custom-asr")
 
+    try checkLocalModels(large: m17b, small: m06b, writer: m4b)
+
     var mergedIDs = Set<String>()
     let merged = ModelLibrary.mergeCatalog(
       existing: [m06b, m4b, custom], builtIn: [m17b, m06b, m4b], mergedIDs: &mergedIDs)
@@ -454,6 +456,40 @@ enum PipelineCheck {
     ] as [String: Any]
     let data = try JSONSerialization.data(withJSONObject: result, options: [.sortedKeys])
     FileHandle.standardOutput.write(data + Data([10]))
+  }
+
+  private static func checkLocalModels(large: LibraryModel, small: LibraryModel, writer: LibraryModel) throws {
+    let fm = FileManager.default
+    let base = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? fm.removeItem(at: base) }
+    let library = base.appendingPathComponent("Models")
+    let sets = base.appendingPathComponent("ModelSets")
+    let current = sets.appendingPathComponent(String(repeating: "a", count: 64))
+    let defaults = [large, small, writer]
+    func seed(_ directory: URL) throws {
+      try fm.createDirectory(at: directory, withIntermediateDirectories: true)
+      for file in ["config.json", "tokenizer.json", "model.safetensors"] {
+        try Data("{}".utf8).write(to: directory.appendingPathComponent(file))
+      }
+    }
+    func scan() -> [LocalModel] {
+      ModelLibrary.localModels(
+        entries: defaults, defaults: defaults, selected: [.speech: large.id],
+        library: library, sets: sets, activeSet: current)
+    }
+    try seed(library.appendingPathComponent(large.id))
+    try seed(current.appendingPathComponent("Speech"))
+    try seed(current.appendingPathComponent("Writer"))
+    try seed(library.appendingPathComponent(".install-partial"))
+    try seed(library.appendingPathComponent(".downloads"))
+    let found = scan()
+    try check(found.map(\.id) == [large.id, writer.id, small.id], "Missing or duplicated local models")
+    try check(found.map(\.activeRole) == [.speech, .writer, nil], "Wrong active models in mixed storage")
+    try check(found.compactMap(\.removableModel) == [large], "Legacy sets must not use library removal")
+    try seed(library.appendingPathComponent(small.id))
+    try check(scan().count == 3, "Two copies of one model should share a row")
+    try fm.removeItem(at: current.appendingPathComponent("Writer/tokenizer.json"))
+    try check(!scan().contains { $0.id == writer.id }, "Incomplete models must not appear installed")
   }
 
   static func installModel(_ query: String) async throws {
