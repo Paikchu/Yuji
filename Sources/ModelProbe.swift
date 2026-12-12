@@ -59,7 +59,7 @@ enum ModelProbe {
   }
 
   static func infer(_ role: ModelRole, folder: URL) async throws {
-    try role.checkConfig(in: folder)
+    try await role.checkConfig(in: folder)
     switch role {
     case .speech:
       let model = try await Qwen3ASRModel.fromModelDirectory(folder)
@@ -86,7 +86,7 @@ enum ModelProbe {
             atPath: folder.appendingPathComponent("chat_template.json").path)
       else { throw VoiceError("文字模型缺少指令对话模板。") }
       let model = try await LLMModelFactory.shared.loadContainer(
-        configuration: ModelConfiguration(directory: folder))
+        from: folder, using: LocalTokenizerLoader())
       let chat = ChatSession(
         model, instructions: "Answer briefly.",
         generateParameters: .init(maxTokens: 12, temperature: 0),

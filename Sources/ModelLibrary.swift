@@ -1,26 +1,19 @@
 import CryptoKit
 import Darwin
 import Foundation
+import MLXLLM
 
 enum ModelRole: String, Codable, CaseIterable {
   case speech = "Speech"
   case writer = "Writer"
   var title: String { self == .speech ? "语音识别" : "文字整理与翻译" }
 
-  // Matches LLMTypeRegistry.shared in mlx-swift-lm 2.29.3.
-  static let supportedWriterModelTypes: Set<String> = [
-    "qwen3", "qwen3_moe", "qwen2",
-    "llama", "mistral", "mistral3",
-    "gemma", "gemma2", "gemma3", "gemma3_text", "gemma3n",
-    "glm4", "deepseek_v3", "phi", "phi3", "phimoe",
-    "internlm2", "cohere", "granite", "granitemoehybrid",
-    "starcoder2", "smollm3", "olmo2", "olmo3", "olmoe",
-    "mimo", "ernie4_5", "lfm2", "lfm2_moe", "baichuan_m1",
-    "exaone4", "gpt_oss", "falcon_h1", "acereason", "bitnet",
-    "openelm", "jamba_3b", "bailing_moe", "afmoe", "nanochat", "lille-130m",
+  // MLXLLM can load the text backbone of these wrapped Qwen checkpoints.
+  private static let textBackboneWrappers: Set<String> = [
+    "qwen3_5", "qwen3_5_moe", "qwen3_8", "qwen3_8_moe", "prism_hadamard_qwen35",
   ]
 
-  func checkConfig(in folder: URL) throws {
+  func checkConfig(in folder: URL) async throws {
     let data = try Data(contentsOf: folder.appendingPathComponent("config.json"))
     let config = try JSONSerialization.jsonObject(with: data) as? [String: Any]
     let type = config?["model_type"] as? String ?? ""
@@ -30,9 +23,13 @@ enum ModelRole: String, Codable, CaseIterable {
         !(try JSONDecoder().decode(Qwen3ASRConfig.self, from: data)).isForcedAligner
       else { throw VoiceError("语音识别需要 MLX Qwen3-ASR 模型。") }
     case .writer:
-      guard Self.supportedWriterModelTypes.contains(type), config?["vision_config"] == nil else {
+      let hasVision = config?["vision_config"].map { !($0 is NSNull) } ?? false
+      let hasTextBackbone = config?["text_config"] is [String: Any]
+      guard (!hasVision || (Self.textBackboneWrappers.contains(type) && hasTextBackbone)),
+        await LLMTypeRegistry.shared.contains(type, configuration: data)
+      else {
         let label = type.isEmpty ? "未知架构" : type
-        throw VoiceError("文字整理与翻译暂不支持该模型架构（\(label)）。请使用 MLX 文本指令模型（如 Qwen3、Qwen3-MoE、Qwen2.5 等）。")
+        throw VoiceError("文字整理与翻译暂不支持该模型架构（\(label)）。请使用带对话模板的 MLX 文本指令模型。")
       }
     }
   }
@@ -56,6 +53,7 @@ struct LibraryModel: Codable, Hashable, Identifiable {
   var downloadBytes: Int64? = nil
   var recommendedMemoryGB: Int? = nil
   var tags: [String]? = nil
+  var userAdded: Bool? = nil
 
   // Labels and display metadata are editable without invalidating the downloaded files.
   var id: String {
@@ -138,6 +136,36 @@ enum ModelLibrary {
   static let selection = root.deletingLastPathComponent().appendingPathComponent(
     "selected-models.json")
   private static let mergedCatalogKey = "mergedCatalogModelIDs"
+
+  // Match shipped revisions, not whole model families: other revisions and local
+  // folders can still be added explicitly. Retired presets are never deleted.
+  private static let retiredWriterRevisions = [
+    "Qwen3-8B-4bit": "545dc4251c05440727734bcd94334791f6ab0192",
+    "Qwen3-14B-4bit": "a4d9b2df59d2c150bef02fcbe0d91046b7ca33a4",
+    "Qwen3-30B-A3B-Instruct-2507-4bit": "e9675aa3ca5f900ccef55267914466d55ab325fa",
+    "Qwen3-Coder-30B-A3B-Instruct-4bit": "6e302ea604ad9ab206367e2c501d1571023e7b6d",
+    "Qwen3-32B-4bit": "bcaaf7f538adf166c1080a2befdb4f6019f66639",
+    "Qwen3-30B-A3B-Instruct-2507-6bit": "f5ace4e14ed07217d0f3628ece83ca368f19ee70",
+    "Qwen3-Coder-30B-A3B-Instruct-6bit": "8730fb50f41e7f3ad7af9d10cb928274e479f071",
+    "Qwen3-30B-A3B-Instruct-2507-8bit": "cc56d334b04419b9178729f2ced9e4003f18073b",
+    "Qwen3-Coder-30B-A3B-Instruct-8bit": "7c6ee1bbb5ee3051c4b3bc6553f24bdc2d01393a",
+    "Qwen3-32B-8bit": "916c25b033bc96694567ad50c60ab4759a21bad2",
+  ]
+
+  private static func isRetiredPreset(_ model: LibraryModel) -> Bool {
+    guard model.role == .writer, model.userAdded != true, let repo = model.repository,
+      repo.hasPrefix("mlx-community/"), let revision = model.revision
+    else { return false }
+    return retiredWriterRevisions[String(repo.dropFirst("mlx-community/".count))] == revision
+  }
+
+  static func visibleEntries(
+    _ entries: [LibraryModel], installedIDs: Set<String>, selectedIDs: Set<String>
+  ) -> [LibraryModel] {
+    entries.filter {
+      !isRetiredPreset($0) || installedIDs.contains($0.id) || selectedIDs.contains($0.id)
+    }
+  }
 
   private struct FileIdentity: Hashable {
     let device: dev_t
@@ -244,6 +272,8 @@ enum ModelLibrary {
     let physicalGB = MemoryProfile.gigabytes(from: physicalBytes)
     guard physicalGB >= required else { return .tight }
     guard model.role == .writer else { return .compatible }
+    // Both advanced recommendations fit the 24 GB tier and up.
+    if required == 24 { return .recommended }
     let matchesTopTier: Bool
     switch physicalGB {
     case 64...: matchesTopTier = required >= 64
@@ -405,8 +435,14 @@ enum ModelLibrary {
   }
   static func add(_ entry: LibraryModel) throws {
     var all = try entries()
-    if all.contains(where: { $0.id == entry.id }) { return }
-    all.append(entry)
+    if let index = all.firstIndex(where: { $0.id == entry.id }) {
+      guard isRetiredPreset(all[index]) else { return }
+      all[index].userAdded = true
+    } else {
+      var entry = entry
+      entry.userAdded = true
+      all.append(entry)
+    }
     try writeCatalog(all)
   }
 
@@ -845,7 +881,7 @@ actor ModelInstaller {
     let parts = root.appendingPathComponent(".downloads", isDirectory: true)
     if let path = model.folder {
       let folder = URL(fileURLWithPath: path)
-      try model.role.checkConfig(in: folder)
+      try await model.role.checkConfig(in: folder)
       let files = try fm.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)
       for file in files where supported(file.lastPathComponent) {
         try Task.checkCancellation()
@@ -914,10 +950,10 @@ actor ModelInstaller {
             "\(model.name) · 已准备 \(ByteCountFormatter.string(fromByteCount: completedBytes, countStyle: .file))",
             overall)
         }
-        if file.name == "config.json" { try model.role.checkConfig(in: stage) }
+        if file.name == "config.json" { try await model.role.checkConfig(in: stage) }
       }
     }
-    try model.role.checkConfig(in: stage)
+    try await model.role.checkConfig(in: stage)
     if model.role == .speech { try SpeechTokenizer.prepare(in: stage) }
     guard ModelLibrary.installed(stage) else { throw VoiceError("模型缺少分词器或权重文件。") }
     await status("正在试运行 " + model.name, nil)

@@ -368,7 +368,7 @@ enum PipelineCheck {
     if !condition() { throw VoiceError("PipelineCheck failed: " + message) }
   }
 
-  static func run() throws {
+  static func run() async throws {
     let verbatim = [
       "那你平时怎么跟local交流啊？",
       "Please calculate the sum of 0.7 and 0.8 and round the result to one decimal place.",
@@ -458,11 +458,11 @@ enum PipelineCheck {
     let speechPresets = catalog.filter { $0.role == .speech }
     let writerPresets = catalog.filter { $0.role == .writer }
     try check(speechPresets.count == 2, "Expected 2 unchanged Speech presets")
-    try check(writerPresets.count >= 10, "Expected expanded Writer download presets")
+    try check(writerPresets.count == 3, "Expected three distinct Writer presets")
     try check(writerPresets.contains { $0.category == "code" }, "Expected code-focused Writer presets")
-    try check(writerPresets.contains { $0.category == "analysis" }, "Expected analysis-focused Writer presets")
+    try check(writerPresets.contains { $0.repository?.contains("Qwen3.5-9B") == true }, "Expected Qwen3.5 mid-tier Writer preset")
     let memTiers = Set(writerPresets.compactMap(\.recommendedMemoryGB))
-    try check(memTiers.isSuperset(of: [16, 24, 32, 48, 64]), "Expected Writer presets covering 16-64 GB tiers")
+    try check(memTiers == [16, 24], "Expected daily and advanced Writer memory tiers")
 
     let recWriter = ModelLibrary.recommendedDefault(for: .writer, in: catalog, physicalBytes: 64 * 1024 * 1024 * 1024)
     try check(recWriter?.id == m4b.id, "Default initial Writer should remain Qwen3-4B-Instruct-2507-4bit")
@@ -477,33 +477,39 @@ enum PipelineCheck {
     try check(preserved?.downloadBytes != nil && preserved?.recommendedMemoryGB == 16, "Expected metadata backfill")
 
     let gib = 1024 * 1024 * 1024
-    if let m14b = writerPresets.first(where: { $0.repository == "mlx-community/Qwen3-14B-4bit" }),
-       let m30b = writerPresets.first(where: { $0.repository == "mlx-community/Qwen3-30B-A3B-Instruct-2507-4bit" }),
-       let m30b8 = writerPresets.first(where: { $0.repository == "mlx-community/Qwen3-Coder-30B-A3B-Instruct-8bit" })
-    {
-      try check(ModelLibrary.memoryFit(for: m14b, physicalBytes: 24 * gib) == .recommended, "14B should be recommended on 24 GB")
-      try check(ModelLibrary.memoryFit(for: m30b, physicalBytes: 24 * gib) == .tight, "30B 4bit should be tight on 24 GB")
-      try check(ModelLibrary.memoryFit(for: m30b, physicalBytes: 32 * gib) == .recommended, "30B 4bit should be recommended on 32 GB")
-      try check(ModelLibrary.memoryFit(for: m30b8, physicalBytes: 64 * gib) == .recommended, "30B 8bit should be recommended on 64 GB")
-    } else {
-      throw VoiceError("PipelineCheck failed: missing expected Writer presets in ModelCatalog")
-    }
+    guard let mid = writerPresets.first(where: { $0.repository?.contains("Qwen3.5-9B") == true })
+    else { throw VoiceError("Missing mid-tier Writer preset") }
+    try check(ModelLibrary.memoryFit(for: mid, physicalBytes: 16 * gib) == .tight, "9B should be tight on 16 GB")
+    try check(ModelLibrary.memoryFit(for: mid, physicalBytes: 24 * gib) == .recommended, "9B should fit a 24 GB machine")
+    var retired = LibraryModel(name: "Old Writer", role: .writer,
+      repository: "mlx-community/Qwen3-8B-4bit", revision: "545dc4251c05440727734bcd94334791f6ab0192")
+    let list = [m4b, retired, custom]
+    try check(ModelLibrary.visibleEntries(list, installedIDs: [], selectedIDs: []) == [m4b, custom],
+      "Retired download should be hidden without hiding custom entries")
+    try check(ModelLibrary.visibleEntries(list, installedIDs: [retired.id], selectedIDs: []) == list,
+      "Existing installation must remain selectable")
+    try check(ModelLibrary.visibleEntries(list, installedIDs: [], selectedIDs: [retired.id]) == list,
+      "Existing selection must remain visible, even when absent on disk")
+    retired.userAdded = true
+    try check(ModelLibrary.visibleEntries([retired], installedIDs: [], selectedIDs: []) == [retired],
+      "Explicit additions must be shown again")
 
     let tmpDir = FileManager.default.temporaryDirectory.appendingPathComponent("yuji-cfg-\(UUID().uuidString)")
     try FileManager.default.createDirectory(at: tmpDir, withIntermediateDirectories: true)
     defer { try? FileManager.default.removeItem(at: tmpDir) }
-    for accepted in ["qwen3", "qwen3_moe", "qwen2", "llama", "gemma3_text"] {
+    for accepted in ["qwen3", "qwen3_moe", "qwen2", "llama", "gemma3_text", "qwen3_8_text", "lfm3"] {
       try Data("{\"model_type\":\"\(accepted)\"}".utf8).write(to: tmpDir.appendingPathComponent("config.json"))
-      try ModelRole.writer.checkConfig(in: tmpDir)
+      try await ModelRole.writer.checkConfig(in: tmpDir)
     }
     for rejected in [
       "{\"model_type\":\"qwen3_asr\"}",
+      "{\"model_type\":\"qwen3_5\",\"vision_config\":{}}",
       "{\"model_type\":\"qwen3_vl\"}",
       "{\"model_type\":\"gemma3\",\"vision_config\":{}}",
     ] {
       try Data(rejected.utf8).write(to: tmpDir.appendingPathComponent("config.json"))
       var failed = false
-      do { try ModelRole.writer.checkConfig(in: tmpDir) } catch { failed = true }
+      do { try await ModelRole.writer.checkConfig(in: tmpDir) } catch { failed = true }
       try check(failed, "Expected Writer checkConfig to reject \(rejected)")
     }
 

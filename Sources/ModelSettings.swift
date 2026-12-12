@@ -19,6 +19,7 @@ import SwiftUI
   @Published private(set) var storageSummary = ModelStorageSummary(
     installedBytes: 0, reclaimableCacheBytes: 0, hasStaleCacheEntries: false,
     hasDownloadedModels: false)
+  private var allEntries: [LibraryModel] = []
   private var defaultModels: [LibraryModel] = []
   private let installer = ModelInstaller()
   private var job: Task<Void, Never>?
@@ -27,7 +28,7 @@ import SwiftUI
     guard !running else { return }
     do {
       defaultModels = try ModelLibrary.defaults()
-      entries = try ModelLibrary.entries()
+      allEntries = try ModelLibrary.entries()
       refreshInstallations()
       for role in ModelRole.allCases {
         let group = entries.filter { $0.role == role }
@@ -42,7 +43,7 @@ import SwiftUI
       }
       catalogError = nil
     } catch {
-      entries = []
+      allEntries = []
       refreshInstallations()
       catalogError = "无法读取模型清单。\n" + error.localizedDescription
     }
@@ -52,9 +53,11 @@ import SwiftUI
     var selected: [ModelRole: String] = [:]
     for role in ModelRole.allCases { selected[role] = ModelLibrary.selectedID(role) }
     localModels = ModelLibrary.localModels(
-      entries: entries, defaults: defaultModels, selected: selected)
+      entries: allEntries, defaults: defaultModels, selected: selected)
     storageSummary = ModelLibrary.storageSummary(
-      entries: entries, defaults: defaultModels, selected: selected)
+      entries: allEntries, defaults: defaultModels, selected: selected)
+    entries = ModelLibrary.visibleEntries(allEntries, installedIDs: Set(localModels.map(\.id)),
+      selectedIDs: Set(selected.values))
     activeIDs = [:]
     for local in localModels {
       if let role = local.activeRole { activeIDs[role] = local.id }
@@ -520,7 +523,7 @@ struct ModelSettingsView: View {
         .labelsHidden()
         .fixedSize()
       }
-      Text("按本机内存与分析/代码需求选择第二个模型；大内存设备可选 MoE 高速、代码专精或 6-bit / 8-bit 高精度版本。")
+      Text("日常整理选轻量默认；长文、复杂改写或文件任务可按需选择，也可添加自己的模型。")
         .settingsNote()
     }
   }

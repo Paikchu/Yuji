@@ -109,7 +109,7 @@ private final class WriterSystemPrefixes: @unchecked Sendable {
           chat: [.system(instructions), .user(user)],
           additionalContext: Writer.chatContext))
     }
-    var cache = context.model.newCache(parameters: parameters)
+    var cache = try context.model.newCache(parameters: parameters)
     guard context.model is Qwen3Model || context.model is Qwen3MoEModel || context.model is Qwen2Model,
       cache.allSatisfy({ $0 is KVCacheSimple })
     else {
@@ -125,7 +125,7 @@ private final class WriterSystemPrefixes: @unchecked Sendable {
       let b = try await input("BY").text.tokens.asArray(Int32.self)
       let ids = zip(a, b).prefix(while: ==).map(\.0)
       if !ids.isEmpty {
-        let layers = context.model.newCache(parameters: parameters)
+        let layers = try context.model.newCache(parameters: parameters)
         _ = context.model(MLXArray(ids).expandedDimensions(axis: 0), cache: layers)
         eval(layers)
         let states = layers.map { $0.state.map { $0.contiguous() } }
@@ -162,7 +162,7 @@ actor Writer {
     loadedDirectory = directory
     let task = Task {
       try await LLMModelFactory.shared.loadContainer(
-        configuration: ModelConfiguration(directory: directory))
+        from: directory, using: LocalTokenizerLoader())
     }
     loading = task
     do { return try await task.value } catch {

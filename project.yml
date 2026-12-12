@@ -10,7 +10,10 @@ packages:
     exactVersion: 2.10.1
   mlx-swift-lm:
     url: https://github.com/ml-explore/mlx-swift-lm.git
-    exactVersion: 2.29.3
+    exactVersion: 3.33.0
+  swift-transformers:
+    url: https://github.com/huggingface/swift-transformers.git
+    exactVersion: 1.1.9
 targets:
   Yuji:
     type: application
@@ -37,6 +40,8 @@ targets:
         product: MLXLLM
       - package: mlx-swift-lm
         product: MLXLMCommon
+      - package: swift-transformers
+        product: Tokenizers
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: local.yuji.voice

@@ -72,13 +72,16 @@ if arguments.first == "--check-learning", arguments.count == 2 {
   }
 }
 if arguments.first == "--check-pipeline", arguments.count == 1 {
-  do {
-    try PipelineCheck.run()
-    exit(0)
-  } catch {
-    fputs(error.localizedDescription + "\n", stderr)
-    exit(1)
+  Task {
+    do {
+      try await PipelineCheck.run()
+      exit(0)
+    } catch {
+      fputs(error.localizedDescription + "\n", stderr)
+      exit(1)
+    }
   }
+  dispatchMain()
 }
 if arguments.first == "--install-model", arguments.count == 2 {
   Task {

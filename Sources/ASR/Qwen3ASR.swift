@@ -9,7 +9,6 @@ import Foundation
 import MLX
 import MLXNN
 import MLXLMCommon
-import MLXFast
 import Tokenizers
 
 // MARK: - Helper Functions

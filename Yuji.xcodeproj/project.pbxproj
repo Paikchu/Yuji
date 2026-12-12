@@ -39,6 +39,7 @@
 		5536A37905AFD553942F4611 /* Spectrogram.swift in Sources */ = {isa = PBXBuildFile; fileRef = FB29F401142755B99AD7AF75 /* Spectrogram.swift */; };
 		588E6F3BE0826DA424568D28 /* main.swift in Sources */ = {isa = PBXBuildFile; fileRef = C25746B5584146C3EE799257 /* main.swift */; };
 		5C405031089504FAE8B9F804 /* FileRequirements.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8503CD38EDED8331C2ED357F /* FileRequirements.swift */; };
+		60E2F03613F6FB0CF0E6BDC3 /* Tokenizers in Frameworks */ = {isa = PBXBuildFile; productRef = 636FB8C2236AC135126905FF /* Tokenizers */; };
 		612D88E719A98BAB40356E4A /* CFVAD in Frameworks */ = {isa = PBXBuildFile; productRef = 7A8BF927929C9CE4266B9763 /* CFVAD */; };
 		716C3E4C03250CEAE826860F /* ModelSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 052406A494D5D51EB0567D6D /* ModelSettings.swift */; };
 		73E34699F67EC29D73AF63F4 /* Target.swift in Sources */ = {isa = PBXBuildFile; fileRef = B870921350D8DB7865091875 /* Target.swift */; };
@@ -52,6 +53,7 @@
 		AC662A0DBF8DD7D58EFBE44D /* Personalization.swift in Sources */ = {isa = PBXBuildFile; fileRef = FED27649669A1E5E9412B3B1 /* Personalization.swift */; };
 		AFAA4E8EF17D9F771A4F3C39 /* Session.swift in Sources */ = {isa = PBXBuildFile; fileRef = E76CCFDA19AEC8951D554B96 /* Session.swift */; };
 		AFFB198F94D54C0BB5AC8BE3 /* ModelLibrary.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4A620D0631D3D4FB522222B0 /* ModelLibrary.swift */; };
+		B3DDBBBECA03EAC952F2D5C8 /* LocalTokenizer.swift in Sources */ = {isa = PBXBuildFile; fileRef = D0683F30B251737A97A5983C /* LocalTokenizer.swift */; };
 		B8D4E35025EF08864D6C68A4 /* SettingsStyle.swift in Sources */ = {isa = PBXBuildFile; fileRef = FD280A499D6AE369E940F1C4 /* SettingsStyle.swift */; };
 		C0FCD8F6C0179CADAC2BFEAE /* Overlay.swift in Sources */ = {isa = PBXBuildFile; fileRef = 787892D3D275114D5876300B /* Overlay.swift */; };
 		C98E08338DE56B277FEDCF76 /* ModelCatalog.json in Resources */ = {isa = PBXBuildFile; fileRef = 9484475002FB832E9069FA50 /* ModelCatalog.json */; };
@@ -108,6 +110,7 @@
 		C25746B5584146C3EE799257 /* main.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = main.swift; sourceTree = "<group>"; };
 		C4D159A595BEA0FC7CCAA4D5 /* Qwen3ASRConfig.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Qwen3ASRConfig.swift; sourceTree = "<group>"; };
 		C95E80CB217E2D7272C4236A /* Engine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Engine.swift; sourceTree = "<group>"; };
+		D0683F30B251737A97A5983C /* LocalTokenizer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalTokenizer.swift; sourceTree = "<group>"; };
 		E6E404837A361CECB80FA7B9 /* BottomPanel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BottomPanel.swift; sourceTree = "<group>"; };
 		E76CCFDA19AEC8951D554B96 /* Session.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Session.swift; sourceTree = "<group>"; };
 		EDCB98460DFD412EA6A6BA36 /* FileTaskPanel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FileTaskPanel.swift; sourceTree = "<group>"; };
@@ -129,6 +132,7 @@
 				3EE51DE64B19498474C68BFF /* Sparkle in Frameworks */,
 				EB0397CD65BAAB364665C066 /* MLXLLM in Frameworks */,
 				CA619637AF0DC4737DF90101 /* MLXLMCommon in Frameworks */,
+				60E2F03613F6FB0CF0E6BDC3 /* Tokenizers in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -180,6 +184,7 @@
 				B81AEDA7FE452B86F4D2D362 /* ImageResultAudit.swift */,
 				00FDD5B5E05A590349E9E936 /* Interface.swift */,
 				024EA02D0C8212E19258A91B /* Language.swift */,
+				D0683F30B251737A97A5983C /* LocalTokenizer.swift */,
 				C25746B5584146C3EE799257 /* main.swift */,
 				4147A5F07290BDA49B7CE8AA /* MLXRuntime.swift */,
 				6C45DFF5C47BD2668B4E6724 /* ModelDownload.swift */,
@@ -255,6 +260,7 @@
 				DC6FCFFFE1A5022AC0DFAA59 /* Sparkle */,
 				1B5F6A6DB7BC27A117EB0B46 /* MLXLLM */,
 				AADD5B21A271E7A84DABD9E8 /* MLXLMCommon */,
+				636FB8C2236AC135126905FF /* Tokenizers */,
 			);
 			productName = Yuji;
 			productReference = 146AA8392338B2AD10F3F3DA /* Yuji.app */;
@@ -286,6 +292,7 @@
 			packageReferences = (
 				60070927A95B0E2BB977FCA6 /* XCRemoteSwiftPackageReference "Sparkle" */,
 				F50AC1580090EEE8E5CB16D5 /* XCRemoteSwiftPackageReference "mlx-swift-lm" */,
+				88715BDA787F9FC9EF1CED20 /* XCRemoteSwiftPackageReference "swift-transformers" */,
 				6426DA611AD8A90AD80A4C68 /* XCLocalSwiftPackageReference "Vendor/libfvad" */,
 			);
 			preferredProjectObjectVersion = 77;
@@ -338,6 +345,7 @@
 				80BF0FA6D802824E9BE7A9B8 /* ImageResultAudit.swift in Sources */,
 				23B83F681F0353E5E802D846 /* Interface.swift in Sources */,
 				8989333002C001EBC045B7C5 /* Language.swift in Sources */,
+				B3DDBBBECA03EAC952F2D5C8 /* LocalTokenizer.swift in Sources */,
 				2D80BF2E105E4F3A781F04A1 /* MLXRuntime.swift in Sources */,
 				17FFB1D67EB109165BD0C2C7 /* ModelDownload.swift in Sources */,
 				1D785EBC1C9EF9C1D8E7E562 /* ModelInventory.swift in Sources */,
@@ -572,12 +580,20 @@
 				version = 2.10.1;
 			};
 		};
+		88715BDA787F9FC9EF1CED20 /* XCRemoteSwiftPackageReference "swift-transformers" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/huggingface/swift-transformers.git";
+			requirement = {
+				kind = exactVersion;
+				version = 1.1.9;
+			};
+		};
 		F50AC1580090EEE8E5CB16D5 /* XCRemoteSwiftPackageReference "mlx-swift-lm" */ = {
 			isa = XCRemoteSwiftPackageReference;
 			repositoryURL = "https://github.com/ml-explore/mlx-swift-lm.git";
 			requirement = {
 				kind = exactVersion;
-				version = 2.29.3;
+				version = 3.33.0;
 			};
 		};
 /* End XCRemoteSwiftPackageReference section */
@@ -587,6 +603,11 @@
 			isa = XCSwiftPackageProductDependency;
 			package = F50AC1580090EEE8E5CB16D5 /* XCRemoteSwiftPackageReference "mlx-swift-lm" */;
 			productName = MLXLLM;
+		};
+		636FB8C2236AC135126905FF /* Tokenizers */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 88715BDA787F9FC9EF1CED20 /* XCRemoteSwiftPackageReference "swift-transformers" */;
+			productName = Tokenizers;
 		};
 		7A8BF927929C9CE4266B9763 /* CFVAD */ = {
 			isa = XCSwiftPackageProductDependency;
