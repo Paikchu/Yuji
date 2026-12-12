@@ -144,6 +144,31 @@ private func readRecording(
 }
 
 @MainActor final class OverlayReplay: NSObject, NSApplicationDelegate {
+  private enum Step {
+    case show(BarPhase), save(String), hide, finish
+  }
+
+  private let timeline: [(time: Double, action: Step)] = [
+    (0.7, .save("idle")),
+    (2.6, .save("speaking")),
+    (3.0, .show(.thinking)),
+    (3.4, .save("processing")),
+    (3.6, .show(.listening(.translate))),
+    (4.1, .save("translate")),
+    (4.2, .show(.thinking)),
+    (4.55, .save("translating")),
+    (4.7, .show(.listening(.rewrite))),
+    (5.1, .save("rewrite")),
+    (5.2, .show(.listening(.rewrite, hint: "说出技能或改写要求"))),
+    (5.6, .save("rewrite-command")),
+    (5.7, .show(.rewriting)),
+    (6.1, .save("rewriting")),
+    (6.4, .show(.notice("成稿已复制到剪贴板"))),
+    (6.9, .save("notice")),
+    (7.1, .hide),
+    (7.4, .finish),
+  ]
+  private let stream = AudioStream()
   let overlay = VoiceOverlay()
   var timer: Timer?
   let audio: [Float]
@@ -163,7 +188,6 @@ private func readRecording(
       try? rep.representation(using: .png, properties: [:])?.write(
         to: directory.appendingPathComponent(name + ".png"))
     }
-    let stream = AudioStream()
     var displayFrames: [Double] = []
     overlay.bar.onFrame = { ts in
       displayFrames.append(ts)
@@ -191,47 +215,19 @@ private func readRecording(
         } else {
           overlay.bar.meter(.silent)
         }
-        switch phase {
-        case 0 where elapsed > 0.7:
-          save("idle")
-          phase += 1
-        case 1 where elapsed > 2.6:
-          save("speaking")
-          phase += 1
-        case 2 where elapsed > 3.6:
-          overlay.show(.listening(.translate))
-          phase += 1
-        case 3 where elapsed > 4.2:
-          save("translate")
-          phase += 1
-        case 4 where elapsed > 4.6:
-          overlay.show(.listening(.rewrite))
-          phase += 1
-        case 5 where elapsed > 5.2:
-          save("rewrite")
-          phase += 1
-        case 6 where elapsed > 5.6:
-          overlay.show(.thinking)
-          phase += 1
-        case 7 where elapsed > 6.1:
-          save("processing")
-          phase += 1
-        case 8 where elapsed > 6.4:
-          overlay.show(.notice("成稿已复制到剪贴板"))
-          phase += 1
-        case 9 where elapsed > 6.9:
-          save("notice")
-          phase += 1
-        case 10 where elapsed > 7.1:
-          overlay.hide()
-          phase += 1
-        case 11 where elapsed > 7.4:
+        guard phase < timeline.count, elapsed >= timeline[phase].time else { return }
+        let action = timeline[phase].action
+        phase += 1
+        switch action {
+        case .show(let state): overlay.show(state)
+        case .save(let name): save(name)
+        case .hide: overlay.hide()
+        case .finish:
           timer.invalidate()
           overlay.bar.onFrame = nil
           try? JSONSerialization.data(withJSONObject: displayFrames).write(
             to: directory.appendingPathComponent("callbacks.json"))
           NSApp.terminate(nil)
-        default: break
         }
       }
     }
@@ -243,6 +239,7 @@ enum PythonRuntimeCheck {
   static func run() async throws {
     let script = try PythonScript("""
       # output: jpg
+      from yuji_progress import progress
       import csv, io, json, os, sys, PIL
       from PIL import Image, ImageOps, features
       def process(data):
@@ -253,10 +250,11 @@ enum PythonRuntimeCheck {
           assert all(path.startswith(root) for path in sys.path + [PIL.__file__, Image.core.__file__])
           out = io.BytesIO()
           ImageOps.exif_transpose(Image.open(io.BytesIO(data))).convert('RGB').save(out, 'JPEG')
+          progress(1, 1)
           return out.getvalue()
       """, instruction: "")
-    let jpeg = try await script.execute(on: PythonScript.testPNG(width: 48))
-    print("PASS bundled Python 3.13.17 + Pillow 13.0.0, sandbox PNG -> JPEG (\(jpeg.count) bytes)")
+    let jpeg = try await script.execute(on: PythonScript.testPNG(width: 48), requireProgress: true)
+    print("PASS bundled Python 3.13.17 + Pillow 13.0.0 + yuji_progress, sandbox PNG -> JPEG (\(jpeg.count) bytes)")
   }
 }
 

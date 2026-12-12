@@ -84,7 +84,9 @@ struct SkillFile: Sendable {
     let bytes: Int
   }
 
-  enum Stage: Int, CaseIterable, Sendable { case copying = 1, processing, saving }
+  enum Stage: Equatable, Sendable {
+    case copying, processing, reported(Double), saving
+  }
   typealias Progress = @MainActor @Sendable (Stage) -> Void
 
   // A nonisolated async function keeps the copy and image codecs off the UI actor.

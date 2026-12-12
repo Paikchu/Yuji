@@ -1,4 +1,4 @@
-// Standalone AppKit check. Also link Shortcut, Target, Overlay, Personalization and Language.
+// Standalone AppKit check. Also link Shortcut, Target, BottomPanel, Overlay, Personalization and Language.
 // The recording HUD only needs these two engine inputs; no model is loaded.
 import AppKit
 import Darwin
@@ -66,6 +66,7 @@ let now = { ProcessInfo.processInfo.systemUptime }
       "Toast did not expire or its expiry erased the clipboard")
     print("No input target: copied full text, transient nonactivating toast, no result window")
 
+    let front = NSWorkspace.shared.frontmostApplication
     overlay.finish(.copied)
     try await Task.sleep(for: .milliseconds(100))
     overlay.show(.listening(.dictate))
@@ -73,8 +74,23 @@ let now = { ProcessInfo.processInfo.systemUptime }
     try require(
       overlay.panel.isVisible && !overlay.panel.ignoresMouseEvents,
       "The previous toast interrupted the next recording")
-    overlay.hide()
+    let voiceFrame = overlay.panel.frame
+    guard let visible = overlay.panel.screen?.visibleFrame else { throw CocoaError(.fileReadUnknown) }
+    try require(abs(voiceFrame.minY - visible.minY) <= 1 && abs(voiceFrame.midX - visible.midX) <= 1,
+      "Recording panel moved away from bottom center")
+    try require(overlay.bar.toolTip == "听写" && overlay.bar.accessibilityLabel()?.contains("听写") == true,
+      "Dictation lost its accessible label")
+    try require(!overlay.panel.isKeyWindow && NSWorkspace.shared.frontmostApplication == front,
+      "Recording took focus from the editor")
+    print("Visible screen", visible, "recording panel", voiceFrame)
+    overlay.show(.listening(.translate))
+    overlay.show(.thinking)
+    try require(overlay.bar.accessibilityLabel() == "翻译中" && overlay.panel.ignoresMouseEvents,
+      "Wrong translation status or processing panel intercepted clicks")
 
+    overlay.show(.listening(.rewrite, hint: "说出技能或改写要求"))
+    try require(overlay.bar.toolTip?.contains("改写要求") == true,
+      "Missing voice command guidance")
     overlay.show(.rewriting)
     var chosen: String?
     overlay.choose([
@@ -82,11 +98,16 @@ let now = { ProcessInfo.processInfo.systemUptime }
       ("提取待办", { chosen = "提取待办" }),
     ])
     let choices = overlay.panel.contentView?.subviews.compactMap { $0 as? NSButton } ?? []
+    try require(abs(overlay.panel.frame.minY - visible.minY - 18) <= 1
+      && abs(overlay.panel.frame.midX - voiceFrame.midX) <= 1 && !overlay.panel.ignoresMouseEvents,
+      "Skill choices were not aligned with the bar or lost input")
     try require(choices.map(\.title) == ["会议纪要", "提取待办"], "Missing skill candidates")
     choices.last?.performClick(nil)
     try require(chosen == "提取待办" && !overlay.panel.isKeyWindow, "Choice took focus or ran the wrong skill")
     overlay.show(.listening(.dictate, prompt: "提取待办 · 请说内容"))
-    try require(overlay.panel.contentView === overlay.bar, "Selection did not restore the recording bar")
+    try require(overlay.panel.contentView === overlay.bar && overlay.panel.frame == voiceFrame
+      && overlay.bar.accessibilityLabel()?.contains("提取待办") == true,
+      "Selection did not restore the recording bar and skill name")
     overlay.hide()
 
     let cancelled = Task { @MainActor in

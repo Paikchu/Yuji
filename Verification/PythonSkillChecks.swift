@@ -34,6 +34,66 @@ struct VoiceError: LocalizedError {
     let again = try await file.process(script)
     precondition(again.url != result.url)
     print("PASS ordinary Python, file copy and duplicate output")
+
+    try await script.preflight()
+    let library = "from yuji_progress import progress"
+    let shadowed = "def progress(done, total): pass\n    progress(1, 1)\n    return data"
+    for (imports, body) in [
+      ("", "return data"),
+      ("", "progress(1, 1)\n    return data"),
+      ("", shadowed),
+      ("", "\(library)\n    progress(1, 1)\n    return data"),
+      (library, shadowed),
+      (library, "return data\n    progress(1, 1)"),
+      (library, "progress(0, 1)\n    return data"),
+    ] {
+      let invalid = try PythonScript("# output: txt\n\(imports)\ndef process(data):\n    " + body, instruction: "")
+      do { try await invalid.preflight(requireProgress: true); fatalError("Invalid progress accepted: \(invalid.code)") }
+      catch is VoiceError {}
+    }
+    let fast = try PythonScript("# output: txt\n\(library)\ndef process(data):\n    progress(1, 1)\n    return data", instruction: "")
+    try await fast.preflight(requireProgress: true)
+    stages.removeAll()
+    _ = try await file.process(fast) { stages.append($0) }
+    precondition(stages == [.copying, .processing, .reported(1), .saving])
+    let reporting = try PythonScript("""
+      # output: txt
+      import time
+      from yuji_progress import progress
+      def process(data):
+          progress(1, 4)
+          time.sleep(0.15)
+          for done, total in [(1, 4), (1, 8), (-1, 3), (1, 0), (5, 4), ('3', 4), (3.0, 4), (True, 1)]:
+              progress(done, total)
+          time.sleep(0.1)
+          progress(5, 8)
+          time.sleep(0.15)
+          progress(1, 1)
+          return data
+      """, instruction: "")
+    stages.removeAll()
+    let unchangedOutput = try await file.process(reporting) { stages.append($0) }
+    precondition(stages == [.copying, .processing, .reported(0.25), .reported(0.625), .reported(1), .saving])
+    let returned = try Data(contentsOf: unchangedOutput.url)
+    precondition(returned == bytes)
+    let filtered = try PythonScript("""
+      # output: txt
+      from yuji_progress import track
+      def process(data):
+          names = []
+          for row in track(data.decode().splitlines()):
+              if row in names:
+                  continue
+              names.append(row)
+          return ",".join(names)
+      """, instruction: "去重")
+    try await filtered.preflight(requireProgress: true)
+    stages.removeAll()
+    let names = try await file.process(filtered) { stages.append($0) }
+    let unique = try String(contentsOf: names.url, encoding: .utf8)
+    precondition(unique == "alice,Bob" && stages.suffix(2) == [.reported(1), .saving])
+    print("PASS yuji_progress import, legacy compatibility, monotonic live reports and fast final report")
+
     // Deliberately provide the path of a disposable fixture. Actual skills never receive it.
     let marker = dir.appendingPathComponent("escape")
     let isolation = try PythonScript("""
@@ -41,6 +101,7 @@ struct VoiceError: LocalizedError {
       def process(data):
           import os, socket, subprocess, errno
           assert not os.environ
+          assert 'progress' not in globals()
           for test in [lambda: open(\(String(reflecting: input.path)), 'rb'),
                        lambda: open(\(String(reflecting: marker.path)), 'wb'),
                        lambda: os.listdir('/Users'),
@@ -169,6 +230,17 @@ struct VoiceError: LocalizedError {
     for ext in ["../file", "command", "py", "app", "sh"] {
       precondition((try? PythonScript(code.replacingOccurrences(of: "txt", with: ext), instruction: "")) == nil)
     }
+    let falseCompletion = try PythonScript("""
+      # output: json
+      from yuji_progress import progress
+      def process(data):
+          progress(1, 1)
+          return 'not json'
+      """, instruction: "")
+    stages.removeAll()
+    do { _ = try await file.process(falseCompletion) { stages.append($0) }; fatalError("Published invalid JSON") }
+    catch is VoiceError {}
+    precondition(stages == [.copying, .processing, .reported(1)])
     for (kind, body, instruction) in [
       ("jpg", "return b'not a jpeg'", ""), ("json", "return 'not json'", ""),
       ("txt", "return b'x' * 1000", "小于1KB"), ("txt", "return b'x' * 32000001", ""),
@@ -177,11 +249,23 @@ struct VoiceError: LocalizedError {
       do { _ = try await file.process(invalid); fatalError("Invalid result exported: \(body)") }
       catch is VoiceError {}
     }
-    let long = try PythonScript("# output: txt\ndef process(data):\n    while True: pass", instruction: "")
-    let task = Task { try await file.process(long) }
-    try await Task.sleep(for: .milliseconds(250))
+    let long = try PythonScript("""
+      # output: txt
+      from yuji_progress import progress
+      def process(data):
+          progress(1, 2)
+          while True: pass
+      """, instruction: "")
+    stages.removeAll()
+    let task = Task { try await file.process(long) { stages.append($0) } }
+    // The child never exits on its own. A report here proves delivery before completion.
+    for _ in 0..<100 {
+      if stages.last == .reported(0.5) { break }
+      try await Task.sleep(for: .milliseconds(25))
+    }
     task.cancel()
     do { _ = try await task.value; fatalError("Cancelled export") } catch is CancellationError {}
+    precondition(stages == [.copying, .processing, .reported(0.5)])
     let sleeping = try PythonScript("# output: txt\nimport time\ndef process(data):\n    time.sleep(60)\n    return data", instruction: "")
     let start = ContinuousClock.now
     do { _ = try await file.process(sleeping); fatalError("Timed out script exported a file") }

@@ -322,27 +322,67 @@ actor Writer {
   }
 
   func makePythonScript(_ instruction: String) async throws -> PythonScript {
-    let prompt = """
-      Write a concise Python 3.13 function for the user's transformation of one file.
-      Return only Python source. FIRST line is # output: EXT (replace EXT with jpg, png, webp, txt, md, csv or json).
-      Then imports and def process(data): taking file bytes and returning bytes. Never call process yourself.
-      No Markdown, comments after the first line, paths, files, network, subprocesses, installations or print.
-      Do not catch exceptions. Use Python standard library or Pillow. Text is UTF-8.
-      For pictures, load Image.open(io.BytesIO(data)) with Pillow. Apply ImageOps.exif_transpose.
-      For JPEG composite transparency over white, then convert to RGB. Save with format="JPEG".
-      For size-limited JPEG implement two bounded nested for loops:
-      Outer loop for up to 16 rounds. Start with the current image at its original dimensions.
-      Inner loop tries qualities from 92 down to 42 by 10. EACH quality needs a NEW io.BytesIO().
-      Save into it, assign buf.getvalue() to a bytes variable, and return those bytes immediately if
-      len is strictly below the target. Never use seek or tell. Always encode even small inputs.
-      AFTER the inner loop, shrink both dimensions by a factor of 0.75, at least 1 pixel each,
-      with Image.Resampling.LANCZOS and try all qualities again. Raise ValueError if no result fits.
-      For other tasks implement the user's actual algorithm. If impossible return only UNSUPPORTED.
-      """
     let requirements = try FileRequirements(instruction)
     let limit = requirements.byteLimit
     let isText = instruction.range(of: #"(?i)文本|文字|名[单單]|按行|utf-?8|\b(txt|csv|json|markdown|text)\b"#,
       options: .regularExpression) != nil
+    let output = requirements.format?.rawValue ?? "EXT"
+    var prompt = """
+      Write Python 3.13 code to transform one file. Output ONLY source, starting with these two lines:
+      # output: \(output)
+      from yuji_progress import progress\(isText ? ", track" : "")
+
+      Replace EXT if present with jpg, png, webp, txt, md, csv or json. Then other imports and def process(data):
+      Input data is bytes. Return bytes. Never invoke process yourself. Use standard library, Pillow and yuji_progress.
+      Do not print, open paths, use network or subprocesses, install packages, or catch exceptions.
+      Never define your own progress function. No timers or artificial loops. If impossible return only UNSUPPORTED.
+      """
+    if isText {
+      prompt += """
+
+        For line tasks use rows = data.decode('utf-8').splitlines() then for row in track(rows):
+        track(rows) automatically reports every input row. Do not filter rows before track.
+        For case-insensitive matching, compare row.strip().casefold() keys but keep the original spelling
+        of row.strip() for output unless asked to change it.
+        For non-loop transformations call progress(done, total) after each completed operation with
+        integer counts, e.g. progress(1, 3) after decode, then 2 and 3.
+        """
+      if requirements.format == .csv {
+        prompt += """
+
+          For CSV output, import csv and io. Set buf = io.StringIO(newline='') and writer = csv.writer(buf).
+          Write the requested header and rows with writer.writerow([...]) and return buf.getvalue().encode('utf-8').
+          Never pass a list to csv.writer.
+          """
+      }
+    } else {
+      prompt += """
+
+        For images use ImageOps.exif_transpose(Image.open(io.BytesIO(data))). For JPEG composite
+        transparency over white and convert to RGB. Save with format="JPEG".
+        """
+      if let limit, requirements.format == .jpg || requirements.format == nil {
+        let rounds = requirements.keepDimensions ? 1 : 16
+        prompt += """
+
+          For size-limited JPEG, apply requested image operations, then use this loop with img:
+          for r in range(\(rounds)):
+              for i, quality in enumerate(range(92, 41, -10), 1):
+                  buf = io.BytesIO()
+                  img.save(buf, format="JPEG", quality=quality)
+                  result = buf.getvalue()
+                  progress(r * 6 + i, \(rounds * 6))
+                  if len(result) < \(limit):
+                      return result
+          """
+        if rounds > 1 {
+          prompt += "\n    img = img.resize((max(1, img.width * 3 // 4), max(1, img.height * 3 // 4)), Image.Resampling.LANCZOS)"
+        }
+        prompt += "\nraise ValueError()"
+      } else {
+        prompt += "\nCall progress(1, 3) after decoding, progress(2, 3) after transforming and progress(3, 3) after encoding."
+      }
+    }
     // A source size mentioned as background must not become a condition on processing.
     var request = instruction.replacingOccurrences(
       of: #"(?i)(?:^|[，,。；;\n])\s*(?:输入(?:图片|文件)?|原图|原文件|源文件)\s*(?:大小)?(?:可能|一般|通常|大约|约)?(?:超过|大于|为|有|是)?\s*\d+(?:\.\d+)?\s*(?:[km]i?b|兆|千字节)\s*(?=[，,。；;\n]|$)"#,
@@ -364,7 +404,7 @@ actor Writer {
       try Task.checkCancellation()
       do {
         let script = try PythonScript(code, instruction: instruction)
-        try await script.preflight()
+        try await script.preflight(requireProgress: true)
         return script
       } catch {
         try Task.checkCancellation()

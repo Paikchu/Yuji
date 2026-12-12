@@ -59,7 +59,11 @@ private enum CapturePurpose {
   private(set) lazy var clipboard = ClipboardManager()
   lazy var clipboardPanel = ClipboardPanelController(manager: clipboard)
   lazy var overlay = VoiceOverlay()
-  private lazy var filePanel = FileTaskPanel()
+  private lazy var filePanel: FileTaskPanel = {
+    let panel = FileTaskPanel()
+    overlay.willShow = { [weak panel] frame in panel?.avoidOverlap(with: frame) }
+    return panel
+  }()
   lazy var ui = Windows(owner: self)
   let modelSettings = ModelSettings()
   lazy var updates = AppUpdates(owner: self)
@@ -414,7 +418,9 @@ private enum CapturePurpose {
     case .voice(let mode, _): overlay.show(.listening(mode))
     case .command(_, .file(let path)):
       overlay.show(.listening(.rewrite, prompt: "说出技能名 · " + (path as NSString).lastPathComponent))
-    case .command: overlay.show(.listening(.rewrite, prompt: selection == nil ? "说出要做的事和内容" : "说出技能或改写要求"))
+    case .command:
+      let hint = selection == nil ? "说出要做的事和内容" : "说出技能或改写要求"
+      overlay.show(.listening(.rewrite, hint: hint))
     case .skill(let skill): overlay.show(.listening(.dictate, prompt: skill.name + " · 请说内容"))
     }
     traceControl("panel visible \(overlay.panel.isVisible) window \(overlay.panel.windowNumber)")
@@ -589,8 +595,11 @@ private enum CapturePurpose {
     let source: SkillFile?
     if case .file(let path) = file { source = locked ?? SkillFile(path: path) }
     else { source = nil }
+    let screen = overlay.panel.isVisible ? overlay.panel.screen : nil
     overlay.hide()
-    filePanel.start(id, name: skill.name, input: source?.url.lastPathComponent, button: status?.button) { [weak self] in self?.cancel() }
+    filePanel.start(id, name: skill.name, input: source?.url.lastPathComponent, screen: screen) { [weak self] in
+      self?.cancel()
+    }
     let progress: SkillFile.Progress = { [weak self] stage in self?.filePanel.update(id, stage: stage) }
     render(id) {
       guard let source else {
@@ -613,7 +622,7 @@ private enum CapturePurpose {
       self.recentFile = result.url
       self.recentFileItem?.isHidden = false
       let size = ByteCountFormatter.string(fromByteCount: Int64(result.bytes), countStyle: .file)
-      self.filePanel.finish(id, .saved("已另存 \(size) · " + result.url.lastPathComponent))
+      self.filePanel.finish(id, .saved(file: result.url.lastPathComponent, size: size))
       let current = NSWorkspace.shared.frontmostApplication
       if case .file(let path) = FinderSelection.capture(in: current), path == source.url.path {
         NSWorkspace.shared.activateFileViewerSelecting([result.url])

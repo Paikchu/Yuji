@@ -122,7 +122,13 @@ sandbox-exec 已被 Apple 标记为弃用。沙盒或内置运行环境不可用
 
 打包后运行 `./script/check_python_skills.sh`，检查越权访问、输出校验、重名、取消和原件保护。构建与挂载 DMG 时会自动执行 `--check-python-runtime`，不加载模型，直接在沙盒中验证内置解释器、模块来源和 PNG 转 JPG。用打包后的 Yuji 执行 `--check-skill-matching Verification/ImageSkill.json`，可让实际本地模型根据指令编写脚本并在沙盒里测试。旧版图片指令的测试仍在 `./script/check_regressions.sh` 里。
 
-菜单栏进度来自 SkillFile 实际复制、处理和保存事件。可用 Verification/FileTaskPanelChecks.swift 文件头的命令在桌面会话中检查浮窗定位、焦点不变和旧任务不干扰新任务。
+录音条和文件进度窗共用屏幕底部中央的位置，显示在 Dock 上方。文件浮窗显示技能名和文件名。可用 Verification/FileTaskPanelChecks.swift 文件头的命令在桌面会话中检查定位、取消按钮和焦点。
+
+### 文件脚本进度
+
+打包脚本把 `Support/yuji_progress.py` 放入内置解释器的只读 ZIP。新脚本在顶层从 `yuji_progress` 导入并调用 `progress(done, total)` 或 `track(items)`。前者接收已完成数量和总量两个正整数，后者在每次迭代结束时自动计入一个元素，包括被过滤掉的行。对有上限的图片压缩，按已尝试的编码次数和最大尝试次数上报，满足条件时可以提前结束。进度表示工作量，不能用来推算剩余时间。
+
+生成时检查导入和调用。可试跑的非空输出还要收到有效进度。旧技能无需改写仍可运行，未上报时显示转动的圆环。子进程只覆盖匿名响应文件开头的 4 个字节，以大端整数记录千分比。后面依次是原有的 4 字节结果长度和结果数据。主应用每 25 毫秒读取一次最新值，进程退出后再读取一次，忽略无效值和回退。进度不参与文件校验或发布决策。圆环在确认另存成功前最多显示 99%。
 
 
 ### 文件技能的异常回归
