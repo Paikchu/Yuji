@@ -9,7 +9,7 @@ cleanup() {
 }
 trap cleanup EXIT
 
-swiftc -parse-as-library Sources/{Target,Overlay,Personalization,Shortcut,Language,DictationList,DictationCorrection}.swift \
+swiftc -parse-as-library Sources/{Target,Overlay,Personalization,Shortcut,Language}.swift \
   Verification/ClipboardFallback.swift -o "$work/check"
 
 check_editor() {

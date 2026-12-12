@@ -57,11 +57,14 @@ struct Vocabulary {
     var seen = Set<Int64>()
     return (Array(recent) + relevant).filter { seen.insert($0.id).inserted }.prefix(48).map(\.word)
   }
-  func hints(app: String, text: String) -> String {
+  func hints(app: String, text: String, includeManual: Bool = false) -> String {
     guard !terms.isEmpty else { return styles.joined(separator: "\n") }
     let context = Lexicon.words(text)
     let relevant = terms.filter { t in
-      text.localizedCaseInsensitiveContains(t.word)
+      // Offer manual spellings even when ASR missed the word. Learned substitutions
+      // still need matching context. Rank actual mentions ahead of suggestions.
+      (includeManual && t.manual && t.heard.isEmpty)
+        || text.localizedCaseInsensitiveContains(t.word)
         || (!t.heard.isEmpty && text.localizedCaseInsensitiveContains(t.heard)
           && (!t.cues.isDisjoint(with: context)
             || t.heard.caseInsensitiveCompare(t.word) == .orderedSame))

@@ -108,10 +108,18 @@ enum SettingsPane: String, CaseIterable, Identifiable {
 
   func windowWillClose(_ notification: Notification) {
     if notification.object as? NSWindow === onboardingWindow { onboardingWindow = nil }
-    if notification.object as? NSWindow === settingsWindow { owner.keys.endEditing() }
+    if notification.object as? NSWindow === settingsWindow {
+      owner.keys.endEditing()
+      NSApp.setActivationPolicy(.accessory)
+    }
   }
 
   private func show(_ window: NSWindow) {
+    // Keep Settings in the Dock and app switcher even while minimized or in the background.
+    if window === settingsWindow, NSApp.activationPolicy() != .regular {
+      NSApp.setActivationPolicy(.regular)
+    }
+    if window.isMiniaturized { window.deminiaturize(nil) }
     window.makeKeyAndOrderFront(nil)
     NSApp.activate(ignoringOtherApps: true)
   }

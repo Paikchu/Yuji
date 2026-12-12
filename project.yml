@@ -19,13 +19,12 @@ targets:
       - Sources
       - path: Support/SpeechBPETemplate.json
         buildPhase: resources
-      - path: Support/Yuji.icns
+      - path: Support/AppIcon.icon
+        type: file
         buildPhase: resources
       - path: Support/MenuBarIcon.svg
         buildPhase: resources
       - path: Support/ModelCatalog.json
-        buildPhase: resources
-      - path: Support/DictationRouter.json
         buildPhase: resources
       - path: Support/YujiModels.json
         buildPhase: resources

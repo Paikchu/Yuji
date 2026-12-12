@@ -72,7 +72,7 @@ struct SkillSettings: View {
           }
         } else {
           Text("保存常用的 AI 指令").font(.title2.bold())
-          Text("为技能设置专属快捷键，或用 \(voiceShortcut) 说出技能名称。")
+          Text("用 \(voiceShortcut) 说出要求，语记会按整句话匹配技能。也可以为技能设置专属快捷键。")
             .foregroundStyle(.secondary)
           Spacer()
         }

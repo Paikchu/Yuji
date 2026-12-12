@@ -5,13 +5,13 @@ import SwiftUI
 private let traceControls = ProcessInfo.processInfo.environment["YUJI_TEST_CONTROLS"] == "1"
 private func traceControl(_ text: String) { if traceControls { fputs(text + "\n", stderr) } }
 private enum CapturePurpose {
-  case voice(VoiceMode)
+  case voice(VoiceMode, Vocabulary)
   case command([VoiceSkill], file: FinderSelection? = nil)
   case skill(VoiceSkill)
 }
 
 @MainActor private final class Capture {
-  let id = UUID(), stream = AudioStream(), vocab: Vocabulary, app: String
+  let id = UUID(), stream = AudioStream(), app: String
   let purpose: CapturePurpose
   let fileSource: SkillFile?
   let origin: NSRunningApplication?
@@ -19,11 +19,15 @@ private enum CapturePurpose {
   let caret: EditTarget?
   var recognitionContext = ""
   lazy var recognitionTerms: Task<[String], Never> = {
-    let commands: [String]
-    if case .command(let skills, _) = purpose { commands = skills.prefix(12).map(\.name) }
-    else { commands = [] }
-    return Task.detached(priority: .userInitiated) { [vocab, app, recognitionContext] in
-      commands + vocab.recognitionTerms(app: app, context: recognitionContext)
+    switch purpose {
+    case .voice(_, let vocab):
+      return Task.detached(priority: .userInitiated) { [app, recognitionContext] in
+        vocab.recognitionTerms(app: app, context: recognitionContext)
+      }
+    case .command(let skills, _):
+      return Task { skills.prefix(12).map(\.name) }
+    case .skill:
+      return Task { [] }
     }
   }()
   var segments: [Task<Void, Error>] = []
@@ -34,7 +38,7 @@ private enum CapturePurpose {
   }
 
   init(
-    _ purpose: CapturePurpose, origin: NSRunningApplication?, vocab: Vocabulary,
+    _ purpose: CapturePurpose, origin: NSRunningApplication?,
     selection: RewriteSelection?, caret: EditTarget?
   ) {
     self.purpose = purpose
@@ -44,7 +48,6 @@ private enum CapturePurpose {
     } else { fileSource = nil }
     self.origin = origin
     self.app = origin?.bundleIdentifier ?? ""
-    self.vocab = vocab
     self.selection = selection
     self.caret = caret
   }
@@ -208,6 +211,10 @@ private enum CapturePurpose {
   }
   func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool
   {
+    if sender.activationPolicy() == .regular {
+      ui.settings()
+      return false
+    }
     if !flag { ui.settings(ModelLibrary.ready ? .permissions : .models) }
     return true
   }
@@ -301,7 +308,10 @@ private enum CapturePurpose {
     let origin = NSWorkspace.shared.frontmostApplication
     switch action {
     case .voice(let mode) where mode != .rewrite:
-      if requireMicrophone() { startCapture(.voice(mode), in: origin) }
+      if requireMicrophone() {
+        let vocab = lexicon.snapshot(app: origin?.bundleIdentifier ?? "")
+        startCapture(.voice(mode, vocab), in: origin)
+      }
     case .voice:
       guard requireMicrophone(), requireAccessibility() else { return }
       let skills = keys.skills.skills
@@ -317,8 +327,7 @@ private enum CapturePurpose {
           self.show(message: "请先选中可读取的文字")
           return
         }
-        let purpose: CapturePurpose = skills.isEmpty ? .voice(.rewrite) : .command(skills)
-        self.startCapture(purpose, in: origin, selection: selection, caret: caret)
+        self.startCapture(.command(skills), in: origin, selection: selection, caret: caret)
       }
     case .skill(let id):
       guard let skill = keys.skills[id], requireAccessibility() else { return }
@@ -379,16 +388,15 @@ private enum CapturePurpose {
     speechSleepJob?.invalidate()
     writerSleepJob?.invalidate()
     switch purpose {
-    case .voice(let mode): overlay.show(.listening(mode))
+    case .voice(let mode, _): overlay.show(.listening(mode))
     case .command(_, .file(let path)):
       overlay.show(.listening(.rewrite, prompt: "说出技能名 · " + (path as NSString).lastPathComponent))
-    case .command: overlay.show(.listening(.rewrite, prompt: selection == nil ? "说出要用的技能" : nil))
+    case .command: overlay.show(.listening(.rewrite, prompt: selection == nil ? "说出要做的事和内容" : "说出技能或改写要求"))
     case .skill(let skill): overlay.show(.listening(.dictate, prompt: skill.name + " · 请说内容"))
     }
     traceControl("panel visible \(overlay.panel.isVisible) window \(overlay.panel.windowNumber)")
     CATransaction.flush()
-    let s = Capture(purpose, origin: origin, vocab: lexicon.snapshot(app: origin?.bundleIdentifier ?? ""),
-      selection: selection, caret: caret)
+    let s = Capture(purpose, origin: origin, selection: selection, caret: caret)
     active = s
     overlay.bar.sampleProvider = { [weak s] in
       guard let bands = s?.stream.meterBands() else { return .silent }
@@ -402,7 +410,9 @@ private enum CapturePurpose {
         self.show(message: error.localizedDescription)
       }
     }
-    s.recognitionContext = selection?.text ?? EditTarget.capture(in: origin)?.precedingText ?? ""
+    if case .voice = purpose {
+      s.recognitionContext = EditTarget.capture(in: origin)?.precedingText ?? ""
+    }
     warmTask?.cancel()
     warmTask = Task {
       try? await speech.warm()
@@ -437,7 +447,7 @@ private enum CapturePurpose {
     meter?.invalidate()
     overlay.bar.sampleProvider = nil
     switch s.purpose {
-    case .voice(.rewrite), .command: overlay.show(.rewriting)
+    case .command: overlay.show(.rewriting)
     case .voice: overlay.show(.thinking)
     case .skill(let skill): overlay.show(.processing(skill.name + " · 生成中"))
     }
@@ -453,15 +463,13 @@ private enum CapturePurpose {
       let sourceText = raw.text
       switch s.purpose {
       case .command(let skills, _):
-        let route = (try? await self.writer.matchSkill(raw.text, in: skills)) ?? .rewrite
+        let route = try await self.writer.command(raw.text, in: skills, hasSelection: s.selection != nil)
         try Task.checkCancellation()
         try await self.apply(route, capture: s, instruction: raw.text, raw: sourceText)
-      case .voice(.rewrite):
-        try await self.rewrite(s, instruction: raw.text, raw: sourceText)
-      case .voice(let mode):
+      case .voice(let mode, let vocab):
         let record = self.lexicon.record(raw: sourceText, mode: mode, app: s.app)
-        let hints = s.vocab.hints(app: s.app, text: raw.text)
-        let text = try await self.writer.routedDraft(raw, mode: mode, hints: hints).text
+        let hints = vocab.hints(app: s.app, text: raw.text, includeManual: mode == .dictate)
+        let text = try await self.writer.draft(raw, mode: mode, hints: hints)
         try await self.deliver(text, record: record, learn: mode, voiceMode: mode, targetApp: s.origin)
       case .skill(let skill):
         try await self.generate(
@@ -508,6 +516,10 @@ private enum CapturePurpose {
       try await rewrite(capture, instruction: instruction, raw: raw)
     case .missing:
       throw VoiceError("找不到这个技能")
+    case .inline(let skill, let material):
+      overlay.show(.processing(skill.name + " · 生成中"))
+      try await generate(skill, input: material, raw: raw, app: capture.app,
+        caret: capture.caret, targetApp: capture.origin)
     case .skills(let matches) where matches.count == 1:
       activate(matches[0], capture: capture)
     case .skills(let matches):

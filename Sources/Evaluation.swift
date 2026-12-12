@@ -4,18 +4,58 @@ import MLX
 
 struct Evaluation {
   static func drafts(_ path: String) async throws {
+    enum Mode: String, Decodable { case dictate, rewrite }
+    struct Skill: Decodable { let name, instruction: String }
     struct Input: Decodable {
       let tag: String, raw: String, lang: String
+      let mode: Mode?
       let hints: String?
+      let skills: [Skill]?
+      let selection: String?
     }
     let rows = try JSONDecoder().decode([Input].self, from: Data(contentsOf: URL(fileURLWithPath: path)))
     let writer = Writer()
     for row in rows {
       let start = now()
-      let result = try await writer.routedDraft(Transcript(text: row.raw, language: row.lang),
-        mode: .dictate, hints: row.hints ?? "")
-      let record: [String: Any] = ["tag": row.tag, "raw": row.raw, "text": result.text,
-        "dictation_route": result.route == .direct ? "direct" : "writer", "draft_s": now() - start]
+      var record: [String: Any] = ["tag": row.tag, "raw": row.raw]
+      if row.mode == .rewrite {
+        let skills = (row.skills ?? []).map { VoiceSkill(name: $0.name, instruction: $0.instruction) }
+        let selection = row.selection.flatMap { $0.isEmpty ? nil : $0 }
+        let route = try await writer.command(row.raw, in: skills, hasSelection: selection != nil)
+        switch route {
+        case .inline(let skill, let material):
+          record["skill"] = skill.name
+          record["dictation_route"] = "skill"
+          record["material"] = material
+          record["text"] = try await writer.runSkill(skill, on: material)
+        case .skills(let matches) where matches.count == 1:
+          record["skill"] = matches[0].name
+          if let selection {
+            record["dictation_route"] = "skill"
+            record["material"] = selection
+            record["text"] = try await writer.runSkill(matches[0], on: selection)
+          } else {
+            record["dictation_route"] = "awaiting_material"
+          }
+        case .skills(let matches):
+          record["dictation_route"] = "choose_skill"
+          record["candidates"] = matches.map(\.name)
+        case .missing:
+          record["dictation_route"] = "missing"
+        case .rewrite:
+          if let selection {
+            record["dictation_route"] = "rewrite"
+            record["text"] = try await writer.rewrite(selection, instruction: row.raw)
+          } else {
+            record["dictation_route"] = "needs_selection"
+          }
+        }
+      } else {
+        record["dictation_route"] = "writer"
+        record["text"] = try await writer.draft(Transcript(text: row.raw, language: row.lang),
+          mode: .dictate, hints: row.hints ?? "")
+      }
+      record["draft_s"] = now() - start
       FileHandle.standardOutput.write(try JSONSerialization.data(withJSONObject: record) + Data([10]))
     }
   }
@@ -49,11 +89,10 @@ struct Evaluation {
         result = try await writer.rewrite(source, instruction: transcript.text)
       } else {
         let startDraft = now()
-        let finished = try await writer.routedDraft(transcript, mode: mode, hints: hints)
-        result = finished.text
+        result = try await writer.draft(transcript, mode: mode, hints: hints)
         if mode == .dictate {
           dictationTailSeconds = now() - startDraft
-          dictationRoute = finished.route == .direct ? "direct" : "writer"
+          dictationRoute = "writer"
         }
       }
       var rec: [String: Any] = [
@@ -262,12 +301,13 @@ enum SkillMatchingCheck {
         request = scenario.request
       }
       let start = now()
-      let route = try await writer.matchSkill(request, in: skills)
+      let route = try await writer.command(request, in: skills, hasSelection: true)
       let actual: [String]
       switch route {
       case .rewrite: actual = ["rewrite"]
       case .missing: actual = ["missing"]
       case .skills(let matches): actual = matches.map(\.name)
+      case .inline(let skill, _): actual = [skill.name]
       }
       let routingTime = (now() - start) * 1000
       var passed = Set(actual) == Set(scenario.expected)
@@ -293,6 +333,7 @@ enum SkillMatchingCheck {
         switch route {
         case .rewrite: output = try await writer.rewrite(source, instruction: request)
         case .skills(let matches): output = try await writer.runSkill(matches[0], on: source)
+        case .inline(let skill, let input): output = try await writer.runSkill(skill, on: input)
         case .missing: throw VoiceError("没有匹配的技能或改写指令。")
         }
         row["output"] = output
@@ -329,31 +370,19 @@ enum PipelineCheck {
       "请带电脑、预算和第二版报价单。",
       "会议和演练分别定在周四和周五，不对，具体改哪一个我还没确认。",
     ]
-    for raw in verbatim {
-      let draft = DictationDraft.text(from: raw)
-      try check(draft == raw, "Dictation changed spoken text: \(raw) → \(draft)")
+    // The complete transcript must reach the writer, including the part later corrected.
+    let spokenParts = ["明天下午三点开会。", "不对，改到周五。"]
+    let joined = try Transcript.joined(spokenParts.map { Transcript(text: $0, language: "zh") })
+    try check(joined.text == spokenParts.joined(separator: " "), "Lost part of a multi-segment utterance")
+    for raw in verbatim + [joined.text, "第一，检查 API_KEY。第二，保留 README.md。"] {
+      let input = try DictationDraft.input(raw, hints: "")
+      let decoded = try JSONDecoder().decode([String: String].self, from: Data(input.utf8))
+      try check(decoded == ["transcript": raw], "Changed spoken text before generation")
     }
-
-    let enumerated = "第一，检查 API_KEY。第二，保留 README.md。第三，先别点发送。"
-    try check(
-      DictationDraft.text(from: enumerated) == "1. 检查 API_KEY。\n2. 保留 README.md。\n3. 先别点发送。",
-      "Explicit list should preserve each item's exact wording and order")
-
-    let meeting = "嗯，会议定在周四下午三点，不对，改到周五下午三点。请带上第二版预算。"
-    let meetingChunks = ["嗯，会议定在周四下午三点，", "不对，改到周五下午三点。", "请带上第二版预算。"]
-    let joined = try Transcript.joined(meetingChunks.map { Transcript(text: $0, language: "zh") })
-    for raw in [meeting, joined.text] {
-      let draft = DictationDraft.text(from: raw)
-      try check(
-        draft.replacingOccurrences(of: " ", with: "") == "嗯，会议定在周五下午三点。请带上第二版预算。",
-        "Dictation lost the corrected meeting time or the following sentence: \(draft)")
-    }
-    let directions = ["另外再提醒一下，收货同事明天会在门口等，请送到东门。", "不对，送到西门。"]
-    let directionsRaw = try Transcript.joined(directions.map { Transcript(text: $0, language: "zh") })
-    try check(
-      DictationDraft.text(from: directionsRaw.text)
-        == "另外再提醒一下，收货同事明天会在门口等，请送到西门。",
-      "Correction after a full sentence should retain the surrounding directions")
+    let hints = "Preferred spelling: Yuji"
+    let input = try DictationDraft.input(joined.text, hints: hints)
+    let decodedInput = try JSONDecoder().decode([String: String].self, from: Data(input.utf8))
+    try check(decodedInput == ["transcript": joined.text, "preferences": hints], "Mixed hints with speech")
 
     let stream = AudioStream()
     let blockSize = AudioStream.sampleRate / 10
@@ -456,6 +485,8 @@ enum PersonalizationCheck {
     lex.observe(original: "预算是15万。", corrected: "预算是50万。", app: "mail")
     let reopened = Lexicon(at: db)
     var results = [
+      ("manual spelling reaches the writer after an ASR miss",
+        manual.hints(app: "mail", text: "Please ask Alix.", includeManual: true).contains("Preferred spelling: Alex")),
       ("explicit dictionary", manual.recognitionTerms(app: "", context: "").contains("API")),
       (
         "single correction in matching context",
@@ -587,8 +618,8 @@ enum PersonalizationCheck {
       let input = try Microphone.file(URL(fileURLWithPath: c["file"] as! String))
       let start = now()
       let raw = try await speech.read(input, terms: [])
-      let result = try await writer.routedDraft(
-        raw, mode: VoiceMode(rawValue: c["mode"] as? String ?? "") ?? .dictate, hints: "").text
+      let result = try await writer.draft(
+        raw, mode: VoiceMode(rawValue: c["mode"] as? String ?? "") ?? .dictate, hints: "")
       let generated = now() - start
       let delivery = try await DraftDelivery.deliver(result, to: t, clipboard: clipboard)
       let visible: Bool
