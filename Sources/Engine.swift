@@ -49,10 +49,10 @@ actor SpeechEngine {
     }.value
   }
   private func unload() {
-    Stream().synchronize()
+    Stream.defaultStream.synchronize()
     loaded = nil
     loadedDirectory = nil
-    GPU.clearCache()
+    Memory.clearCache()
   }
   func read(_ audio: [Float], terms: [String]) async throws -> Transcript {
     try await recognize(audio, terms: terms).transcript
@@ -114,7 +114,7 @@ private final class WriterSystemPrefixes: @unchecked Sendable {
     guard reusePrefix,
       context.model is Qwen3Model || context.model is Qwen3MoEModel || context.model is Qwen2Model,
       cache.allSatisfy({ $0 is KVCacheSimple })
-    else { return try generate(full, cache: cache, parameters: parameters, context: context) }
+    else { return try await generate(full, cache: cache, parameters: parameters, context: context) }
     if seeds[instructions] == nil {
       // Never seed from a user transcript. Refuse reuse unless the real input has the same token prefix.
       let a = try await input("AX").text.tokens.asArray(Int32.self)
@@ -137,27 +137,24 @@ private final class WriterSystemPrefixes: @unchecked Sendable {
     } else {
       prompt = full
     }
-    return try generate(prompt, cache: cache, parameters: parameters, context: context)
+    return try await generate(prompt, cache: cache, parameters: parameters, context: context)
   }
 
-  // The streaming convenience API starts an independent producer. Iterate here so
-  // cancellation cannot release the MLX executor before the last GPU work drains.
+  // Keep the executor until the MLX producer has drained, even after cancellation.
   private func generate(_ input: LMInput, cache: [KVCache], parameters: GenerateParameters,
-    context: ModelContext) throws -> String {
+    context: ModelContext) async throws -> String {
     try Task.checkCancellation()
-    defer { Stream().synchronize() }
     let iterator = try TokenIterator(input: input, model: context.model, cache: cache, parameters: parameters)
-    let tokenizer = context.tokenizer
-    let stops = Set(context.configuration.extraEOSTokens.compactMap { tokenizer.convertTokenToId($0) })
-    var decoder = NaiveStreamingDetokenizer(tokenizer: tokenizer)
-    let processor = ToolCallProcessor()
+    let (stream, producer) = MLXLMCommon.generateTask(
+      promptTokenCount: input.text.tokens.size, modelConfiguration: context.configuration,
+      tokenizer: context.tokenizer, iterator: iterator)
     var response = ""
-    for token in iterator {
-      try Task.checkCancellation()
-      if token == tokenizer.unknownTokenId || token == tokenizer.eosTokenId || stops.contains(token) { break }
-      decoder.append(token: token)
-      if let chunk = decoder.next(), let text = processor.processChunk(chunk) { response += text }
+    for await part in stream {
+      if let chunk = part.chunk { response += chunk }
     }
+    if Task.isCancelled { producer.cancel() }
+    await producer.value
+    try Task.checkCancellation()
     return response
   }
 }
@@ -187,11 +184,11 @@ actor Writer {
     }.value
   }
   private func unload() {
-    Stream().synchronize()
+    Stream.defaultStream.synchronize()
     fixedSystemPrefixes = WriterSystemPrefixes()
     loaded = nil
     loadedDirectory = nil
-    GPU.clearCache()
+    Memory.clearCache()
   }
 
   static let chatContext: [String: any Sendable] = ["enable_thinking": false]
