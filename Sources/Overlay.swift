@@ -626,12 +626,7 @@ final class VoiceBar: NSView {
     outgoingTitle.opacity = outgoingOpacity * Float(max(0, 1 - transition * 3))
     let room = min(1, max(0, (layout.titleWidth - title.bounds.width + 10) / 8))
     title.opacity = Float(room * max(0, min(1, (transition - 0.36) * 2)))
-    let pixels = modeIcon.contentsScale
-    let icon = modeIcon.bounds.size
-    let iconX = (width - icon.width) / 2
-    modeIcon.position = CGPoint(
-      x: (iconX * pixels).rounded() / pixels + icon.width / 2,
-      y: ((y - icon.height / 2) * pixels).rounded() / pixels + icon.height / 2)
+    modeIcon.position = CGPoint(x: width / 2, y: y)
     modeIcon.opacity = Float(max(0, layout.listening * 2 - 1 - layout.ring))
     noticeIcon.position = CGPoint(x: 15, y: y)
     noticeIcon.opacity = Float(max(0, layout.notice * 2 - 1))

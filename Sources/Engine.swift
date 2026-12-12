@@ -310,7 +310,7 @@ actor Writer {
       """, maxTokens: min(8192, max(1024, request.utf8.count * 2)))
     // A clarification belongs on the recording bar, never in the user's document.
     guard !draft.hasPrefix("NEEDS_INPUT"),
-      draft.range(of: #"(?i)^(?:(?:好的|当然|可以)[，！。]\s*)?请(?:您)?(?:先)?提供.{0,24}(?:需要我|想要我|原文|待翻译|待改写)|^(?:(?:sure|of course)[,.!]\s*|(?:好的|当然|可以)[，！。]\s*)?please provide (?:the )?(?:original|text to|text you)"#,
+      draft.range(of: #"(?i)^(?:(?:好的|当然可以|当然|可以)[，！。]\s*)?请(?:您)?(?:先)?提供.{0,24}(?:需要我|希望我|想要我|原文|邮件内容|待翻译|待改写)|^(?:(?:sure|of course)[,.!]\s*|(?:好的|当然可以|当然|可以)[，！。]\s*)?please provide (?:the )?(?:original|text to|text you)"#,
         options: .regularExpression) == nil else { return nil }
     return draft
   }
@@ -365,6 +365,26 @@ actor Writer {
         For non-loop transformations call progress(done, total) after each completed operation with
         integer counts, e.g. progress(1, 3) after decode, then 2 and 3.
         """
+      if instruction.range(of: #"(?i)去重|删除重复行|dedup"#, options: .regularExpression) != nil {
+        let trim = instruction.contains("首尾空格") || instruction.localizedCaseInsensitiveContains("trim")
+        let fold = instruction.range(of: #"(?i)忽略大小写|不区分大小写|case.insensitive"#, options: .regularExpression) != nil
+        let skip = instruction.range(of: #"(?i)空白?行|blank lines"#, options: .regularExpression) != nil
+        prompt += """
+
+          For line deduplication, preserve the first spelling and original order like this:
+          def process(data):
+              seen = set()
+              result = []
+              for row in track(data.decode("utf-8-sig").splitlines()):
+                  value = \(trim ? "row.strip()" : "row")
+                  key = \(fold ? "value.casefold()" : "value")
+                  if \(skip ? "value.strip() and " : "")key not in seen:
+                      seen.add(key)
+                      result.append(value)
+              return "\\n".join(result).encode("utf-8")
+          Adapt the output format to the request.
+          """
+      }
       if requirements.format == .csv {
         prompt += """
 
